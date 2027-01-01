@@ -180,7 +180,7 @@ function RoomRow({
   const info = (
     <h3 id={`${id}-title`}>
       {difficulty && <DifficultyLabel className="lobby-difficulty" name={difficulty}/>}
-      {title && <bdi className="lobby-room-name">{title}</bdi>}
+      {title && <bdi className="lobby-room-name" data-custom={room.roomName ? true : undefined}>{title}</bdi>}
       <span className="lobby-room-code">#{room.code}</span>
       {!!rules.length && <span className={standard ? 'lobby-room-rules sr-only' : 'lobby-room-rules'}>
         {standard ? <span className="lobby-room-rules-standard">{rules[0]}</span> : ticketHeading

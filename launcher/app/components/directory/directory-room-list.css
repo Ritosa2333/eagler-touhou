@@ -26,6 +26,7 @@
     overflow-wrap: anywhere;
   }
   .lobby-room-name {font: 700 16px/22px var(--book-serif)}
+  .lobby-room-name[data-custom] {font: 700 17px/22px var(--book-nickname); overflow-wrap: anywhere}
   .lobby-difficulty {
     display: inline-block;
     position: relative;

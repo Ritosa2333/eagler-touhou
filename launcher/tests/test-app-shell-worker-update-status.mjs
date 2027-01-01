@@ -39,9 +39,9 @@ function harness({ stores = new Map(), scope = "https://example.test/", build = 
     .replace("__APP_SHELL_DEFERRED_PATHS__", JSON.stringify(deferredPaths)), {
     self, caches, URL, Request, Response, Headers, Date, Promise, console,
     crypto: webcrypto, AbortController, setTimeout, clearTimeout, Uint8Array,
-    fetch: async request => {
+    fetch: async (request, options) => {
       requests.push(request.url);
-      if (fetchImpl) return fetchImpl(request);
+      if (fetchImpl) return fetchImpl(request, options);
       const path = new URL(request.url).pathname.slice(new URL(scope).pathname.length) || "./";
       return new Response(files[path] ?? "not found", { status: path in files ? 200 : 404 });
     },
@@ -51,9 +51,11 @@ function harness({ stores = new Map(), scope = "https://example.test/", build = 
     listeners.get(type)({ waitUntil(value) { task = value; } });
     await task;
   };
-  const request = async path => {
+  const request = async (path, navigate = false) => {
     let task;
-    listeners.get("fetch")({ request: new Request(new URL(path, scope)), respondWith(value) { task = value; } });
+    const input = new Request(new URL(path, scope));
+    if (navigate) Object.defineProperty(input, 'mode', {value: 'navigate'});
+    listeners.get("fetch")({ request: input, respondWith(value) { task = value; } });
     return task ? await task : null;
   };
   const message = async (data, sourceId = "client-1") => {
@@ -166,12 +168,30 @@ await migrated.lifecycle("install");
 assert.equal(migrated.requests.length, 1, "legacy revision labels are not proof of verified bytes");
 assert.equal(await (await migrated.request("./")).text(), "fresh");
 
+let pageStatus = 200;
+const pages = harness({files: {'lobby.html': 'old', 'app.js': 'bundle'}, fetchImpl: (request, options) => {
+  if (!options) return new Response(request.url.endsWith('app.js') ? 'bundle' : 'old');
+  assert.equal(options.cache, 'no-cache');
+  assert.equal(new URL(request.url).search, '?lang=zh-CN');
+  if (!pageStatus) throw Error('offline');
+  return new Response('new', {status: pageStatus});
+}});
+await pages.lifecycle('install');
+const reload = () => pages.request('lobby.html?lang=zh-CN', true);
+assert.equal(await (await reload()).text(), 'new');
+assert.equal(await (await pages.request('app.js')).text(), 'bundle');
+pageStatus = 403;
+assert.equal((await reload()).status, 403);
+for (pageStatus of [503, 0]) assert.equal(await (await reload()).text(), 'old');
+pageStatus = 200;
+assert.equal(await (await reload()).text(), 'new');
+
 let entryPolicy = 'china';
 let policyFailure;
 const policyRequests = [];
 const policyBody = () => JSON.stringify({shared: {resourceMode: 'hosted', gameDataImportOnly: entryPolicy === 'japan'}});
-const chinaPolicy = policyBody();
-const policy = harness({files: {'./': 'home', 'site-manifest.json': chinaPolicy}, fetchImpl: async request => {
+const policy = harness({files: {'./': 'home', 'site-manifest.json': 'another entry', 'host-manifest.json': 'another entry'}, fetchImpl: async request => {
+  if (request.url.endsWith('/host-manifest.json')) return new Response('unavailable', {status: 403});
   if (!request.url.endsWith('/site-manifest.json')) return new Response('home');
   if (policyFailure === 'offline') throw Error('network unavailable');
   if (policyFailure === 'http') return new Response('unavailable', {status: 503});
@@ -194,7 +214,9 @@ policyFailure = 'offline';
 assert.equal((await (await policy.request('site-manifest.json')).json()).shared.gameDataImportOnly, true);
 policyFailure = 'http';
 assert.equal((await policy.request('site-manifest.json')).status, 503, 'server errors must reach the metadata owner for retry');
-assert.equal(await (await (await policy.caches.open('eagler-touhou-app-shell-%2F-test')).match('https://example.test/site-manifest.json')).text(),
-  chinaPolicy, 'live metadata must not replace the immutable precache or its hash proof');
+const policyCache = await policy.caches.open('eagler-touhou-app-shell-%2F-test');
+assert.equal(await policyCache.match('https://example.test/site-manifest.json'), undefined);
+assert.equal((await policy.meta()).entries['https://example.test/site-manifest.json'], undefined);
+assert.equal((await policy.request('host-manifest.json')).status, 403);
 console.log("app shell worker update status, integrity, on-demand Runtimes and scope isolation: PASS");
 });

@@ -1137,7 +1137,7 @@ test('room names replace the regular label and keep special gameplay rules visib
   await mountLobby(f,{}, {locale:'zh-CN'});
   const standard = n('[data-key="th06mp-1234"] h3');
   assert.equal(standard.querySelector('.lobby-room-rules'),null);
-  assert.equal(n('.lobby-room-name', standard).textContent,'初见练习');
+  assert.equal(n('.lobby-room-name[data-custom]', standard).textContent,'初见练习');
   const labels = heading => [...heading.querySelectorAll('.lobby-difficulty, .lobby-room-name, .lobby-room-code')].map(e => e.textContent);
   assert.deepEqual(labels(standard), ['Normal', '初见练习', '#1234']);
   const custom = n('[data-key="th06mp-4321"] h3');

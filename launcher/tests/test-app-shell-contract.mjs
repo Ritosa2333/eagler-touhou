@@ -26,12 +26,15 @@ const legacy = {
 
 const runtimePaths = runtimeAppShellPaths(legacy);
 assert.deepEqual(runtimePaths, [
+  "runtime/th06/manifest.json",
+  "runtime/th06/multiplayer/manifest.json",
   "runtime/th06/multiplayer/th06.html",
   "runtime/th06/multiplayer/th06.js",
   "runtime/th06/multiplayer/th06.wasm",
   "runtime/th06/th06.html",
   "runtime/th06/th06.js",
   "runtime/th06/th06.wasm",
+  "runtime/th07/manifest.json",
   "runtime/th07/th07.html",
   "runtime/th07/th07.js",
   "runtime/th07/th07.wasm",

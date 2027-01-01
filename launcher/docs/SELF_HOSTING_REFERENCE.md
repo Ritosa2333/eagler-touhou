@@ -64,6 +64,8 @@ External 部署使用同一 Hosted 版本构建的站点配对。重定向、COR
 
 将文件发布到站点配置的挂载路径。Launcher 和 Runtime HTML 响应须带 `Cross-Origin-Opener-Policy: same-origin` 与 `Cross-Origin-Embedder-Policy: require-corp`。确认代理和 CDN 也返回这些头。使用正确的 JavaScript、WebAssembly 和 Web App Manifest MIME 类型，保留查询参数，缺失文件返回 404。Launcher HTML、可变 JSON 清单和 App Shell worker 需要重新验证，带内容哈希的 Runtime 与 Package 可以使用 immutable 缓存。
 
+在线打开 Launcher 时会向当前站点重新验证 HTML。断网、等待响应头超时或收到 5xx 时，浏览器使用已校验的离线页面。`site-manifest.json` 和 `host-manifest.json` 随访问入口变化，只从当前站点获取并单独保留离线副本，不参与静态文件的摘要复用。
+
 核对可变清单缓存时，对同一内容分别记录冷请求和暖请求的条件头、上游状态、传输字节及正文摘要。Service Worker 返回给页面的 200 可能复用了上游 304 的缓存正文，页面显示的传输量也不包含所有上游链路。浏览器到 Worker、Worker 到服务器分别取证，不能只凭页面状态码判断是否重新下载全文。
 
 单独替换 Launcher 时，先用目标站点的清单检查新前端是否仍支持已发布的作品：

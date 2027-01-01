@@ -13,9 +13,11 @@ const metaPrefix = new URL("./__app-shell-meta__/", scopeUrl).href;
 const cacheMetaUrl = `${metaPrefix}__APP_SHELL_BUILD_ID__`;
 const updateStatusUrl = new URL("./__app-shell-update-status__", scopeUrl).href;
 let currentMetadataUpdate = Promise.resolve();
+// The visitor's network entry determines these responses, not the published file hashes.
+const policyPaths = new Set(['site-manifest.json', 'host-manifest.json'].map(path => new URL(path, scopeUrl).pathname));
 const manifestByPathname = new Map(PRECACHE_MANIFEST.map(entry => {
   const url = new URL(entry.url, scopeUrl);
-  return [url.pathname, { ...entry, cacheUrl: url.href }];
+  return [url.pathname, { ...entry, cacheUrl: url.href, policy: policyPaths.has(url.pathname) }];
 }));
 const networkEntry = manifestByPathname.get(new URL("site-network.json", scopeUrl).pathname);
 const siteRouting = networkEntry && typeof createSiteMirrorRouting === "function"
@@ -120,12 +122,24 @@ async function precacheShell() {
   const metadata = {
     build: "__APP_SHELL_BUILD_ID__", createdAt: Date.now(), appliedAt: null,
     updated: previous.length > 0, integrity: "sha256-v1",
-    entries: Object.fromEntries(entries.map(entry => [entry.cacheUrl, entry.revision || null])),
+    entries: Object.fromEntries(entries.filter(entry => !entry.policy).map(entry => [entry.cacheUrl, entry.revision || null])),
     runtimeTrusted: {},
     install: { reused: 0, fetched: 0, deferred: entries.length - required.length },
   };
   try {
     await runPool(required, async entry => {
+      if (entry.policy) {
+        // Seed the offline policy from the current origin. The next live request
+        // can retry independently if this entry is temporarily unavailable.
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+        try {
+          const response = await revalidateMetadata(new Request(entry.cacheUrl, {signal: controller.signal, redirect: "error"}));
+          if (response.ok) metadata.install.fetched++;
+        } catch { /* Optional for shell installation. */ }
+        finally { clearTimeout(timer); }
+        return;
+      }
       const reused = await reusableResponse(entry, previous);
       const response = reused || await fetchVerified(entry);
       await cache.put(entry.cacheUrl, response);
@@ -247,6 +261,19 @@ async function revalidateMetadata(request) {
   return response;
 }
 
+// A navigation can reach the next release before its worker finishes installing.
+// Keep the last verified offline document intact, including its asset graph.
+async function navigateShell(request, entry) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await fetch(request, {cache: "no-cache", signal: controller.signal});
+    if (response.status < 500) return response;
+  } catch { /* Offline or no headers before the site stall limit. */ }
+  finally { clearTimeout(timer); }
+  return shellCacheFirst(entry);
+}
+
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   if (event.request.url === updateStatusUrl) {
@@ -262,8 +289,7 @@ self.addEventListener("fetch", event => {
   }
   const url = new URL(event.request.url);
   if (url.origin !== scopeUrl.origin) return;
-  if (['site-manifest.json', 'host-manifest.json', 'release-catalog.json']
-      .some(path => url.pathname === new URL(path, scopeUrl).pathname)) {
+  if (policyPaths.has(url.pathname) || url.pathname === new URL('release-catalog.json', scopeUrl).pathname) {
     event.respondWith(revalidateMetadata(event.request));
     return;
   }
@@ -297,7 +323,9 @@ self.addEventListener("fetch", event => {
   }
   const entry = manifestByPathname.get(url.pathname) ?? (event.request.mode === "navigate"
     ? manifestByPathname.get(url.pathname.replace(/\/?$/, "/index.html")) : undefined);
-  if (entry) event.respondWith(shellCacheFirst(entry));
+  if (!entry) return;
+  const navigation = event.request.mode === "navigate" && (entry.cacheUrl.endsWith("/") || entry.cacheUrl.endsWith(".html"));
+  event.respondWith(navigation ? navigateShell(event.request, entry) : shellCacheFirst(entry));
 });
 
 async function offlineStatus() {
@@ -362,7 +390,7 @@ self.addEventListener("message", event => {
         if (url.origin !== scopeUrl.origin) throw new Error(`Runtime cache path is cross-origin: ${url.href}`);
         if (runtimeCache && url.pathname.startsWith(scopeUrl.pathname + "runtime/")) return { cacheUrl: url.href };
         const entry = manifestByPathname.get(url.pathname);
-        if (!entry) throw new Error(`Runtime cache path is not published: ${url.pathname}`);
+        if (!entry || entry.policy) throw new Error(`Runtime cache path is not published: ${url.pathname}`);
         return entry;
       });
       if (runtimeCache) await runtimeCache.preparePaths(entries.map(entry => new URL(entry.cacheUrl).pathname.slice(scopeUrl.pathname.length)).filter(path => path.startsWith("runtime/")));

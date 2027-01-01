@@ -85,7 +85,7 @@
   font: 500 14px/20px var(--book-serif);
 }
 .pass-work .lobby-difficulty {font: 400 19px/20px var(--book-latin)}
-.pass-work .lobby-room-name {font: bold 14px/20px var(--book-serif)}
+.pass-work .lobby-room-name:not([data-custom]) {font: bold 14px/20px var(--book-serif)}
 .pass-work .lobby-room-code {font-size: 14px; font-variant-numeric: tabular-nums}
 .pass-work .lobby-room-rules:not(.sr-only) {
   display: flex;
