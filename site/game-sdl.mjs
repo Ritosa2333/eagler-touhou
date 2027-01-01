@@ -159,9 +159,12 @@ async function configure(settings){
   }
   if(settings.language!=='ja'&&!assets.fonts.has('/unifont.otf'))throw Error('语言字体尚未安装');
   if(core&&localization&&localization.language!==settings.language)throw Error('切换语言需要重新打开多人入口');
+  // The SDL renderer is allocated once, before a retained room can launch.
+  const renderScale=settings.options.renderScale??options.renderScale;
+  if(core&&(renderScale??1)!==(options.renderScale??1))throw Error('切换渲染倍率需要重新打开多人入口');
   if(!core){localization?.deactivate();localization=(await prepareLocalization({language:settings.language,manifest:pack?.manifest,readFile:path=>installed.get(path),fontReady:Promise.resolve()})).activate();
   }
-  assets.localization=localization;options=settings.options;music=settings.music;touch.configure(options);if(core){core.eaglerOptions=options;core._th12_host_music_mode(Number(options.oggDecodeMode==='full'));core._th12_host_options(Number(options.limitPresentationTo60!==false),Number(!!(options.alwaysHitbox||options.touchAlwaysHitbox)),0,0,Number(music!=='none'));}
+  assets.localization=localization;options={...settings.options,renderScale};music=settings.music;touch.configure(options);if(core){core.eaglerOptions=options;core._th12_host_music_mode(Number(options.oggDecodeMode==='full'));core._th12_host_options(Number(options.limitPresentationTo60!==false),Number(!!(options.alwaysHitbox||options.touchAlwaysHitbox)),0,0,Number(music!=='none'));}
 }
 async function playback(message){
   await initializeNative();
@@ -258,7 +261,9 @@ async function bootNative(){
       // player immediately leaves the native replay menu.
       if(path.startsWith('/savesth12/replay/'))void syncRuntime(false,true).catch(fail);
     };
-    const exitCode=core.callMain(['--data-dir','/game','--save-dir','/savesth12']);
+    const args=['--data-dir','/game','--save-dir','/savesth12'];
+    if(options.renderScale!==undefined)args.push('--render-scale',String(options.renderScale));
+    const exitCode=core.callMain(args);
     if(terminated||exitCode)throw sdlStopError(exitCode??1,lastFailure,{source:'call-main'},{started:false,logs:startupLog});
     canvas.focus();
     for(const n of new Set(keys.values()))core._th12_host_key(n,1);
