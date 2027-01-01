@@ -117,7 +117,7 @@ function th07(marker = 'th07_0100b.ver', tracks = 1) {
   return new File([header, packed, version, literals(entries)], 'th07.dat');
 }
 
-for (const mode of ['commit', 'quota', 'concurrent']) test(`old IndexedDB DATA migration: ${mode}`, async () => {
+for (const mode of ['commit', 'quota', 'concurrent', 'published']) test(`old IndexedDB DATA migration: ${mode}`, async () => {
   const previous = globalThis.indexedDB, previousRange = globalThis.IDBKeyRange;
   globalThis.indexedDB = new IDBFactory(); globalThis.IDBKeyRange = IDBKeyRange;
   try {
@@ -131,24 +131,37 @@ for (const mode of ['commit', 'quota', 'concurrent']) test(`old IndexedDB DATA m
       files:{'game-data':{source:'games/th07/th07.data',target:'/th07.data',bytes:data.size,sha256:hash,revision:hash.slice(0,16)},
         ...Object.fromEntries(await Promise.all(Object.entries(extras).map(async([id,blob])=>[id,{source:id,target:id==='music'?'/bgm-ogg/th07_01.ogg':id==='font'?'/unifont.otf':'/language.zip',bytes:blob.size,sha256:await sha256Hex(blob),revision:'old-'+id}])))},
       base:{files:['game-data','font']},components:{ogg:{type:'ogg',files:['music']},language:{type:'resource',files:['language']}}};
-    const install = revision => installPackageFromAcquisition({descriptor:{...descriptor,revision},desiredFileIds:Object.keys(descriptor.files),source:'local',reuseCurrent:true,
+    const published = mode === 'published', refreshes = [];
+    const install = revision => installPackageFromAcquisition({descriptor:{...descriptor,revision},desiredFileIds:Object.keys(descriptor.files),source:published?'remote':'local',reuseCurrent:true,
       acquire:async id=>id==='game-data'?data:extras[id]});
-    const old = (await install('old')).generation;
-    let current = old;
-    const acquisition = createPackageAcquisition({baseUrl:'https://offline.invalid/',translate:key=>key,
-      metadata:{getSnapshot:()=>({siteManifest:null,releaseCatalog:null}),initialize:async()=>{}},
-      fetchImpl:async()=>{throw Error('Migration must be offline');},
-      ...(mode==='commit'?{}:{dependencies:{installAcquired:async()=>{
-        if(mode==='concurrent') current=(await install('other-tab')).generation;
-        throw new DOMException('Full or replaced','QuotaExceededError');
-      }}})});
+    let old = published ? null : (await install('old')).generation, current = old;
+    const dependencies = {};
+    if (published) dependencies.installPublished = async (_game, options) => {
+      options.validatePublication(descriptor);
+      const result = await install('old');
+      old = result.generation;
+      return result;
+    };
+    else if (mode !== 'commit') dependencies.installAcquired = async () => {
+      if (mode === 'concurrent') current = (await install('other-tab')).generation;
+      throw new DOMException('Full or replaced','QuotaExceededError');
+    };
+    const acquisition = createPackageAcquisition({baseUrl:'https://offline.invalid/',translate:key=>key, dependencies,
+      metadata:{getSnapshot:()=>published ? {
+        siteManifest:{shared:{resourceMode:'hosted'},games:{th07:{gameData:{layout:PRODUCT_CONTENT.th07.dataLayout}}}},
+        releaseCatalog:{games:{th07:{revision:'old'}}},
+      } :
+        {siteManifest:null,releaseCatalog:null},initialize:async()=>{},
+        refreshInstalled:async game=>{refreshes.push((await readCurrentPackageGeneration(game)).generation.id);}},
+      fetchImpl:async()=>{throw Error('Migration must be offline');}});
     const result = await acquisition.acquire({productId:'th07',music:'none',language:'ja'});
     assert.equal(result.kind,'managed');
     const stored = (await readCurrentPackageGeneration('th07')).generation;
     assert.equal(stored.id,result.generation.id);
+    assert.deepEqual(refreshes, mode === 'quota' ? [] : [stored.id]);
     for(const id of Object.keys(extras)) assert.equal(stored.files[id].objectId,old.files[id].objectId);
     assert.equal(stored.files['game-data'].objectId,old.files['game-data'].objectId);
-    if(mode==='commit') {
+    if(mode==='commit' || published) {
       assert.equal(isLegacyPreloadPackage(stored),false);
       assert.equal(stored.descriptor.files['game-data'].target,'/th07.dat');
       assert.equal(stored.descriptor.runtimeRequirement.dataLayout,PRODUCT_CONTENT.th07.dataLayout);

@@ -266,7 +266,6 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       const result=await deps.installAcquired({descriptor:converted.descriptor,source,reuseCurrent:true,expectedGenerationId:generation.id,
         desiredFileIds:[...new Set([...Object.keys(generation.files).filter(id=>converted.descriptor.files[id]),...converted.payloads.keys()])],
         signal:request.signal,acquire:async id=>converted.payloads.get(id)??read(id)});
-      await installedChanged(generation.game);
       return result.generation;
     } catch (error) {
       checkPreparationAbort(request.signal);
@@ -301,14 +300,24 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     let metadataSnapshot = metadata.getSnapshot();
     if ((request.productId === 'th128mp' && !th128RoomAvailable(metadataSnapshot.siteManifest, baseUrl)) ||
       !productEnabledForBuild(request.productId, testBuild || metadataSnapshot.siteManifest?.shared.testBuild === true)) throw new Error('该游戏仅在测试版开启');
-    if (gameVersion === 'beauty') {
-      // Keep both committed installations. Cached beauty launches are offline
-      // and never consult or install an original publication.
-      const local = await deps.readCurrent(game, {gameVersion}); checkPreparationAbort(request.signal);
-      if (local.generation) {
-        const generation = await migratePreload(local.generation, request, local.installation?.source === 'local' ? 'local' : 'remote');
-        return installedResult(await repair({...local, generation}, request), request);
+    // Development materializes the selected original soundtrack before reading current.
+    if (gameVersion === 'original' && metadataSnapshot.siteManifest?.profile === 'web-development' &&
+        !originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) {
+      await installDevelopment(game, metadataSnapshot.siteManifest, request);
+    }
+    let installed = await deps.readCurrent(game, {gameVersion});
+    checkPreparationAbort(request.signal);
+    if (installed.generation && isLegacyPreloadPackage(installed.generation)) {
+      const generation = await migratePreload(installed.generation, request, installed.installation?.source === 'local' ? 'local' : 'remote');
+      if (generation.id !== installed.generation.id) {
+        installed = {...installed, generation};
+        await installedChanged(game);
+        checkPreparationAbort(request.signal);
       }
+    }
+    if (gameVersion === 'beauty') {
+      // Cached beauty launches stay offline and never consult an original publication.
+      if (installed.generation) return installedResult(await repair(installed, request), request);
       if (originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) throw new GameDataAcquisitionError(t('package.importServerNoFiles'));
       try {
         request.onAcquisitionActivity?.(true);
@@ -323,13 +332,6 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         checkPreparationAbort(request.signal);
         throw new GameDataAcquisitionError(downloadFailureDetail(error, t) || preparationErrorText(error), {cause: error});
       } finally {request.onAcquisitionActivity?.(false);}
-    }
-    // Development materializes the currently selected OGG before reusing current,
-    // exactly as main does. Ordinary installed launches never await metadata.
-    if (metadataSnapshot.siteManifest?.profile === 'web-development' && !originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) await installDevelopment(game, metadataSnapshot.siteManifest, request);
-    let installed = await deps.readCurrent(game, {gameVersion: request.gameVersion ?? "original"}); checkPreparationAbort(request.signal);
-    if (installed.generation && isLegacyPreloadPackage(installed.generation)) {
-      installed={...installed,generation:await migratePreload(installed.generation,request,installed.installation?.source==='local'?'local':'remote')};
     }
     if (game === 'th075' && installed.generation && !isTh075Resources(installed.generation)) {
       const previous=installed.generation;
