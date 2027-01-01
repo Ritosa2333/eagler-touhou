@@ -397,6 +397,12 @@ async function installRuntimePack(pack){
 }
 function applyOptions(){applyTouchOptions(core,options.netplaySpectator&&!globalThis.__eaglerSpectatorMenu?{...options,touchEnabled:false}:options);core.sdl_touch_display?.(options.alwaysHitbox?1:0);if(app&&multiplayerRuntime)core.multiplayer_local_player_visibility?.(app,options.multiplayerLocalPlayerVisibility&&(!options.netplaySpectator||globalThis.__eaglerSpectatorMenu===true)&&!options.replayViewer?1:0);practice?.configure({...options,thpracEnabled:options.thpracEnabled&&options.netplayMode!=='lan'});}
 function status(){return Array.from(new Int32Array(core.memory.buffer,core.sdl_game_status(),10));}
+function playerReturnedToTitle(scene){
+ if(scene!==1||!roomOwned||!launched||roomPreview||options.netplayMode!=='lan'||options.netplaySpectator||options.replayViewer)return false;
+ const titleModal=core.status(app,10);
+ const netplayRetired=u32(core.multiplayer_netplay_status(app),12)[11];
+ return !titleModal&&!!netplayRetired;
+}
 function save(){if(app)core.save(app);return sync(false);}
 // Backgrounding only persists the runtime filesystem. core.save() runs the
 // result-screen score save, which attaches the result scene and flushes the
@@ -409,7 +415,19 @@ async function resumeForegroundAudio(forcePause=false){
  if(forcePause)core.sdl_loop_pause(1);
  return resumeRuntimeAudio(Module,core,()=>(!localReplay.active||!localReplay.audioPaused)&&!!core&&!!app&&launched&&!closing&&!touchRetired&&ownsTouchDocument()&&!document.hidden);
 }
-async function stop(){if(closing)return;if(roomOwned&&!options.replayViewer){closing=true;try{await save();await command({command:'return-room'});emit('room-menu');}finally{closing=false;}return;}closing=true;localReplay.close();spectatorPlayback.stop();invalidateTouches();calibration?.stop();clearKeyboard();try{practice?.close();core.sdl_loop_stop();await save();core.sdl_game_close();window.dispatchEvent(new CustomEvent('touhou-midi-close'));await sync(false);app=0;launched=false;emit('exit',{code:0,status:'success'});}finally{removeResourceTraceHostButton();closing=false;}}
+async function stop(){
+ if(closing)return;
+ if(roomOwned&&!options.replayViewer){
+  if(!launched||roomPreview)return;
+  closing=true;
+  try{await save();await command({command:'return-room'});emit('room-menu');}
+  finally{closing=false;}
+  return;
+ }
+ closing=true;localReplay.close();spectatorPlayback.stop();invalidateTouches();calibration?.stop();clearKeyboard();
+ try{practice?.close();core.sdl_loop_stop();await save();core.sdl_game_close();window.dispatchEvent(new CustomEvent('touhou-midi-close'));await sync(false);app=0;launched=false;emit('exit',{code:0,status:'success'});}
+ finally{removeResourceTraceHostButton();closing=false;}
+}
 let localReplayStart=0;
 const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,
  physical:value=>root()+'/'+storage.relativeSave(value),stopLoop:()=>{clearKeyboard();core.sdl_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+paused),resumeAudio:()=>resumeForegroundAudio(),
@@ -539,7 +557,7 @@ async function command(message){
   if(!core.sdl_room_return())throw Error('Native room return rejected');
   roomPreview=true;core.sdl_loop_pause(document.hidden?1:0);core.sdl_loop_start();const deadline=performance.now()+60000;
   while(!core.sdl_room_preview_ready()){
-   if(closing||touchRetired||performance.now()>deadline)throw Error('Native room title did not become ready');
+   if(touchRetired||performance.now()>deadline)throw Error('Native room title did not become ready');
    await new Promise(requestAnimationFrame);
   }
   launched=false;launchSettled=false;return {presented:true};
@@ -621,7 +639,9 @@ const initialized=(async()=>{
    core.sdl_loop_pause(1);queueMicrotask(()=>void stop().catch(error));return;
   }
   const now=performance.now(),p=u32(core.sdl_stats(),6)[5];if(p!==lastPresented){frames++;if(lastFrame)maxGap=Math.max(maxGap,now-lastFrame);lastFrame=now;lastPresented=p;if(!first){first=true;emit('first-frame');}}
-  if(result||status()[2]){if(status()[2]){error((multiplayerRuntime&&networkError(core,app))||'Game error '+status()[2]);core.sdl_loop_pause(1);}else queueMicrotask(()=>void stop().catch(error));}
+  const [scene,,fault]=status();
+  if(fault){error((multiplayerRuntime&&networkError(core,app))||'Game error '+fault);core.sdl_loop_pause(1);}
+  else if(!closing&&(result||playerReturnedToTitle(scene))){core.sdl_loop_pause(1);queue=queue.then(stop).catch(error);}
   if(now-lastHealth>=1000){emit('frame-health',{fps:frames*1000/(now-lastHealth),maxGapMs:maxGap,frameMs:duration});const a=u32(core.sdl_audio_stats(),12);emit('audio-health',{queuedMs:a[5]*1000/44100,minQueuedMs:a[7]*1000/44100,backend:'script',underruns:0,robust:true});frames=0;maxGap=0;lastHealth=now;}
  };
  Module.runtimeFileChanged=()=>{if(saveTimer!==null)return;saveTimer=setTimeout(()=>{saveTimer=null;queue=queue.then(()=>sync(false)).catch(error);},0);};
