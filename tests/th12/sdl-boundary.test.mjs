@@ -6,7 +6,7 @@ import {checkouts} from './checkouts.mjs';
 
 // Exercise the real bootstrap, managed message queue and input handlers. Only
 // browser IO, downloaded data and the native host are replaced by test doubles.
-for (const {entry, check} of checkouts) {
+for (const {entry, variant, check} of checkouts) {
   const {readSdlHostState} = await import(new URL('src/sdl-host-state.mjs', entry));
   const {ManagedInput, keyboardCode} = await import(new URL('src/managed-input.mjs', entry));
   const {TouchInput} = await import(new URL('src/touch-input.mjs', entry));
@@ -76,6 +76,21 @@ for (const {entry, check} of checkouts) {
     await f.send('direct-touch', {type: 'down', id: 7, x: .5, y: .5});
     await f.send('direct-touch', {type: 'move', id: 7, x: .5, y: .375});
     assert.deepEqual(f.pointers, [[0, 7, 320, 240, 0], [1, 7, 320, 80, 0]]);
+  });
+
+  if (variant === 'multiplayer') check('the wait prompt still owns its touch while chat is offline', async () => {
+    const f = await fixture();
+    runInContext('roomHud={active:false}', f.context);
+    const gestures = [];
+    f.context.testCore._eagler_room_hud_touch = (type, id, x, y) => {
+      gestures.push([type, id, x, y]);
+      return id === 7;
+    };
+    for (const type of ['down', 'up']) await f.send('direct-touch', {type, id: 7, x: .75, y: .125});
+    assert.deepEqual(gestures, [[0, 7, .75, .125], [2, 7, .75, .125]]);
+    assert.deepEqual(f.pointers, []);
+    await f.send('direct-touch', {type: 'down', id: 8, x: .5, y: .5});
+    assert.deepEqual(f.pointers, [[0, 8, 320, 240, 0]]);
   });
 
   check('THPrac mouse uses CSS pixels while hosted touch follows the viewport', async () => {
