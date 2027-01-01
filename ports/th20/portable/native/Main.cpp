@@ -85,6 +85,7 @@ int play(w2c_env& h, presentation::LauncherPresentation& launch) {
 #ifdef __ANDROID__
     presentation::SdlAndroidLifecycle lifecycle;
     if (!lifecycle.Start()) return 1;
+    if (touch::Configured()) SDL_SetHint("EAGLER_ANDROID_CANCEL_POINTER", "1");
 #endif
     auto volume = w2c_th20_th20_get_volume(game);
     int music = volume & 255, effects = volume >> 8;
@@ -216,6 +217,9 @@ int main(int argc, char** argv) {
     for (const auto& [id, file] : host.files)
         if (file.stream) SDL_CloseIO(file.stream);
     th20::web::fonts::shutdown_native();
+#ifdef __ANDROID__
+    SDL_ResetHint("EAGLER_ANDROID_CANCEL_POINTER");
+#endif
     host.devicesOff();
     wasm2c_th20_free(&host.game);
     wasm_rt_free();

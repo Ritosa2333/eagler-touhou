@@ -1,5 +1,6 @@
 package com.touhouonline.touhouonline;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
@@ -20,9 +21,11 @@ import android.view.Display;
 import android.view.Surface;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
+import android.view.View;
 import android.view.WindowManager;
 import org.json.JSONObject;
 import org.libsdl.app.SDLActivity;
+import org.libsdl.app.SDLSurface;
 import java.util.ArrayList;
 import java.util.Collections;
 
@@ -67,6 +70,27 @@ public final class GameActivity extends SDLActivity {
     private boolean playerFrontBuffer;
     private RefreshRateCompatibility refreshCompatibility;
     @Keep private static native void frontWindow(Surface surface);
+
+    @Override protected SDLSurface createSDLSurface(Context context) {
+        return new SDLSurface(context) {
+            @Override public boolean onTouch(View view, MotionEvent event) {
+                // Android can reject one finger while the others keep moving.
+                // A normal up would let the rejected contact count as a tap.
+                if (Build.VERSION.SDK_INT >= 33 && event.getActionMasked() == MotionEvent.ACTION_POINTER_UP
+                        && (event.getFlags() & MotionEvent.FLAG_CANCELED) != 0) {
+                    int index = event.getActionIndex();
+                    int tool = event.getToolType(index);
+                    if ((tool == MotionEvent.TOOL_TYPE_FINGER || tool == MotionEvent.TOOL_TYPE_UNKNOWN)
+                            && nativeGetHintBoolean("EAGLER_ANDROID_CANCEL_POINTER", false)) {
+                        // SDL retains the last position of the cancelled finger.
+                        onNativeTouch(event.getDeviceId(), event.getPointerId(index), MotionEvent.ACTION_CANCEL, 0, 0, 0);
+                        return true;
+                    }
+                }
+                return super.onTouch(view, event);
+            }
+        };
+    }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         if (inputLatency != null && event.getActionMasked() == MotionEvent.ACTION_DOWN)
