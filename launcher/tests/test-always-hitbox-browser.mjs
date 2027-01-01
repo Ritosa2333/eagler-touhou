@@ -43,20 +43,47 @@ try{
    console.log(game+': launch configured Runtime');await page.evaluate(()=>rpc('launch'));await page.waitForFunction(()=>events.some(event=>event.event==='first-frame'),{timeout:120000});
    const frame=page.frames().find(frame=>new URL(frame.url()).pathname.endsWith('/'+game+'.html'));assert.ok(frame);
    await page.bringToFront();await frame.$eval('canvas',canvas=>canvas.focus());
-   const inspect=()=>frame.evaluate(game=>{const runtime=window['__'+game+'Runtime'];if(runtime?.status)return runtime.status();const c=window.Module;return{phase:c['_'+game+'_phase']()};},game);
+   const inspect=()=>frame.evaluate(game=>{
+    if(game==='th14')return {phase:core.th11_phase(),stage:core.th11_stage(),held:core.th11_input(0)};
+    const runtime=window['__'+game+'Runtime'];if(runtime?.status)return runtime.status();
+    return {phase:window.Module['_'+game+'_phase']()};
+   },game);
    await delay(2500);const title=await inspect();await page.screenshot({path:resolve(output,game+'-title.png')});
    const key=async(code,time=110)=>{await page.evaluate(code=>rpc('keyboard',{code,down:true,inputSource:'physical'}),code);await delay(time);await page.evaluate(code=>rpc('keyboard',{code,down:false,inputSource:'physical'}),code);await delay(450);};
    // Follow the actual title menu, then dismiss any in-stage dialogue.
-   for(let i=0;i<(game==='th20'?30:10);i++){await key('KeyZ');if(game==='th20'){const current=await inspect();console.log(game+': menu '+JSON.stringify(current));if(current[0]!==4)break;}}
+   if(game==='th14'){
+    for(const screen of [1,5,6,7]){
+     await frame.waitForFunction(screen=>core.th11_title(0)===screen&&core.th11_title(1)===2,{},screen);
+     await key('KeyZ');
+    }
+    await frame.waitForFunction(()=>core.th11_phase()===1&&core.th11_frame()>=100);
+   }else for(let i=0;i<(game==='th20'?30:10);i++){await key('KeyZ');if(game==='th20'){const current=await inspect();console.log(game+': menu '+JSON.stringify(current));if(current[0]!==4)break;}}
    if(game==='th09'){await page.evaluate(()=>rpc('keyboard',{code:'ControlLeft',down:true,inputSource:'physical'}));await delay(1400);await page.evaluate(()=>rpc('keyboard',{code:'ControlLeft',down:false,inputSource:'physical'}));}
    await delay(1000);
-   const stage=await inspect();await page.screenshot({path:resolve(output,game+'-unfocused.png')});
-   await page.evaluate(()=>rpc('keyboard',{code:'ShiftLeft',down:true,inputSource:'physical'}));await delay(650);await page.screenshot({path:resolve(output,game+'-native-focused.png')});await page.evaluate(()=>rpc('keyboard',{code:'ShiftLeft',down:false,inputSource:'physical'}));await delay(1000);await page.screenshot({path:resolve(output,game+'-focus-released.png')});
+   const capture=async(label,focused)=>{
+    const png=await page.screenshot({path:resolve(output,game+'-'+label+'.png')});
+    if(game!=='th14')return;
+    const {phase,stage,held}=await inspect();
+    assert.equal(phase,1);assert.equal(stage,1);assert.equal(!!(held&8),focused);
+    const visible=await page.evaluate(async data=>{
+     const image=new Image();image.src='data:image/png;base64,'+data;await image.decode();
+     const x=224,y=416,radius=4;
+     const ctx=new OffscreenCanvas(2*radius+1,1).getContext('2d');
+     ctx.drawImage(image,radius-x,-y);
+     const rgb=offset=>ctx.getImageData(radius+offset,0,1,1).data;
+     const redRim=([r,g,b])=>r>Math.max(g,b)+50;
+     return rgb(0).every(channel=>channel>=240)&&redRim(rgb(-radius))&&redRim(rgb(radius));
+    },Buffer.from(png).toString('base64'));
+    assert.ok(visible,'th14: missing white center and red rim at spawn during '+label);
+   };
+   const stage=await inspect();await capture('unfocused',false);
+   await page.evaluate(()=>rpc('keyboard',{code:'ShiftLeft',down:true,inputSource:'physical'}));await delay(650);await capture('native-focused',true);
+   await page.evaluate(()=>rpc('keyboard',{code:'ShiftLeft',down:false,inputSource:'physical'}));await delay(1000);await capture('focus-released',false);
    if(game==='th15'){await page.setViewport({width:800,height:600});await page.$eval('iframe',frame=>{frame.style.width='800px';frame.style.height='600px';});await delay(600);await page.screenshot({path:resolve(output,game+'-resized.png')});}
    const events=await page.evaluate(()=>window.events);assert.equal(events.some(event=>event.event==='error'||event.event==='abort'),false,JSON.stringify(events.filter(event=>event.event==='error'||event.event==='abort')));assert.deepEqual(errors,[]);
    if(game==='th09'){assert.equal(stage.title[1],0);assert.equal(stage.session[0],1);}
    else if(game==='th10')assert.equal(stage[0],7);
-   else if(game==='th15')assert.equal(stage.phase,1);
+   else if(game==='th14'||game==='th15')assert.equal(stage.phase,1);
    else {assert.notEqual(stage[0],title[0]);assert.equal(stage[3],-1);}
    report.push({game,passed:true,title,stage,runtime:inventories[game]});console.log(game+': release Runtime configured before launch and keyboard scene entry passed');
   }catch(error){await page.screenshot({path:resolve(output,game+'-failure.png')}).catch(()=>{});report.push({game,passed:false,error:error.stack,events:await page.evaluate(()=>window.events).catch(()=>[])});throw error;}
