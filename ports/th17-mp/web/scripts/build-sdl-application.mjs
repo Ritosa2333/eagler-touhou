@@ -59,8 +59,10 @@ if(browserRuntime){
 if(multiplayer)headers.push(resolve(commonRoot,'include/eagler/gameplay/CooperativeRules.hpp'),
   resolve(commonRoot,'include/eagler/replay/Workspace.hpp'));
 if(multiplayer)headers.push(...headerInputs(resolve(commonRoot,'include/eagler/netplay')));
-const embedded=embeddedInputs(source,root);
-await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
+const embedded=embeddedInputs(source,root,readFileSync,resolve(commonRoot,'include'),[
+  'eagler/replay/ReplaySelection.hpp','eagler/replay/SdlRecording.hpp',
+]);
+await printRuntimeInputs({workspace,root,sources:source,headers:[...headers,...embedded.files],flags:common});
 hud.generate();
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n'));
