@@ -512,6 +512,8 @@
   "room_freezeMotivationDefault": "×1.0 (Original, default)",
   "room_randomCirnoPalette": "Random Cirno colors",
   "room_randomCirnoPaletteHint": "P1 keeps the original colors. P2 and P3 get different Cirno palettes at the start and keep them throughout the run.",
+  "room_privateSeasonItems": "Individual season items",
+  "room_privateSeasonItemsHint": "Only you can see and collect your drops. Team kills split drops by damage dealt. Turn off to share. In both modes, each item gives +2 season gauge in 2P or +3 in 3P.",
   "room_th15ChapterThreshold": "Chapter score required for a life fragment",
   "room_th15ChapterSettingsHint": "(Change in Room / Difficulty settings)",
   "room_th15ChapterGraze": "Equivalent Graze count at 100% defeat rate: {count}",

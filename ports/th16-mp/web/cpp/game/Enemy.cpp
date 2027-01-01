@@ -2,6 +2,7 @@
 #include "Enemy.hpp"
 
 #include <algorithm>
+#include <numeric>
 
 #include "AnmGeometry.hpp"
 #include "AnmManager.hpp"
@@ -12,7 +13,6 @@
 #include "Item.hpp"
 #include "Laser.hpp"
 #include "Spellcard.hpp"
-#include "GameGlobals.hpp"
 #include "Player.hpp"
 #include <cmath>
 #include <cstring>
@@ -387,6 +387,7 @@ bool Enemy::init(EnemyManager& mgr, EclProgram& prog, const char* sub, const Ene
     life_flags = 0;
     damage_accum = 0;
     coop_damage_remainder = 0;
+    season_drops = {};
     damage_rate = 1.0f;
     season_item_step = season_item_next = 0;
     hit_timer = Timer{};
@@ -901,6 +902,7 @@ const std::string* Enemy::time_interrupt() {
 // 0x41a4f0 + 0x41a5a0 + 0x474740/0x474890 + 0x473bc0
 bool Enemy::switch_routine(const std::string& sub, float game_speed) {
     if (program == nullptr) return true;
+    season_drops.reset_damage_on_next_hit = true;
     const i32 routine = program->find_index(sub.c_str());
     async_threads.clear();
     if (routine < 0) { error = "missing interrupt sub " + sub; return false; }
@@ -910,6 +912,72 @@ bool Enemy::switch_routine(const std::string& sub, float game_speed) {
     const int r = primary.step(live_speed(game_speed));
     if (r == -2) { error = primary.error; return false; }
     return r == 0;
+}
+
+namespace {
+void drop_damage_item(EnemyState& enemy, int owner) {
+    const float speed = float(double(enemy.rng->unit()) + double(1.2f));  // x87：unit + 1.2f
+    const float angle = enemy.rng->angle();
+    if (enemy.items) enemy.items->spawn(kItemSeason, enemy.pos, angle, speed, 0, owner);
+}
+
+void credit_season_damage(EnemyState& enemy, const EnemyState::PilotDamage& hits, i32 applied, bool bomb_kill) {
+    const i64 total = std::accumulate(hits.begin(), hits.end(), i64{0});
+    if (!total) return;
+    i32 threshold = 0;
+    for (const auto& it : enemy.interrupts) {
+        if (it.life_threshold >= 0) { threshold = it.life_threshold; break; }
+    }
+    const i64 hp = (enemy.life_flags & 1u) ? enemy.life_budget - i64(threshold) * 7 : i64(enemy.life) - threshold;
+    const bool vulnerable = !(enemy.flags & 0x10u) && enemy.invuln.current < 1;
+    i64 dealt = vulnerable ? std::clamp<i64>(hp, 0, applied) : 0;
+    if (bomb_kill) dealt = std::max<i64>(0, hp);
+    auto& drops = enemy.season_drops;
+    if (dealt && drops.reset_damage_on_next_hit) {
+        drops.damage = {};
+        drops.reset_damage_on_next_hit = false;
+    }
+    constexpr i64 unit = 1 << 16;
+    for (int seat = 0; seat < GameGlobals::kMaxPlayers; ++seat) {
+        if (!hits[seat]) continue;
+        auto share = [&](i64 amount) {
+            const i64 product = amount * hits[seat];
+            return (product / total) * unit + (product % total) * unit / total;
+        };
+        drops.damage[seat] += share(dealt);
+        // 无敌时原版仍累计 op 1001，炸弹接触即死则只结算击破掉落。
+        if (!applied || enemy.season_item_step <= 0 || !enemy.rng) continue;
+        auto& remaining = drops.remaining[seat];
+        remaining -= share(applied);
+        while (remaining < 0) {
+            remaining += i64(enemy.season_item_step) * unit;
+            drop_damage_item(enemy, seat);
+        }
+    }
+}
+
+EnemyState::PilotDamage split_season_items(i64 count, const EnemyState::PilotDamage& damage, u32 turn) {
+    EnemyState::PilotDamage shares{}, remainder{};
+    const i64 total = std::accumulate(damage.begin(), damage.end(), i64{0});
+    if (!total) return shares;
+    i64 left = count;
+    for (int seat = 0; seat < GameGlobals::kMaxPlayers; ++seat) {
+        const i64 product = count * damage[seat];
+        shares[seat] = product / total;
+        remainder[seat] = product % total;
+        left -= shares[seat];
+    }
+    for (; left > 0; --left) {
+        const auto largest = *std::max_element(remainder.begin(), remainder.end());
+        int tied[GameGlobals::kMaxPlayers], n = 0;
+        for (int seat = 0; seat < GameGlobals::kMaxPlayers; ++seat)
+            if (remainder[seat] == largest) tied[n++] = seat;
+        const int winner = tied[turn % u32(n)];
+        ++shares[winner];
+        remainder[winner] = 0;
+    }
+    return shares;
+}
 }
 
 // 0x41c330
@@ -940,7 +1008,8 @@ int Enemy::resolve_hits(float game_speed) {
     }
 
     if (globals && globals->practice_tools && globals->practice_tools->enemy_invincible) return 0;
-    auto collect_damage = [&](bool probe, bool& bomb_hit) {
+    const bool personal = globals && globals->private_season_items;
+    auto collect_damage = [&](bool probe, bool& bomb_hit, PilotDamage& hits) {
         const bool boss = (flags & 0x40800000u) != 0;
         const bool team_bomb = boss && globals->player_count > 1 && manager->bomb_active;
         i32 total = 0;
@@ -956,6 +1025,7 @@ int Enemy::resolve_hits(float game_speed) {
                 if (pilot.state == Player::kRespawnWait || pilot.state == Player::kEnter) damage /= 5;
             }
             total += damage;
+            if (personal && damage > 0 && (!probe || contact)) hits[seat] = damage;
             bomb_hit |= contact && (globals->player_count == 1 || damage > 0);
         });
         if (!boss || live <= 1 || total <= 0) return total;
@@ -966,8 +1036,13 @@ int Enemy::resolve_hits(float game_speed) {
     // flags & 0x800：被炸弹类伤害源碰到即死（只判定不结算）
     if ((flags & 0x800u) != 0 && player != nullptr && anm != nullptr && globals != nullptr) {
         bool bomb_hit = false;
-        const i32 probe = collect_damage(true, bomb_hit);
-        if (probe != 0 && bomb_hit) { die(game_speed); return 1; }
+        PilotDamage hits{};
+        const i32 probe = collect_damage(true, bomb_hit, hits);
+        if (probe != 0 && bomb_hit) {
+            if (personal) credit_season_damage(*this, hits, 0, true);
+            die(game_speed);
+            return 1;
+        }
     }
 
     // 0x425010：时间阶段中断
@@ -980,8 +1055,9 @@ int Enemy::resolve_hits(float game_speed) {
     bool bomb_hit = false;
     if ((before & 0x21u) == 0) {
         i32 dmg = 0;
+        PilotDamage hits{};
         if (hitbox.x > 0.0f && player != nullptr && anm != nullptr && globals != nullptr) {
-            dmg = collect_damage(false, bomb_hit);
+            dmg = collect_damage(false, bomb_hit, hits);
         }
         // +0x4520 伤害回调 / +0x3fe0 待加伤害：无 ECL 写入路径，恒 0
         i32 applied = manager->dialogue_active() ? 0 : dmg;
@@ -1002,26 +1078,23 @@ int Enemy::resolve_hits(float game_speed) {
             // 符卡中用过炸弹（flags & 0x21 == 0x21）→ 伤害 /30
             if ((sflags & (Spellcard::kActive | Spellcard::kBombUsed)) == (Spellcard::kActive | Spellcard::kBombUsed))
                 applied /= 0x1e;
+            if (personal && applied > 0) credit_season_damage(*this, hits, applied, false);
             // 0x41a6d0 无论是否符卡都先把伤害累加到 +0x3f88（op 1001 按此放季节道具），再扣血。
             // 无敌（flags & 0x10 或无敌计时）不调用它，0x41c330 只累加、不扣血。
+            damage_accum += applied;
             if ((flags & 0x10u) == 0 && invuln.current < 1) {
-                damage_accum += applied;
                 if ((life_flags & 1u) != 0) {
                     life_budget -= applied;
                     life = (life_budget - phase_life * 7) / 7 + phase_life;
                 } else {
                     life -= applied;
                 }
-            } else {
-                damage_accum += applied;
             }
             // op 1001：每累计 season_item_step 伤害放一个季节道具（visual_rng：unit + angle）
-            if (season_item_step > 0 && season_item_next < damage_accum && rng != nullptr) {
+            if (!personal && season_item_step > 0 && season_item_next < damage_accum && rng != nullptr) {
                 do {
                     season_item_next += season_item_step;
-                    const float speed = float(double(rng->unit()) + double(1.2f));   // x87：unit + 1.2f
-                    const float angle = rng->angle();
-                    if (items != nullptr) items->spawn(0x10, pos, angle, speed, 0);
+                    drop_damage_item(*this, -1);
                 } while (season_item_next < damage_accum);
             }
             hit_timer.set(0x1e);
@@ -1048,19 +1121,34 @@ int Enemy::resolve_hits(float game_speed) {
     return 0;
 }
 
-// 0x41d700
-void Enemy::scatter_items() {
-    if (rng == nullptr) return;
+// 0x41a720 + 0x41d700
+void Enemy::release_items() {
+    PilotDamage pending{};
+    const i64 count = (rng ? std::max(season_drop_max, 0) : 0) + i64(drop_item_type == kItemSeason);
+    if (globals && globals->private_season_items && count)
+        pending = split_season_items(count, season_drops.damage, id + season_drops.releases++);
     auto request = [&](i32 type, const Vec3& at, float angle, float speed) {
-        if (items != nullptr) items->spawn(type, at, angle, speed, 0);
+        if (!items) return;
+        int owner = -1;
+        if (type == kItemSeason) {
+            auto next = std::max_element(pending.begin(), pending.end());
+            if (*next) {
+                owner = int(next - pending.begin());
+                --*next;
+            }
+        }
+        items->spawn(type, at, angle, speed, 0, owner);
     };
+    if (drop_item_type != 0) request(drop_item_type, pos, -1.5707964f, 2.2f);
+    drop_item_type = 0;
+    if (rng == nullptr) return;
     float angle = float(double(rng->signed_unit()) * double(kPi));
     for (int index = 0; index < 16; ++index) {
         if (index == 15) {
             for (i32 i = 0; i < season_drop_max; ++i) {
                 const float speed = float(double(rng->unit()) * double(1.9f) + double(0.2f));   // x87：unit × 1.9f + 0.2f
                 const float a = rng->angle();
-                request(0x10, pos, a, speed);
+                request(kItemSeason, pos, a, speed);
             }
             continue;
         }
@@ -1079,13 +1167,6 @@ void Enemy::scatter_items() {
     }
     std::memset(drop_counts, 0, sizeof drop_counts);
     season_drop_max = 0;
-}
-
-// 0x41a720
-void Enemy::release_items() {
-    if (drop_item_type != 0 && items != nullptr) items->spawn(drop_item_type, pos, -1.5707964f, 2.2f, 0);
-    scatter_items();
-    drop_item_type = 0;
 }
 
 void Enemy::settle_season_drop() {
@@ -1278,6 +1359,7 @@ int Enemy::execute(EclContext& ctx, u16 opcode) {
         }
         case 562: release_items(); return 0;  // case 0x67
         case 511: {  // case 0x38
+            season_drops.reset_damage_on_next_hit = true;
             life = life_max = life_display = iarg(0);
             if ((flags & 0x800000u) != 0) flags |= kFlagBossLife;
             life_budget = life * 7;
@@ -1355,6 +1437,7 @@ int Enemy::execute(EclContext& ctx, u16 opcode) {
             return 0;
         case 524: {  // case 0x45：阶段编号（DAT_004a5798 / Gui+0xa8），奖励归属重置
             const i32 v = iarg(0);
+            if (score_bonus_spell != v) season_drops.reset_damage_on_next_hit = true;
             if (globals) globals->spell_id = v;
             score_bonus_spell = v;
             score_bonus = 0;
@@ -1413,7 +1496,9 @@ int Enemy::execute(EclContext& ctx, u16 opcode) {
             return 0;
         }
         case 572: {  // case 0x71
-            life = iarg(0);
+            const i32 next_life = iarg(0);
+            if (next_life > life) season_drops.reset_damage_on_next_hit = true;
+            life = next_life;
             life_budget = life * 7;
             return 0;
         }
@@ -1852,6 +1937,7 @@ int Enemy::execute(EclContext& ctx, u16 opcode) {
         case 1001:  // case 0xac：按累计伤害放季节道具
             season_item_step = iarg(0);
             season_item_next = damage_accum;
+            season_drops.remaining = {};
             return 0;
         // —— 800..802（0x41dcb0 case 0xa8..0xaa）：跨敌机控制 ——
         case 800: {  // 0x422966：0x41a9c0 按 id 找敌机 → 0x41a4f0 释放子线程、0x41a5a0 复位主上下文、0x474890 绑定子程序（下帧起跑）

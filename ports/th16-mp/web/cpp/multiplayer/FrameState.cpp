@@ -277,7 +277,7 @@ struct FrameState::Snapshot {
                   b.bounce_width, b.bounce_height, b.cancel_item_counter, b.total_canceled, b.spellcard_active,
                   items.occupied, items.season_slots, items.normal_free, items.point_free, items.attract_scale,
                   items.active_count, items.spawn_count,
-                  items.point_active, items.serial, items.bomb_attract, items.release_attract, items.dialogue,
+                  items.point_active, items.serial, items.attract_seats, items.dialogue,
                   items.focus_held, items.release_bonus)) return false;
         bullets.clear();
         vms.clear();

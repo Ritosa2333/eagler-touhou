@@ -93,15 +93,6 @@ export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnap
           <OptionSwitch id={id} label={label} describedBy={hint} checked={cheat ? !!room.disableCheatMovement : !!room.challengeMode} disabled={disabled} onChange={() => service.setRoomSettings(cheat ? {disableCheatMovement:!room.disableCheatMovement} : {challengeMode:!room.challengeMode})}/>
         </div>;
       })}
-      {state.product === 'th128mp' && typeof room.randomCirnoPalette === 'boolean' &&
-        <div className="room-rule-field">
-          <div className="flex items-center gap-1">
-            <label htmlFor="mpRoomRandomCirnoPalette">{t('room.randomCirnoPalette')}</label>
-            <FieldHelp id="mpRoomRandomCirnoPaletteHint" label={t('room.randomCirnoPalette')}>{t('room.randomCirnoPaletteHint')}</FieldHelp>
-          </div>
-          <OptionSwitch id="mpRoomRandomCirnoPalette" label={t('room.randomCirnoPalette')} describedBy="mpRoomRandomCirnoPaletteHint"
-            checked={room.randomCirnoPalette} disabled={disabled} onChange={()=>service.setRoomSettings({randomCirnoPalette:!room.randomCirnoPalette})}/>
-        </div>}
       {config.challengeKeepBullets && room.challengeKeepBullets !== undefined && room.challengeMode &&
         <div className="room-rule-field">
           <div className="flex items-center gap-1">
@@ -112,6 +103,22 @@ export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnap
             checked={room.challengeKeepBullets} disabled={disabled}
             onChange={()=>service.setRoomSettings({challengeKeepBullets:!room.challengeKeepBullets})}/>
         </div>}
+      {([
+        {product: 'th128mp', key: 'randomCirnoPalette', id: 'mpRoomRandomCirnoPalette'},
+        {product: 'th16mp', key: 'privateSeasonItems', id: 'mpRoomPrivateSeasonItems'},
+      ] as const).map(({product, key, id}) => {
+        const checked = room[key];
+        if (state.product !== product || typeof checked !== 'boolean') return null;
+        const label = t(`room.${key}`), hint = `${id}Hint`;
+        return <div className="room-rule-field" key={key}>
+          <div className="flex items-center gap-1">
+            <label htmlFor={id}>{label}</label>
+            <FieldHelp id={hint} label={label}>{t(`room.${key}Hint`)}</FieldHelp>
+          </div>
+          <OptionSwitch id={id} label={label} describedBy={hint} checked={checked} disabled={disabled}
+            onChange={() => service.setRoomSettings({[key]: !checked})}/>
+        </div>;
+      })}
       {state.product === 'th09mp' &&
         <div className="room-rule-field">
           <div className="flex items-center gap-1">

@@ -123,6 +123,7 @@ export interface RuntimeConfigureOptions {
   netplaySeed?: number;
   netplayDifficulty?: number;
   netplayChallengeMode?: boolean;
+  netplayPrivateSeasonItems?: boolean;
   netplayRandomCirnoPalette?: boolean;
   netplayFreezeMotivationMultiplier?: number;
   netplayChallengeKeepBullets?: boolean;
@@ -191,6 +192,7 @@ export const RUNTIME_CONFIGURE_OPTION_BEHAVIOR = Object.freeze({
   netplayPlayerCount: Object.freeze({ requirement: "profile-required", capability: "multiplayer", when: "multiplayer" }),
   netplaySeed: Object.freeze({ requirement: "profile-required", capability: "multiplayer", when: "multiplayer player session" }),
   netplayChallengeMode: Object.freeze({ requirement: "profile-required", capability: "multiplayer", when: "Cooperative multiplayer; fixed before start" }),
+  netplayPrivateSeasonItems: Object.freeze({requirement: "optional", capability: "multiplayer", when: "th16mp season item ownership, fixed before start"}),
   netplayRandomCirnoPalette: Object.freeze({requirement:"optional",capability:"multiplayer",when:"TH128 co-op; fixed before start and recorded in its agreed rules"}),
   netplayFreezeMotivationMultiplier: Object.freeze({requirement:"optional",capability:"multiplayer",when:"TH128 co-op; multiplier of original ice-damage motivation; fixed before start"}),
   netplayChallengeKeepBullets: Object.freeze({ requirement: "profile-required", capability: "multiplayer", when: "Supported cooperative challenge rooms with bullet clearing disabled" }),

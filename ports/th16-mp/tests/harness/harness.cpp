@@ -1644,7 +1644,7 @@ int main(int argc, char** argv) {
         start.shot[1] = 3;
         start.season[1] = 2;
         const ReplayArchive::Build build{1, 2, 3, 4};
-        constexpr u32 first_spell_end = 14462;
+        constexpr u32 first_spell_end = 14251;
         constexpr u32 target = first_spell_end + 51;
         {
             GameSession source;
@@ -1702,6 +1702,7 @@ int main(int argc, char** argv) {
         start.season[1] = 2;
         start.season[2] = 3;
         start.challenge = rollback_test;
+        start.private_season_items = start.count == 3;
         start.keep_bullets_on_miss = rollback_test && start.count == 3;
         const int viewer = start.count - 1;
         session.game.gui.viewer = viewer;
@@ -1729,6 +1730,7 @@ int main(int argc, char** argv) {
             ReplayArchive saved;
             if (!read_file((session.save_directory + "/replay/th16mp_01.rpy").c_str(), bytes) ||
                 !saved.load(bytes.data(), bytes.size(), build) || !saved.metadata().start.challenge ||
+                saved.metadata().start.private_season_items != start.private_season_items ||
                 saved.metadata().start.keep_bullets_on_miss != start.keep_bullets_on_miss)
                 return fail("challenge replay rules");
 
@@ -1776,7 +1778,8 @@ int main(int argc, char** argv) {
                     release->active = 1;
                     release->release_level = seat + 1;
                     bullets.cancel_radius({centers[seat], 200, 0}, seat == 2 ? 70.f : 50.f, 4, true);
-                    if (order[2 * seat]->type != kItemSeason || order[2 * seat + 1]->type != kItemSeasonValue0 + seat ||
+                    if (order[2 * seat]->type != kItemSeason || order[2 * seat]->recipient != seat ||
+                        order[2 * seat + 1]->type != kItemSeasonValue0 + seat ||
                         items.point_free != order[2 * seat + 2]) return fail("release item owner and order");
                 }
                 bullets.batch_releases(false);
@@ -1935,7 +1938,8 @@ int main(int argc, char** argv) {
 
             globals.misses = 1;
             if (!session.restart_game(SceneId::Restart, 0) || globals.misses || globals.bombs ||
-                !globals.challenge || globals.keep_bullets_on_miss != start.keep_bullets_on_miss)
+                globals.private_season_items != start.private_season_items || !globals.challenge ||
+                globals.keep_bullets_on_miss != start.keep_bullets_on_miss)
                 return fail("challenge restart");
             std::puts("ok");
             return 0;
@@ -2001,7 +2005,7 @@ int main(int argc, char** argv) {
     }
     const bool continue_test = command == "coop-continue" && argc == 5;
     if (continue_test || ((command == "coop" || command == "coop-items" || command == "coop-visuals" ||
-                           command == "coop-aim") && argc == 4)) {
+                           command == "coop-season" || command == "coop-aim") && argc == 4)) {
         GameSession session;
         if (!session.open(dat.data(), u32(dat.size()))) return fail(session.failure.c_str());
         session.run_draw_chains = false;
@@ -2012,6 +2016,7 @@ int main(int argc, char** argv) {
         start.shot[2] = 1;
         start.season[1] = 2;
         start.season[2] = 3;
+        if (command == "coop" || command == "coop-items") start.private_season_items = false;
         const int first_out = continue_test ? std::atoi(argv[4]) - 1 : 1;
         if (continue_test) {
             if (first_out < 0 || first_out >= start.count || first_out >= GameGlobals::kMaxPlayers)
@@ -2029,6 +2034,169 @@ int main(int argc, char** argv) {
             return globals.active_seat == 0;
         };
         if (!step(125)) return fail("coop stage");
+        if (command == "coop-season") {
+            auto& items = *game.items;
+            auto& bullets = *game.bullets;
+            const int last = start.count - 1;
+            if (!globals.private_season_items) return fail("coop default season ownership");
+            auto advance = [&](int frames) {
+                for (int i = 0; i < frames; ++i) items.update(1.0f);
+            };
+            auto drops = [&] {
+                std::array<int, GameGlobals::kMaxPlayers> counts{};
+                for (const auto& item : items.items) {
+                    if (!item.state || item.type != kItemSeason) continue;
+                    if (item.recipient < 0 || item.recipient >= start.count) return decltype(counts){-1};
+                    ++counts[item.recipient];
+                }
+                return counts;
+            };
+            items.reset();
+            for (int seat = 0; seat < start.count; ++seat)
+                if (!items.spawn(kItemSeason, {float(100 * (seat - 1)), 180, 0}, 0, 0, 0, seat))
+                    return fail("season sight fixture");
+            advance(10);
+            RecordingDevice device;
+            session.attach_device(&device);
+            session.draw_frame();
+            auto draw = [&](int viewer) {
+                game.gui.viewer = viewer;
+                device.begin_frame();
+                items.draw(session.renderer, true);
+                session.renderer.flush();
+                return device.quads();
+            };
+            const auto all = draw(-1);
+            if (int(all.size()) != start.count) return fail("spectator season items");
+            for (int seat = 0; seat < start.count; ++seat) {
+                const auto own = draw(seat);
+                if (own.size() != 1 || own.front().x[0] != all[last - seat].x[0])
+                    return fail("personal season visibility");
+            }
+            session.attach_device(nullptr);
+            game.gui.viewer = last;
+            items.reset();
+            Item* item = items.spawn(kItemSeason, game.player.pos, 0, 0, 0, last);
+            if (!item) return fail("personal season spawn");
+            advance(10);
+            if (!item->state || globals.season_gauge || item->recipient != last ||
+                item->vm.script_index != 0x81 + start.season[last]) return fail("stolen season item");
+            auto& owner = globals.stock(last);
+            auto& pilot = game.pilot(last);
+            const int saved_state = pilot.state;
+            pilot.state = Player::kDying;
+            advance(3);
+            pilot.state = saved_state;
+            if (!item->state || item->recipient != last || globals.season_gauge) return fail("personal season respawn");
+            item->pos = pilot.pos;
+            advance(1);
+            if (item->state || owner.season_gauge != start.count) return fail("personal season gain");
+            owner.season_gauge = owner.season_gauge_max - 1;
+            for (int i = 0; i < 2; ++i) {
+                item = items.spawn(kItemSeason, game.pilot(last).pos, 0, 0, 0, last);
+                advance(10);
+                if (!item || item->state || owner.season_gauge != owner.season_gauge_max || globals.season_gauge)
+                    return fail("personal season overflow");
+            }
+            session.sfx_events.clear();
+            globals.season_gauge = globals.season_threshold[1] - 1;
+            if (!items.spawn(kItemSeason, game.player.pos, 0, 0, 0, 0)) return fail("remote season spawn");
+            advance(10);
+            if (globals.season_gauge != globals.season_threshold[1] + start.count - 1 ||
+                !session.sfx_events.ids.empty()) return fail("private season feedback");
+            const Vec3 center{0, 180, 0};
+            for (int seat = 0; seat < start.count; ++seat) {
+                PilotScope scope(globals, seat);
+                for (int n = 0; n < 4; ++n) bullets.convert_cancel_item(center, 5);
+            }
+            const auto cancels = drops();
+            for (int seat = 0; seat < start.count; ++seat)
+                if (cancels[seat] != 2) return fail("individual bomb item intervals");
+            items.reset();
+            LineLaserArgs line;
+            line.origin = {-32, 100, 0};
+            line.width = 8;
+            line.initial_length = line.target_length = 64;
+            auto& lasers = *game.lasers;
+            if (!lasers.spawn_line(line)) return fail("season laser fixture");
+            for (int seat = last; seat >= 0; --seat) {
+                PilotScope scope(globals, seat);
+                lasers.cancel_radius(center, 200, 4, true);
+            }
+            const auto samples = drops();
+            if (samples[last] != 4 || items.spawn_count != 4) return fail("duplicate laser cancel items");
+            items.reset();
+            line.origin = {-120, game.player.pos.y - 12, 0};
+            line.initial_length = line.target_length = 240;
+            if (!lasers.spawn_line(line)) return fail("laser graze fixture");
+            for (int frame = 0; frame < 4; ++frame) lasers.update(1);
+            const auto laser_grazes = drops();
+            for (int seat = 0; seat < start.count; ++seat)
+                if (laser_grazes[seat] != 2) return fail("individual laser grazes");
+            items.reset();
+            EtShooter pattern;
+            pattern.pos = center;
+            pattern.aim_mode = 1;
+            pattern.speed1 = 0;
+            pattern.flags = 0;
+            if (bullets.spawn_single(pattern, 0, 0, 0) != 0) return fail("season graze fixture");
+            auto& bullet = *bullets.active_head;
+            bullet.state = 1;
+            bullet.flags = Bullet::kFlagCircle | Bullet::kFlagCollidable;
+            bullet.hitbox = {2, 2};
+            for (int seat = 0; seat < start.count; ++seat) {
+                bullet.pos = game.pilot(seat).pos;
+                bullet.pos.y -= 18;
+                bullets.update(1, false);
+                bullets.update(1, false);
+            }
+            const auto grazes = drops();
+            for (int seat = 0; seat < start.count; ++seat)
+                if (grazes[seat] != 1) return fail("individual bullet grazes");
+            auto hit = [&](Enemy& enemy, std::array<int, 3> damage, int bomb = -1) {
+                enemy.manager = &game.enemies;
+                enemy.globals = &globals;
+                enemy.player = &game.player;
+                enemy.items = &items;
+                enemy.rng = &session.animations.visual_rng;
+                enemy.death_script = -1;
+                enemy.pos = center;
+                enemy.hitbox.x = 20;
+                for (int seat = 0; seat < start.count; ++seat) {
+                    auto& pilot = game.pilot(seat);
+                    for (auto& source : pilot.damage_sources) source.flags = 0;
+                    if (!damage[seat]) continue;
+                    auto* source = pilot.damage_source(pilot.alloc_circle_damage_source(center, 8, 0, 10, damage[seat]));
+                    source->timer.previous = source->timer.current - 1;
+                    if (bomb == seat) source->flags |= 4u;
+                }
+                return enemy.resolve_hits(1.0f);
+            };
+            items.reset();
+            Enemy mob;
+            mob.life = 1;
+            mob.drop_item_type = kItemSeason;
+            mob.season_drop_min = start.count + 1;
+            const std::array<int, 3> expected = start.count == 2 ? std::array{1, 3, 0} : std::array{0, 2, 3};
+            if (hit(mob, {10, 30, 50}) != 1 || drops() != expected) return fail("weighted season drops");
+            items.reset();
+            Enemy bomb_target;
+            bomb_target.life = 40;
+            bomb_target.season_drop_min = 10;
+            if (hit(bomb_target, {39, 0, 0}) != 0 || bomb_target.life != 1) return fail("season bomb setup");
+            bomb_target.flags |= 0x800u;
+            if (hit(bomb_target, {0, 40, 0}, 1) != 1 || drops()[0] != 10) return fail("season bomb overkill");
+            items.reset();
+            Enemy boss;
+            boss.life = 1000;
+            boss.season_item_step = 20;
+            if (hit(boss, {10, 30, 50})) return fail("season damage fixture");
+            const auto progress = drops();
+            for (int seat = 0; seat < start.count; ++seat)
+                if (progress[seat] != seat + 1) return fail("independent season damage progress");
+            std::puts("ok");
+            return 0;
+        }
         if (command == "coop-aim") {
             Enemy enemy;
             enemy.globals = &globals;
@@ -2218,7 +2386,7 @@ int main(int argc, char** argv) {
             globals.power = globals.power_max;
             globals.season_gauge = globals.season_gauge_max;
             if (!drop(kItemPower) || !drop(kItemSeason) || !step(24) ||
-                other.power != 100 + start.count || other.season_gauge != 1)
+                other.power != 100 + start.count || other.season_gauge != start.count)
                 return fail("coop redirect overflowing items");
             const int x = game.player.fixed_x;
             auto move = [&](int seat, int dx, int y = 400) {
@@ -2324,7 +2492,7 @@ int main(int argc, char** argv) {
         auto* icon = AnmManager::find_child(*gauge, Gui::kSeasonIcon, 0);
         if (!icon || icon->sprite_index != start.season[1] + 0x52) return fail("coop season icon");
         const auto initial_score = globals.score;
-        for (int seat = 0; seat < start.count; ++seat) globals.stock(seat).season_gauge = globals.season_threshold[1] - 1;
+        for (int seat = 0; seat < start.count; ++seat) globals.stock(seat).season_gauge = globals.season_threshold[1] - start.count;
         if (!game.items->spawn(kItemSeason, game.pilot(1).pos, 0, 0, 0) || !step(10)) return fail("coop pickup");
         if (globals.score != initial_score + 1 || globals.stock(1).season_gauge != globals.season_threshold[1] ||
             !game.gui.gauge_level_shown) return fail("coop item owner");
@@ -2335,7 +2503,7 @@ int main(int argc, char** argv) {
             game.gui.gauge_level_shown) return fail("coop release");
         session.coop_input[1].held = 0;
         for (int seat = 0; seat < start.count; ++seat) {
-            if (seat != 1 && globals.stock(seat).season_gauge != globals.season_threshold[1] - 1) return fail("coop other gauge");
+            if (seat != 1 && globals.stock(seat).season_gauge != globals.season_threshold[1] - start.count) return fail("coop other gauge");
         }
         session.coop_input[0].held = InputState::kBomb;
         if (!step(1) || globals.bombs != 2 || globals.stock(1).bombs != 3) return fail("coop bomb owner");
@@ -2391,7 +2559,7 @@ int main(int argc, char** argv) {
                    std::count(sounds.begin(), sounds.end(), sound) == expected;
         };
         for (int seat = 0; seat < start.count; ++seat) {
-            globals.stock(seat).season_gauge = globals.season_threshold[1] - 1;
+            globals.stock(seat).season_gauge = globals.season_threshold[1] - start.count;
             if (!pickup(kItemSeason, seat, 0x3f, seat == game.gui.viewer) ||
                 globals.stock(seat).season_gauge != globals.season_threshold[1])
                 return fail("coop season level feedback");
@@ -2646,7 +2814,7 @@ int main(int argc, char** argv) {
                                 bits(l.angle), bits(l.length), bits(l.width), bits(l.speed), bits(l.start_drawn_len),
                                 u32(l.ex_index), l.ex_flags, u32(l.no_cancel),
                                 u32(l.age_timer.previous), u32(l.age_timer.current), bits(l.age_timer.current_f),
-                                u32(l.graze_timer.previous), u32(l.graze_timer.current), bits(l.graze_timer.current_f),
+                                u32(l.graze_timer[0].previous), u32(l.graze_timer[0].current), bits(l.graze_timer[0].current_f),
                                 u32(l.frame_timer.previous), u32(l.frame_timer.current), bits(l.frame_timer.current_f)};
             for (u32 v : head) w.push_back(v);
             const i32 node_count = l.kind == LaserKind::Curve ? std::max(0, std::min(l.curve.node_count, 0x40)) : 0;

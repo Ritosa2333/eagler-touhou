@@ -534,6 +534,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       inputTiming: config.inputTiming,
     });
     if (!normalized || product!=='th19mp'&&normalized.th19Rules!==undefined || product!=='th128mp'&&(normalized.randomCirnoPalette!==undefined||normalized.freezeMotivationMultiplier!==undefined)) return;
+    if (normalized.privateSeasonItems !== undefined && product !== 'th16mp') return;
     if (config.gameplay !== 'cooperative') {
       normalized.restartAvailable = false;
       normalized.restartVote = null;
@@ -549,6 +550,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       synced: true,
       connection: 'connected',
       challengeMode: normalized.challengeMode ?? false,
+      ...(product === 'th16mp' ? {privateSeasonItems: normalized.privateSeasonItems} : {}),
       ...(product==='th128mp'?{randomCirnoPalette:normalized.randomCirnoPalette,freezeMotivationMultiplier:normalized.freezeMotivationMultiplier}:{}),
       challengeKeepBullets: normalized.challengeKeepBullets,
       ...(product==='th19mp'?{th19Rules:[...(normalized.th19Rules??TH19_VERSUS_RULES)]}:{}),
@@ -1244,6 +1246,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         MultiplayerRoomState,
         | 'playerCount' | 'difficulty' | 'visibility' | 'disableCheatMovement' | 'challengeMode' | 'challengeKeepBullets' | 'disableLocalChargePriority' | 'reworkPoFV' | 'unrated'
         | 'disableFocus' | 'rapidFire' | 'showHitboxes' | 'ballCount' | 'randomCirnoPalette' | 'freezeMotivationMultiplier'
+        | 'privateSeasonItems'
         | "chapterThreshold"
         | 'initialSpares' | 'initialBombs' | 'th19Rules'
       >
@@ -1264,12 +1267,15 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         patch.ballCount !== undefined ||
         patch.unrated !== undefined ||
         patch.challengeMode !== undefined ||
+        patch.privateSeasonItems !== undefined ||
         patch.randomCirnoPalette !== undefined ||
         patch.freezeMotivationMultiplier !== undefined ||
         patch.challengeKeepBullets !== undefined)
     )
       return;
     if((patch.disableLocalChargePriority !== undefined || patch.reworkPoFV !== undefined) && product !== 'th09mp')return;
+    if (patch.privateSeasonItems !== undefined &&
+        (room.privateSeasonItems === undefined || typeof patch.privateSeasonItems !== 'boolean')) return;
     if(patch.randomCirnoPalette!==undefined&&(product!=='th128mp'||typeof room.randomCirnoPalette!=='boolean'||typeof patch.randomCirnoPalette!=='boolean'))return;
     if(patch.freezeMotivationMultiplier!==undefined&&(product!=='th128mp'||room.freezeMotivationMultiplier===undefined||!validTh128FreezeMotivationMultiplier(patch.freezeMotivationMultiplier)))return;
     if(patch.ballCount !== undefined && (product !== 'th01mp' || ![1,2,3,4,6,8,9].includes(patch.ballCount)))return;
@@ -1337,6 +1343,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       ...(product === 'th03mp' ? {disableFocus:patch.disableFocus ?? (room.disableFocus !== false),showHitboxes:patch.showHitboxes ?? (room.showHitboxes===true)} : product === 'th02mp' ? {disableFocus:patch.disableFocus ?? (room.disableFocus === true),rapidFire:patch.rapidFire ?? (room.rapidFire !== false)} : {}),
       ...(product === 'th01mp' ? {ballCount:patch.ballCount ?? room.ballCount ?? 2} : {}),
       challengeMode: patch.challengeMode ?? !!room.challengeMode,
+      ...(patch.privateSeasonItems !== undefined ? {privateSeasonItems: patch.privateSeasonItems} : {}),
       ...(patch.randomCirnoPalette!==undefined?{randomCirnoPalette:patch.randomCirnoPalette}:{}),
       ...(patch.freezeMotivationMultiplier!==undefined?{freezeMotivationMultiplier:patch.freezeMotivationMultiplier}:{}),
       ...(patch.challengeKeepBullets !== undefined ? {challengeKeepBullets: patch.challengeKeepBullets} : {}),
@@ -1508,6 +1515,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         ...(product === 'th15mp' ? {
           chapterThreshold: room.chapterThreshold ?? defaultTh15ChapterThreshold(room.playerCount),
         } : {}),
+        ...(product === 'th16mp' ? {privateSeasonItems: room.privateSeasonItems} : {}),
         ...(product==='th128mp'&&room.randomCirnoPalette!==undefined?{randomCirnoPalette:room.randomCirnoPalette}:{}),
         ...(product==='th128mp'&&room.freezeMotivationMultiplier!==undefined?{freezeMotivationMultiplier:room.freezeMotivationMultiplier}:{}),
         ...(config.gameplay === 'cooperative' && config.challengeMode !== false

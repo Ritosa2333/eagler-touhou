@@ -202,9 +202,10 @@ async function openRoom(){
  const relay=new URL(options.netplayUrl),room=relay.searchParams.get('room'),run=relay.searchParams.get('run');
  const inRange=(value,limit)=>Number.isInteger(value)&&value>=0&&value<=limit;
  const {netplayAdonisMode:mode=0,netplayChallengeMode:challenge=false,netplayChallengeKeepBullets:keep=false}=options;
+ const {netplayPrivateSeasonItems:privateSeasonItems=true}=options;
  const limit=mode===0?12:0;
  if(![0,1].includes(mode)||options.netplayInputDelayAuto||mode===0&&delay!==0||
-    typeof challenge!=='boolean'||typeof keep!=='boolean'||keep&&!challenge||
+    typeof challenge!=='boolean'||typeof keep!=='boolean'||keep&&!challenge||typeof privateSeasonItems!=='boolean'||
     (options.netplayPredictionLimit!==undefined&&options.netplayPredictionLimit!==limit)||options.replayPath||options.thpracEnabled||
     !['ws:','wss:'].includes(relay.protocol)||relay.username||relay.password||relay.hash||
     !room?.startsWith('th16mp-')||!/^[1-9]\d*$/.test(run??'')||![2,3].includes(count)||
@@ -214,13 +215,13 @@ async function openRoom(){
  const build=await runtimeBuild();
  const digest=async value=>new DataView(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));
  const pairs=loadouts.flatMap(pilot=>[pilot.character,pilot.shot]);
- const session=await digest(`th16mp:${room}:${run}`),gameplay=await digest(JSON.stringify([build,count,difficulty,delay,limit,challenge,keep,...pairs]));
+ const session=await digest(`th16mp:${room}:${run}`),gameplay=await digest(JSON.stringify([build,count,difficulty,delay,limit,challenge,keep,privateSeasonItems,...pairs]));
  const words=[count,seat,difficulty,seed,delay,session.getUint32(0,true),session.getUint32(4,true)||1,gameplay.getUint32(0,true)||1,...pairs];
  const params=core.graphics_allocate(20*4);
  if(!params)throw Error('th16 房间内存不足');
  try{
   const values=u32(params,20);values.fill(0);values.set(words);values.set(build,14);
-  values[18]=limit;values[19]=Number(challenge)+2*Number(keep);
+  values[18]=limit;values[19]=Number(challenge)+2*Number(keep)+4*Number(privateSeasonItems);
   if(!cstring(relay.href,url=>cstring(viewer,id=>core.th16_room_open(params,20,url,id))))throw Error('th16 房间连接失败');
  }finally{core.graphics_free(params);}
  globalThis.__eaglerNetplayLanActive=true;globalThis.__eaglerNetplaySpectator=spectator;

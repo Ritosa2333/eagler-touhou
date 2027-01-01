@@ -84,6 +84,10 @@ assert.equal(th16Options.netplayAdonisMode, 1);
 assert.equal(th16Options.netplayInputDelay, 2);
 assert.equal(th16Options.netplayPredictionLimit, 0);
 assert.deepEqual(th16Options.netplayLoadouts, th16Room.loadouts);
+assert.equal(th16Options.netplayPrivateSeasonItems, true);
+assert.equal(buildMultiplayerRuntimeOptions({...th16Room, privateSeasonItems: false}, th16).netplayPrivateSeasonItems, false);
+assert.throws(() => buildMultiplayerRuntimeOptions({...th16Room, privateSeasonItems: 'false'}, th16), TypeError);
+assert.throws(() => buildMultiplayerRuntimeOptions({...base, privateSeasonItems: false}, th06), TypeError);
 const th16Rollback = buildMultiplayerRuntimeOptions({...th16Room, adonisMode: undefined,
   challengeMode: true, challengeKeepBullets: true}, th16);
 assert.equal(th16Rollback.netplayAdonisMode, 0);

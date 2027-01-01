@@ -47,6 +47,7 @@ export interface MultiplayerRuntimeOptionInput {
   replayAutoSave?: boolean;
   replayNames?: string[];
   challengeMode?: boolean;
+  privateSeasonItems?: boolean;
   randomCirnoPalette?: boolean;
   freezeMotivationMultiplier?: Th128FreezeMotivationMultiplier;
   challengeKeepBullets?: boolean;
@@ -87,6 +88,7 @@ export interface MultiplayerRuntimeOptions {
   netplayReplayAutoSave?: boolean;
   netplayReplayNames?: string[];
   netplayChallengeMode?: boolean;
+  netplayPrivateSeasonItems?: boolean;
   netplayRandomCirnoPalette?: boolean;
   netplayFreezeMotivationMultiplier?: Th128FreezeMotivationMultiplier;
   netplayChallengeKeepBullets?: boolean;
@@ -130,6 +132,8 @@ export function buildMultiplayerRuntimeOptions(
       (typeof input.challengeKeepBullets !== "boolean" ||
         (input.challengeKeepBullets && (input.challengeMode !== true || product.challengeKeepBullets !== true))))
     throw new TypeError("Invalid challenge bullet clearing setting");
+  if (input.privateSeasonItems !== undefined && (roomProduct !== 'th16mp' || typeof input.privateSeasonItems !== 'boolean'))
+    throw new TypeError('Invalid season item room option');
   if(input.randomCirnoPalette!==undefined&&(roomProduct!=='th128mp'||typeof input.randomCirnoPalette!=='boolean'))throw new Error('Invalid Cirno palette room option');
   if(input.freezeMotivationMultiplier!==undefined&&(roomProduct!=='th128mp'||!validTh128FreezeMotivationMultiplier(input.freezeMotivationMultiplier)))throw new Error('Invalid TH128 freeze motivation multiplier');
   if (input.challengeMode !== undefined && typeof input.challengeMode !== 'boolean')
@@ -251,6 +255,7 @@ export function buildMultiplayerRuntimeOptions(
             input.chapterThreshold ?? defaultTh15ChapterThreshold(playerCount),
         } : {}),
     ...(input.challengeMode !== undefined ? { netplayChallengeMode: input.challengeMode } : {}),
+    ...(roomProduct === 'th16mp' ? {netplayPrivateSeasonItems: input.privateSeasonItems ?? true} : {}),
     ...(input.randomCirnoPalette!==undefined ? {netplayRandomCirnoPalette:input.randomCirnoPalette} : {}),
     ...(input.freezeMotivationMultiplier!==undefined ? {netplayFreezeMotivationMultiplier:input.freezeMotivationMultiplier} : {}),
     ...(input.challengeKeepBullets ? { netplayChallengeKeepBullets: true } : {}),

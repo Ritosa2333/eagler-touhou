@@ -7,7 +7,7 @@
 
 namespace th16 {
 namespace {
-constexpr u32 kFormat = 1, kChallenge = 2, kKeepBullets = 3;
+constexpr u32 kFormat = 1, kChallenge = 2, kKeepBullets = 3, kPrivateSeasonItems = 4;
 
 template<class Codec>
 bool fields(Codec& codec, ReplayArchive::Metadata& meta) {
@@ -22,12 +22,14 @@ bool fields(Codec& codec, ReplayArchive::Metadata& meta) {
 
 bool parse(const Netplay::InputReplayInfo& info, ReplayArchive::Metadata& meta) {
     const auto& config = info.config;
-    if (config.gameId != 16 || config.gameplayAbi < kFormat || config.gameplayAbi > kKeepBullets || config.playerCount < 2 ||
+    const u32 mode = config.gameplayAbi & ~kPrivateSeasonItems;
+    if (config.gameId != 16 || mode < kFormat || mode > kKeepBullets || config.playerCount < 2 ||
         config.playerCount > GameGlobals::kMaxPlayers || config.recordedPlayer >= config.playerCount ||
         !info.chapterCount) return false;
     meta.start.count = config.playerCount;
-    meta.start.challenge = config.gameplayAbi != kFormat;
-    meta.start.keep_bullets_on_miss = config.gameplayAbi == kKeepBullets;
+    meta.start.challenge = mode != kFormat;
+    meta.start.keep_bullets_on_miss = mode == kKeepBullets;
+    meta.start.private_season_items = config.gameplayAbi & kPrivateSeasonItems;
     Netplay::SpectatorScalars::Reader reader(config.description);
     if (!fields(reader, meta) || !reader.Done() || !meta.start.valid() || meta.summary.name[8]) return false;
     const bool extra = meta.start.difficulty == 4;
@@ -57,7 +59,8 @@ bool ReplayArchive::load(const u8* data, size_t size, const Build& build) {
 
 bool ReplayArchive::begin(GameSession& game, const GameSession::CoopStart& start, unsigned local, const Build& build) {
     if (!start.valid() || local >= unsigned(start.count)) return false;
-    const u32 format = start.keep_bullets_on_miss ? kKeepBullets : start.challenge ? kChallenge : kFormat;
+    const u32 mode = start.keep_bullets_on_miss ? kKeepBullets : start.challenge ? kChallenge : kFormat;
+    const u32 format = mode | (start.private_season_items ? kPrivateSeasonItems : 0);
     if (!inputs_.Begin({16, format, u8(start.count), u8(local), {}})) return false;
     game_ = &game;
     meta_.start = start;

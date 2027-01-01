@@ -1768,6 +1768,14 @@
     "id": "room_randomCirnoPaletteHint",
     "params": []
   },
+  "room.privateSeasonItems": {
+    "id": "room_privateSeasonItems",
+    "params": []
+  },
+  "room.privateSeasonItemsHint": {
+    "id": "room_privateSeasonItemsHint",
+    "params": []
+  },
   "room.th15ChapterThreshold": {
     "id": "room_th15ChapterThreshold",
     "params": []

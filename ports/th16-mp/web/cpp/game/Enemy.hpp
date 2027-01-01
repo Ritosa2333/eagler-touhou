@@ -6,9 +6,11 @@
 #include "Bullet.hpp"
 #include "Distortion.hpp"
 #include "Ecl.hpp"
+#include "GameGlobals.hpp"
 #include "Motion.hpp"
 #include "Sound.hpp"
 #include "Types.hpp"
+#include <array>
 #include <list>
 #include <memory>
 #include <string>
@@ -25,7 +27,6 @@ class Gui;
 class StageManager;
 class ItemManager;
 class LaserManager;
-struct GameGlobals;
 class Player;
 struct PlayerWorld;
 struct Spellcard;
@@ -151,6 +152,13 @@ struct EnemyState {
     i32 death_sfx = -1;         // +0x3fe4 / +0x51f0（(id & 1) + 3）
     i32 boss_slot = -1;
     u32 coop_damage_remainder = 0;
+    using PilotDamage = std::array<i64, GameGlobals::kMaxPlayers>;
+    struct SeasonDrops {
+        PilotDamage damage{};
+        PilotDamage remaining{};
+        u32 releases = 0;
+        bool reset_damage_on_next_hit = false;
+    } season_drops;
     float rate = 0;             // +0x14f0
     Vec2 sprite_size{};         // EnemyInf+0x3f58..0x3f5c：主 VM 的 |sprite_size.y×scale.y| / |sprite_size.x×scale.x|
     Vec2 bound_center{};        // EnemyInf+0x3f60..0x3f64（op 504）
@@ -195,9 +203,7 @@ public:
     AnmVm* rebind_vm(int slot, i32 source, i32 script, bool full);
     // 0x41ba10：移出列表时先注销 Boss 槽，再杀掉全部绑定 VM
     void destroy();
-    // 0x41d700：按掉落表散布道具（visual_rng 调用序与原版一致），随后清表
-    void scatter_items();
-    // 0x41a720：先掉 drop_item_type（op 510），再 scatter_items()
+    // 0x41a720 + 0x41d700：单掉与散落
     void release_items();
     // op 509 / 0x41d520 共用：按限时计时折算季节道具数到 season_drop_max
     void settle_season_drop();

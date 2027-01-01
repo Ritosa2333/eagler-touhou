@@ -13,6 +13,7 @@
 #pragma once
 
 #include "AnmVm.hpp"
+#include "GameGlobals.hpp"
 #include "Sound.hpp"
 #include "Types.hpp"
 #include <functional>
@@ -26,7 +27,6 @@ class AnmManager;
 class AnmRenderer;
 struct AnmFile;
 struct AnmRuntimeSprite;
-struct GameGlobals;
 class ItemManager;
 class Player;
 struct PlayerWorld;
@@ -124,7 +124,7 @@ struct Bullet {
     enum : u32 {
         kFlagActive = 0x1u,        // bit0 在用
         kFlagCollidable = 0x2u,    // bit1 可与自机判定
-        kFlagGrazed = 0x4u,        // bit2 已擦弹（每弹一次）
+        kFlagGrazed = 0x4u,        // bit2 已擦弹（共享模式每弹一次）
         kFlagReleased = 0x8u,      // bit3 待回收
         kFlagCircle = 0x10u,       // bit4 圆形判定（消弹脚本为 -1 的弹种）
         kFlagScaled = 0x40u,       // bit6 缩放中（Ex 0x400000）
@@ -154,6 +154,7 @@ struct Bullet {
     u32 ex_flags = 0;           // +0xc68 当前活动 Ex 标志位
     u32 initial_ex_flags = 0;   // +0xc6c 发射器 flags 备份
     u16 state = 0;              // +0xc72 0 空闲 / 1 正常 / 2 雾化生成 / 3 被弹消散 / 4 消弹 / 5 特殊消散
+    u8 grazed_seats = 0;
     Bullet* layer_next = nullptr; // +0xc78 本帧绘制桶链表后继
     i32 unknown_c7c = 0;        // +0xc7c
     i32 step_sfx = -1;          // +0xc80 Ex 变换音效
@@ -271,7 +272,7 @@ public:
     float safe_radius_sq = 0;           // +0x44（ECL 601 期间临时写入 EnemyInf+0x4074）
     float bounce_width = 0;             // +0x48 全局反弹宽（0 = 用弹自身的 Ex 参数）
     float bounce_height = 0;            // +0x4c
-    i32 cancel_item_counter = 0;        // +0x58（消弹模式 5 每 3 颗出一个道具）
+    i32 cancel_item_counter[GameGlobals::kMaxPlayers]{};  // 模式 5 每 3 颗出一个道具，共享时用槽 0
     float& game_speed;                 // DAT_004a5788
     i32 total_canceled = 0;             // +0x1403b14
     std::vector<i32> sfx_queue;         // 0x45e1f0 音效登记（发射 / Ex 变换 / 擦弹 0x2a / 消弹 0x47）
@@ -287,7 +288,7 @@ public:
     Player* player = nullptr;           // DAT_004a6ef8
     const PlayerWorld* world = nullptr; // DAT_004a6dcc->0x1c8 对话中
     Rng* rng = nullptr;                 // DAT_004a6d88
-    ItemManager* items = nullptr;       // DAT_004a6ddc（擦弹得点 / 消弹转化道具 0x430960）
+    ItemManager* items = nullptr;       // DAT_004a6ddc（擦弹季节道具 / 消弹转化道具 0x430960）
 
     // 0x411dd0 + 0x411a30：构造（分配池、绑定依赖）；0x411b70：首帧复位（空闲链重建、计数清零）
     void create(AnmManager& anm_manager, AnmFile& bullet_anm, AnmFile* effect, GameGlobals& g, Player* pl,
@@ -312,12 +313,12 @@ public:
     // 0x416e20：旋转矩形（中心 center、宽高 size、绕中心转 angle）范围消弹——还要求弹同时落在场地矩形
     //   (0, 224) ± (384, 448)/2 内；跳过 +0x24 禁消弹的弹。炸弹（琪露诺 / 文的横扫、魔理沙的光束）用
     void cancel_rect(const Vec3& center, const Vec2& size, float angle, i32 item_mode);
-    // 0x444cf0：Player::graze（计数、特效、音效）后生成得点道具 0x10（敌机体擦弹 0x41c330 亦经此）
+    // 0x444cf0：Player::graze（计数、特效、音效）后生成季节道具 0x10（敌机体擦弹 0x41c330 亦经此）
     void graze(const Vec3& pos, Player* target = nullptr);
     // 0x4252d0（敌机每帧钩子 1）：center 半径 radius 内、Ex 0x8000 参数 == 1 的弹改参数为 2 并跳到 Ex 第 8 步
     void trigger_ex_param_near(const Vec3& center, float radius);
     // 0x430960：经 items 生成道具（ItemManager 未绑定时忽略；0x430960 不消耗 RNG）
-    void spawn_item(i32 type, const Vec3& pos, float angle, float speed, i32 flag);
+    void spawn_item(i32 type, const Vec3& pos, float angle, float speed, i32 flag, int season_owner = -1);
     // 0x416f40：全屏消弹（状态非 0/3 的全部槽）
     void cancel_all(i32 item_mode);
 

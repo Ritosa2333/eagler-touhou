@@ -571,6 +571,38 @@ test('Room settings remain synchronized while owner and phase change', async () 
  await f.receive();assert.equal(n('#mpRoomPlayerCount').disabled,false);await click('#roomWorkspaceTab-chat');assert.equal(f.service.getSnapshot().roomSettingsOpen,false);
 });
 
+test('th16mp | The season item switch follows relay support, host permissions and spectator state', async () => {
+  const f = await fixture({product: 'th16mp', locale: 'zh-CN'}).live();
+  await mountRoom(f, {panel: {kind: 'game'}});
+  const selector = '#mpRoomPrivateSeasonItems';
+  assert.equal(all(selector).length, 0);
+  assert.equal(f.service.runtimeOptions().netplayPrivateSeasonItems, true);
+  const before = f.socket.sent.length;
+  await act(() => f.service.setRoomSettings({privateSeasonItems: true}));
+  assert.equal(f.socket.sent.length, before);
+  await f.receive({privateSeasonItems: true});
+  assert.equal(n(selector).getAttribute('aria-label'), '季节道具独立');
+  assert.equal(n(selector).getAttribute('aria-checked'), 'true');
+  assert.equal(f.service.runtimeOptions().netplayPrivateSeasonItems, true);
+  await click(selector);
+  assert.equal(f.socket.sent.at(-1).privateSeasonItems, false);
+  assert.equal(f.service.runtimeOptions().netplayPrivateSeasonItems, true);
+  await f.receive({privateSeasonItems: false});
+  assert.equal(n(selector).getAttribute('aria-checked'), 'false');
+  assert.equal(f.service.runtimeOptions().netplayPrivateSeasonItems, false);
+  await f.receive({privateSeasonItems: false, phase: 'running'});
+  assert.equal(n(selector).disabled, true);
+  await f.receive({privateSeasonItems: true, seats: [{clientId: 'host12345', name: 'H', loadout: 0}, null],
+    spectators: [{clientId: f.id, name: 'A'}]});
+  assert.equal(n(selector).disabled, true);
+  const options = f.service.runtimeOptions();
+  assert.equal(options.netplaySpectator, true);
+  assert.equal(options.netplayPrivateSeasonItems, true);
+  await f.receive();
+  assert.equal(all(selector).length, 0);
+  assert.equal(f.service.runtimeOptions().netplayPrivateSeasonItems, true);
+});
+
 test('th16mp | Miss bullet clearing follows the synchronized challenge setting', async () => {
   const f = await fixture({product: 'th16mp'}).live({challengeMode: false, challengeKeepBullets: false});
   await mountRoom(f);

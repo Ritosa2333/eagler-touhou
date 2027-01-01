@@ -89,7 +89,7 @@ void BulletManager::reset() {
     safe_radius_sq = 0;
     bounce_width = 0;
     bounce_height = 0;
-    cancel_item_counter = 0;
+    for (auto& counter : cancel_item_counter) counter = 0;
     total_canceled = 0;
     iterate_current_ = nullptr;
     iterate_next_ = nullptr;
@@ -333,6 +333,7 @@ int BulletManager::spawn_single(const EtShooter& sh, i32 way_idx, i32 stack_idx,
     b.unknown_c7c = 0;
     b.life_default = 0x3c;
     b.flags = (b.flags & 0xfffffff3u) | Bullet::kFlagCollidable;
+    b.grazed_seats = 0;
     b.timer1.reset();
     b.timer2.reset();
 
@@ -605,11 +606,18 @@ int BulletManager::check_player_collision(Bullet& b, bool force_graze, float gs)
     Vec2 size = b.hitbox;
     if ((flags & Bullet::kFlagScaled) != 0) size = {size.x * b.scale, size.y * b.scale};
     int result = 0;
-    Player* grazed = nullptr;
-    globals->for_each_player(player, [&](Player& pilot, int) {
+    u8 grazers = 0;
+    globals->for_each_player(player, [&](Player& pilot, int seat) {
         const int hit = (flags & Bullet::kFlagCircle) == 0 ? rect_test(&pilot, size) : circle_test(&pilot, size.x);
         if (hit == 1) result = 1;
-        if (hit == 2 && !result) { result = 2; grazed = &pilot; }
+        if (hit != 2 || result == 1) return;
+        const u8 bit = u8(1u << seat);
+        if (globals->private_season_items) {
+            if (!(b.grazed_seats & bit)) grazers |= bit;
+        } else if (!result && !(flags & Bullet::kFlagGrazed)) {
+            grazers = bit;
+        }
+        result = 2;
     });
 
     if (result == 1) {
@@ -617,24 +625,26 @@ int BulletManager::check_player_collision(Bullet& b, bool force_graze, float gs)
             b.state = 3;
             start_hit_dissolve(b, gs);
         }
-    } else if (result == 2 && (b.flags & Bullet::kFlagGrazed) == 0) {
-        graze(b.pos, grazed);
+    } else if (grazers) {
+        globals->for_each_player(player, [&](Player& pilot, int seat) {
+            if (grazers & (1u << seat)) graze(b.pos, &pilot);
+        });
+        b.grazed_seats |= grazers;
         b.flags |= Bullet::kFlagGrazed;
-        return 2;
     }
     return result;
 }
 
-// 0x444cf0：Player::graze（计数、特效、音效）后生成得点道具 0x10（0x430960）
+// 0x444cf0：Player::graze（计数、特效、音效）后生成季节道具 0x10（0x430960）
 void BulletManager::graze(const Vec3& pos, Player* target) {
     if (!target) target = player;
     target->graze(*animations, effect_anm, *globals, pos);
     const float angle = atan2_f(pos.y - target->pos.y, pos.x - target->pos.x);
-    spawn_item(0x10, pos, angle, 1.9f, 0);
+    spawn_item(kItemSeason, pos, angle, 1.9f, 0, target->vm.pilot.seat);
 }
 
-void BulletManager::spawn_item(i32 type, const Vec3& pos, float angle, float speed, i32 flag) {
-    if (items != nullptr) items->spawn(type, pos, angle, speed, flag);
+void BulletManager::spawn_item(i32 type, const Vec3& pos, float angle, float speed, i32 flag, int season_owner) {
+    if (items != nullptr) items->spawn(type, pos, angle, speed, flag, season_owner);
 }
 
 // 0x4252d0：沿活动链（0x1403b1c / 0x1403b20 游标）扫描；比较用 radius² 与 dx² + dy²（严格小于）
@@ -693,19 +703,17 @@ void BulletManager::convert_cancel_item(const Vec3& pos, i32 mode) {
         }
         return;
     }
+    if (mode != 4 && mode != 5) return;
+    const int seat = globals ? globals->active_seat : 0;
     if (mode == 5) {
-        if (cancel_item_counter % 3 == 0) {
-            const float a = float(rng->signed_unit() * kSpread) - kHalfPi;
-            spawn_item(0x10, pos, a, 2.2f, 1);
-        }
-        cancel_item_counter = cancel_item_counter + 1;
-        return;
+        auto& counter = cancel_item_counter[globals && globals->private_season_items ? seat : 0];
+        if (counter++ % 3 != 0) return;
     }
+    const float a = float(rng->signed_unit() * kSpread) - kHalfPi;
+    spawn_item(kItemSeason, pos, a, 2.2f, 1, seat);
     if (mode == 4) {
-        const float a = float(rng->signed_unit() * kSpread) - kHalfPi;
-        spawn_item(0x10, pos, a, 2.2f, 1);
         // 0x416bc2：解放首帧也在敌机 / 弹幕更新之前消弹，直接读取解放对象。
-        Player* owner = globals && globals->active_seat != 0 ? globals->pilots[globals->active_seat] : player;
+        Player* owner = seat != 0 ? globals->pilots[seat] : player;
         const Bomb* release = owner ? owner->season_release : nullptr;
         if (release != nullptr && release->active == 1) {
             const float a2 = float(rng->signed_unit() * kSpread) - kHalfPi;

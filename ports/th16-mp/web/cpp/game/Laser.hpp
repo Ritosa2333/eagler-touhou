@@ -21,6 +21,7 @@
 
 #include "AnmManager.hpp"
 #include "Bullet.hpp"
+#include "GameGlobals.hpp"
 #include "RenderDevice.hpp"
 #include "Sound.hpp"
 #include "Types.hpp"
@@ -32,7 +33,6 @@ namespace th16 {
 class AnmRenderer;
 class EffectManager;
 class EnemyManager;
-struct GameGlobals;
 class Player;
 struct PlayerWorld;
 
@@ -198,7 +198,7 @@ struct Laser {
     u32 lifecycle = 0;                     // +0x0c LaserLifecycle 位
     LaserState state = LaserState::Active; // +0x10
     Timer age_timer;                       // +0x18 存活帧计时（照射激光各阶段计时）
-    Timer graze_timer;                     // +0x2c 擦弹节流计时（每 3 帧掉一枚得点道具）
+    Timer graze_timer[GameGlobals::kMaxPlayers]; // +0x2c 擦弹计时
     Timer frame_timer;                     // +0x40 直线激光存活帧 / 曲线激光采样时刻
     Vec3 pos;                              // +0x54 当前起点坐标
     Vec3 velocity;                         // +0x60 当前速度向量
@@ -332,9 +332,9 @@ private:
     void sync_beam_scale(Laser& l);   // 柱 VM 按当前宽 / 长缩放
 
     void collide_player(Laser& l, bool force_graze);           // vtable 槽 13
-    void collide_player_line(Laser& l, bool force_graze);      // 0x433510
-    void collide_player_infinite(Laser& l, bool force_graze);  // 0x435610
-    void collide_player_curve(Laser& l, bool force_graze);     // 0x437cf0
+    void collide_player_line(Laser& l, bool force_graze, Timer& graze_timer);      // 0x433510
+    void collide_player_infinite(Laser& l, bool force_graze, Timer& graze_timer);  // 0x435610
+    void collide_player_curve(Laser& l, bool force_graze, Timer& graze_timer);     // 0x437cf0
     void graze_at_player_foot(const Vec3& seg_origin, float seg_angle, float graze_z);  // 擦弹点 = 自机到激光轴的垂足
     int test_player_segment(const Vec3& seg_origin, float seg_angle, float seg_length, float seg_width,
                             bool force_graze);  // 0x443af0

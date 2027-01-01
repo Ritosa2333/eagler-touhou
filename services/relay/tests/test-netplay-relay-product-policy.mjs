@@ -203,6 +203,8 @@ async function verifyModes(port, product) {
     const keepBulletsSupported = capability.challengeKeepBullets === true;
     assert.equal(changed.room.challengeKeepBullets, keepBulletsSupported ? false : undefined);
     const changeRules = {type:'settings',playerCount:2,difficulty:1};
+    assert.equal(changed.room.privateSeasonItems, product === 'th16mp' ? true : undefined);
+    if (product === 'th15mp') await sendAndMatch(host, {...changeRules, privateSeasonItems: true}, r => r.type === 'error');
     await sendAndMatch(guest, {...changeRules,challengeKeepBullets:true}, r => r.type==='error');
     await sendAndMatch(host, {...changeRules,challengeKeepBullets:'true'}, r => r.type==='error');
     if (keepBulletsSupported) {
@@ -230,6 +232,43 @@ async function verifyModes(port, product) {
     assert.equal(locked.room.challengeKeepBullets, started.room.challengeKeepBullets);
     assert.equal(locked.room.prankMode, started.room.prankMode);
   } finally { host.close(1000); guest.close(1000); }
+}
+
+async function verifyPrivateSeasonItems(port) {
+  const room = 'th16mp-season' + Date.now().toString(36);
+  let host = await openLobby(port, room, 'season_host', 'intent=create');
+  const guest = await openLobby(port, room, 'season_guest');
+  const watcher = await openLobby(port, room, 'season_watcher');
+  const ready = async () => {
+    await sendAndMatch(host, {type:'set-ready', ready:true}, r => r.room?.seats[0]?.ready);
+    return sendAndMatch(guest, {type:'set-ready', ready:true}, r => r.room?.seats[0]?.ready && r.room.seats[1]?.ready);
+  };
+  try {
+    await sendAndMatch(host, {type:'take-seat', seat:0, loadout:0}, r => r.room?.seats[0]);
+    await sendAndMatch(guest, {type:'take-seat', seat:1, loadout:1}, r => r.room?.seats[1]);
+    await sendAndMatch(watcher, {type:'spectate'}, r => r.room?.spectatorCount === 1);
+    const {room: initial} = await ready();
+    assert.equal(initial.privateSeasonItems, true);
+    const settings = {type:'settings', playerCount:initial.playerCount, difficulty:initial.difficulty};
+    await sendAndMatch(guest, {...settings, privateSeasonItems:false}, r => r.type === 'error');
+    await sendAndMatch(host, {...settings, privateSeasonItems:'false'}, r => r.type === 'error');
+    const changed = await sendAndMatch(host, {...settings, privateSeasonItems:false}, r => r.room?.privateSeasonItems === false);
+    assert.equal(changed.room.settingsVersion, initial.settingsVersion + 1);
+    assert.equal(changed.room.seats.every(seat => !seat?.ready), true);
+    host = await openLobby(port, room, 'season_host', 'intent=join');
+    const reconnected = await sendAndMatch(host, settings, r => r.type === 'state');
+    assert.equal(reconnected.room.privateSeasonItems, false);
+    await ready();
+    const spectatorStart = nextJson(watcher, r => r.type === 'start');
+    const started = await sendAndMatch(host, {type:'start'}, r => r.type === 'start');
+    assert.equal(started.room.privateSeasonItems, false);
+    assert.equal((await spectatorStart).room.privateSeasonItems, false);
+    await sendAndMatch(host, {...settings, privateSeasonItems:true}, r => r.type === 'error');
+  } finally {
+    host.close(1000);
+    guest.close(1000);
+    watcher.close(1000);
+  }
 }
 
 async function verifyTh08Timing(port) {
@@ -462,6 +501,7 @@ try {
   await verifyRtcDisconnectSignal(port);
   await verifyTh08Timing(port);
   await verifyLocalChargePriority(port);
+  await verifyPrivateSeasonItems(port);
   await verifyFixedRollbackInputDelay(port,"th08mp",1);
   await verifyFixedRollbackInputDelay(port,"th08mp",2);
   await verifyFixedRollbackInputDelay(port,"th09mp");

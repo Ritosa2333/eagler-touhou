@@ -79,6 +79,7 @@ export interface NormalizedMultiplayerLobbySnapshot {
   showHitboxes?: boolean;
   ballCount?: number;
   challengeMode?: boolean;
+  privateSeasonItems?: boolean;
   randomCirnoPalette?: boolean;
   freezeMotivationMultiplier?: Th128FreezeMotivationMultiplier;
   challengeKeepBullets?: boolean;
@@ -139,6 +140,7 @@ export function normalizeMultiplayerLobbySnapshot(
   if(source?.ballCount!==undefined && ![1,2,3,4,6,8,9].includes(source.ballCount as number))return null;
   if(source?.disableFocus!==undefined&&typeof source.disableFocus!=='boolean')return null;
   if(source?.rapidFire!==undefined&&typeof source.rapidFire!=='boolean')return null;
+  if (source?.privateSeasonItems !== undefined && typeof source.privateSeasonItems !== 'boolean') return null;
   if(source?.randomCirnoPalette!==undefined&&typeof source.randomCirnoPalette!=='boolean')return null;
   if(source?.freezeMotivationMultiplier!==undefined&&!validTh128FreezeMotivationMultiplier(source.freezeMotivationMultiplier))return null;
   if(source?.showHitboxes!==undefined&&typeof source.showHitboxes!=='boolean')return null;
@@ -273,6 +275,7 @@ export function normalizeMultiplayerLobbySnapshot(
     ...(source.disableLocalChargePriority !== undefined ? {disableLocalChargePriority: source.disableLocalChargePriority === true} : {}),
     ...(source.reworkPoFV !== undefined ? {reworkPoFV: source.reworkPoFV === true} : {}),
     ...(source.challengeMode !== undefined ? { challengeMode: source.challengeMode === true } : {}),
+    ...(source.privateSeasonItems !== undefined ? {privateSeasonItems: source.privateSeasonItems} : {}),
     ...(typeof source.randomCirnoPalette === 'boolean' ? {randomCirnoPalette:source.randomCirnoPalette} : {}),
     ...(validTh128FreezeMotivationMultiplier(source.freezeMotivationMultiplier)?{freezeMotivationMultiplier:source.freezeMotivationMultiplier}:{}),
     ...(typeof source.challengeKeepBullets === "boolean" ? { challengeKeepBullets: source.challengeMode === true && source.challengeKeepBullets } : {}),

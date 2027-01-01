@@ -99,8 +99,7 @@ public:
     i32 serial = 0;                    // +0x1c972e8
 
     // 宿主同步的外部状态（原版直接读其它管理器）
-    bool bomb_attract = false;         // DAT_004a6da8->0x30 == 1 && +0x38 < 0x3c（炸弹开始 60 帧内全收）
-    bool release_attract = false;      // DAT_004a6da4->0x30 == 1 && +0x38 < 10000（季节解放中全收）
+    u8 attract_seats = 0;
     bool dialogue = false;             // DAT_004a6dcc->0x1c8 != 0（对话中全收）
     bool focus_held = false;           // DAT_004a52c8 & 8（低速时收点圈取擦弹框）
     float* release_bonus = nullptr;    // DAT_004a6da4->0xdc：拾取季节得点时无条件累加到解放的奖励（飘字 "+%d"）
@@ -122,7 +121,7 @@ public:
     // 0x4184a0：清池、重建两条空闲链、attract_scale = 1
     void reset();
     // 0x430960：生成；返回槽（池空时 nullptr）。type 0xf 记为 6 并 DAT_004a587c++
-    Item* spawn(i32 type, const Vec3& pos, float angle, float speed, i32 flag);
+    Item* spawn(i32 type, const Vec3& pos, float angle, float speed, i32 flag, int season_owner = -1);
     // 0x42f4e0：更新链 0x1d（0x4308f0：GameManager 装载 / 结束 / 0x400 冻结时跳过——由宿主判断）
     void update(float game_speed);
     // 0x4307a0：绘制链 0x21（season_pass = false：除 0x10 外）/ 0x13（season_pass = true：仅 0x10）。道具 VM 不挂图层：
@@ -132,6 +131,7 @@ public:
 private:
     // 0x430d10：类型 4/5/6/7（含 0xf）出现特效 0x65 + 音效 0x4a（4/5）/ 0x30
     void spawn_effect(Item& it);
+    bool visible(const Item& it) const;
     // 0x430c90：得点池道具延迟结束——绑定脚本（0x10 按季节 DAT_004a57ac + 0x81、状态 3；其余 DAT_004917f8、状态 2）
     void appear(Item& it);
     // 0x430d90：回收到所属空闲链头
