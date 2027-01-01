@@ -178,8 +178,9 @@ test('th13 limits playback to the current spectator run and seekable frames', {t
     assert.equal(error.message, message);
     assert.match(error.report.textContent, /Download report/);
   }
+  // A disconnect should survive changes to the native diagnostic text.
   globalThis.__eaglerPeerTransport.disconnected = true;
-  failFrame(disconnect);
+  failFrame('connection ended');
   const reportButton = error.report;
   await send('return-room', leave(1), false);
   assert.equal(error.report, reportButton);
@@ -196,6 +197,14 @@ test('th13 limits playback to the current spectator run and seekable frames', {t
   await send('launch', {launchSerial: 3});
   assert.equal(error.message, '');
   assert.equal(error.report, null);
+  globalThis.__eaglerPeerTransport.disconnected = false;
+  failFrame(disconnect);
+  await send('return-room');
+  assert.equal(error.message, disconnect);
+  assert.ok(error.report);
+
+  await send('launch', {launchSerial: 4});
+  globalThis.__eaglerPeerTransport.disconnected = true;
   failFrame(disconnect);
   // A newer diagnostic during the preview is not the ended game's notice.
   t.mock.method(globalThis, 'requestAnimationFrame', callback => queueMicrotask(() => {
@@ -207,16 +216,16 @@ test('th13 limits playback to the current spectator run and seekable frames', {t
   assert.ok(error.report);
 
   // The preview can report success before webglcontextlost is dispatched.
-  await send('launch', {launchSerial: 4});
+  await send('launch', {launchSerial: 5});
   failFrame(disconnect);
   const lastReport = error.report;
   const playerStarts = starts;
-  assert.equal(previews, 3);
+  assert.equal(previews, 4);
   game._th13_room_preview = () => { ++previews; lost = true; return 1; };
   for (let i = 0; i < 2; ++i) {
     const result = await send('return-room', {}, false);
     assert.match(result.error, /图形环境失效/);
-    assert.equal(previews, 4);
+    assert.equal(previews, 5);
     assert.deepEqual(departures, [1]);
     assert.equal(starts, playerStarts);
     assert.equal(error.report, lastReport);
