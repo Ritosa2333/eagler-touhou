@@ -56,6 +56,20 @@ test('TH01 multiplayer native menus receive touch swipes and taps', () => {
   assert(i.nativeSample({menu:true}) & 64);
 });
 
+test('TH01 preserves the primary drag in native and local input when a second contact is cancelled', () => {
+  const i = input('th01'), p = (type, id, x = .5) => i.pointer({type,id,x,y:.5});
+  p('down', -1); p('down', -2); p('move', -1, .51);
+  i.cancelTouch(-2);
+  assert.equal(i.nativeSample() >>> 16 & 16383, 154);
+  i.cancelTouch(-2);
+  p('move', -1, .53);
+  assert.equal(i.localSample(), 2);
+  i.cancelTouch(-1);
+  assert.equal(i.nativeSample() >>> 30, 0);
+  p('down', -3); i.cancelTouch(-3);
+  assert.equal(i.nativeSample({menu:true}), 0);
+});
+
 for (const game of ['th02', 'th04']) test(game + ' consecutive touch gestures', () => {
   const adapter = input(game);
   const pointer = (type, id, x) => adapter.pointer({type, id, x, y:.5});
