@@ -27,14 +27,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string_view>
-#ifndef __EMSCRIPTEN__
-#include <eagler/presentation/SdlSwapInterval.hpp>
-#endif
 #if defined(_WIN32) && !defined(__EMSCRIPTEN__)
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <windows.h>
+#endif
+#ifndef __EMSCRIPTEN__
+#include <eagler/presentation/SdlFullscreen.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
 
 // Coarse TH09 development probes; no title dependency or clocks in other
@@ -126,7 +127,7 @@ void apply_desktop_display_mode(SDL_Window* window) {
 #endif
     }
     bool applied = SDL_SetWindowFullscreenMode(window, exclusive ? &exclusiveMode : nullptr) &&
-        SDL_SetWindowFullscreen(window, true) && SDL_SyncWindow(window) &&
+        SDL_SetWindowFullscreen(window, true) && eagler::presentation::SdlFullscreen::Sync(window) &&
         (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) &&
         (SDL_GetWindowFullscreenMode(window) != nullptr) == exclusive;
 #ifdef _WIN32

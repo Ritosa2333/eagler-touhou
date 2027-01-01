@@ -14,6 +14,16 @@ class SdlFullscreen {
 public:
     enum class Change { Failed, Entered, Restored };
 
+    // A timeout may leave SDL's previous error in place. Keep any new
+    // backend diagnostic, even on the intermediate waits during restoration.
+    static bool Sync(SDL_Window* window, bool previous = false) {
+        SDL_ClearError();
+        if (SDL_SyncWindow(window)) return true;
+        if (!*SDL_GetError()) SDL_SetError(previous ? "Timed out waiting for previous fullscreen change"
+                                                  : "Timed out waiting for fullscreen change");
+        return false;
+    }
+
     bool IsFullscreen(SDL_Window* window) const {
 #ifdef _WIN32
         return window && phase_ == Phase::Borderless;
@@ -76,13 +86,7 @@ public:
         // the next press starts from SDL's actual state again.
         const bool pending = x11 && x11 == pendingWindow_ && IsFullscreen(window) != pendingFullscreen_;
         pendingWindow_ = 0;
-        if (pending) {
-            SDL_ClearError();
-            if (!SDL_SyncWindow(window)) {
-                if (!*SDL_GetError()) SDL_SetError("Timed out waiting for previous fullscreen change");
-                return Change::Failed;
-            }
-        }
+        if (pending && !Sync(window, true)) return Change::Failed;
 
         const bool fullscreen = IsFullscreen(window);
         if (!fullscreen) {
@@ -98,7 +102,7 @@ public:
         if (restoringFixed) fixedWindow_ = 0;
         if (restoringFixed && !(SDL_GetWindowFlags(window) & SDL_WINDOW_RESIZABLE)) {
             int width, height;
-            if (!SDL_SyncWindow(window) || !SDL_GetWindowSize(window, &width, &height)) return Change::Failed;
+            if (!Sync(window) || !SDL_GetWindowSize(window, &width, &height)) return Change::Failed;
             if ((width != width_ || height != height_) && !SDL_SetWindowSize(window, width_, height_))
                 return Change::Failed;
         } else if (x11 && IsFullscreen(window) == fullscreen) {
@@ -138,14 +142,14 @@ private:
         phase_ = Phase::Restoring;
         if (!SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
                           SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) ||
-            !SDL_SyncWindow(window)) return Change::Failed;
+            !Sync(window)) return Change::Failed;
 
         // The caption changes the client size. SDL positions the client, so pin the outer rect last.
         if (!SDL_SetWindowSize(window, saved.clientWidth, saved.clientHeight) ||
-            !SDL_SetWindowPosition(window, r.left, r.top) || !SDL_SyncWindow(window)) return Change::Failed;
+            !SDL_SetWindowPosition(window, r.left, r.top) || !Sync(window)) return Change::Failed;
         if (!SetWindowPos(hwnd, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top,
                           SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_SHOWWINDOW) ||
-            !SDL_SyncWindow(window)) return Change::Failed;
+            !Sync(window)) return Change::Failed;
 
         phase_ = Phase::Windowed;
         return Change::Restored;
