@@ -1425,7 +1425,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       if (preloaded?.epoch === current.epoch) void preloaded.prepared.startBackground().catch(reportError);
     } else if (fromTitle || coldRestart) await configuredLaunch(context.product, {
       signal: context.signal, multiplayer: {kind: 'room', options: context.runtimeOptions, agreedGeneration: context.agreedGeneration},
-      waitForRoomPath, waitOnInputLoss:context.waitOnInputLoss, throwErrors: true,
+      waitForRoomPath, waitOnInputLoss:context.waitOnInputLoss, throwErrors: true, onStarted: context.onRuntimeStarted,
     });
     else throw new Error(t('room.resourcesUnavailable'));
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();

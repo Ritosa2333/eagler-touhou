@@ -123,6 +123,8 @@ export interface RoomOperationContext {
 }
 export type RoomPreparationReport = (progress: RoomPreparationProgress, action?: 'reload') => void;
 export interface RoomLaunchContext extends RoomOperationContext {
+  /** A title handoff or a cold restart can replace the prepared document before launch ACK. */
+  onRuntimeStarted?(epoch: number): void;
   waitOnInputLoss?: boolean;
   runtimeOptions: MultiplayerRuntimeOptions;
   snapshot: RoomOwnerSnapshot;
@@ -2006,7 +2008,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       const options = runtimeOptions();
       clearRoomReturn();
       const waitOnInputLoss = bindInputWait(options);
-      const runtime = ports.runtime?.(), runtimeEpoch = runtime?.getSnapshot().epoch;
+      const runtime = ports.runtime?.();
+      let runtimeEpoch = runtime?.getSnapshot().epoch;
       if (runtime && runtimeEpoch != null && state.seat != null && !state.spectatorRequested) {
         const run = {epoch, serial: state.startSerial, clientId, player: state.seat, returned: false, sentSocket: null as RoomSocket | null};
         returnedRun = run;
@@ -2020,6 +2023,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         });
       }
       await ports.launch({ ...owned, runtimeOptions: options, snapshot, ...(waitOnInputLoss ? {waitOnInputLoss} : {}),
+        onRuntimeStarted(nextEpoch) {runtimeEpoch = nextEpoch;},
         ...(restarting ? {restarting} : {}) });
       if (owned.isCurrent() && state.spectatorRequested)
         launchedSpectatorSerial =

@@ -5989,6 +5989,40 @@ for (const [game, afterStart, newerNotice = false] of [['th01', false], ['th04',
   });
 }
 
+for (const game of ['th01', 'th04', 'th10']) test(game + ' reports the restarted run after its own save completes', async () => {
+  const fixture = mountedRoomFixture(game, true);
+  Object.assign(fixture.roomDirectory, {runAbandon: true, runReturn: true});
+  const retained = game === 'th10';
+  const {f, session, service, socket, room} = await startRoomForRestart(game, fixture, retained ? true : 'preview-only');
+  const runtime = session.getRuntime(), previous = runtime.getCurrentRoomRun();
+  const reports = () => socket.sent.filter(m => m.type === 'run-returned');
+  assert(previous);
+  const next = {...room, phase: 'starting', startSerial: 2, restartFrom: 1};
+  await React.act(async () => socket.message({type: 'start', serial: 2, room: next}));
+  await until(() => runtime.getCurrentRoomRun() && runtime.getCurrentRoomRun() !== previous, 'second game launched');
+  assert.equal(runtime.getCurrentRoomRun().epoch === previous.epoch, retained);
+  if (game === 'th01') {
+    // A cold launch can return after ACK while launch() still waits for the first frame.
+    assert.equal(runtime.getSnapshot().firstFrame, false);
+    assert.equal(service.getSnapshot().launchBusy, true);
+  } else {
+    const {firstFrame} = connectRoomRuntime(f.native, game, fixture, 'player');
+    await React.act(async () => f.native.emit('first-frame', firstFrame));
+    await until(() => !service.getSnapshot().launchBusy, 'second game connected');
+    await React.act(async () => socket.message({type: 'state', room: {...next, phase: 'running'}}));
+  }
+  f.syncMode = 'hold';
+  let closing;
+  await React.act(async () => {closing = session.requestRuntimeClose();});
+  await until(() => f.pendingSync.length === 1, 'saving the second game');
+  assert.deepEqual(reports(), [], 'retiring the old game did not return the new one');
+  f.syncMode = 'auto';
+  const save = f.pendingSync.shift();
+  await React.act(async () => {f.native.respond(save); assert.equal(await closing, true);});
+  await React.act(async () => f.native.respond(save));
+  assert.deepEqual(reports(), [{type: 'run-returned', serial: 2}]);
+});
+
 for (const destination of ['lobby', 'new game']) test('TH10 finishes a delayed room return after a failed restart (' + destination + ')', async () => {
   const {f, session, service, socket, room, firstFrame} = await startRoomForRestart('th10', mountedRoomFixture('th10', true), true);
   const epoch = session.getRuntime().getSnapshot().epoch;
@@ -7227,7 +7261,7 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  const soloKey='eagler-cloud-sync-v1:lock:th09';
  const writer=JSON.parse(f.storage.getItem(soloKey))?.token;
  assert.ok(writer,'the ordinary title owns its save');
- const {socket,room}=await joinTh09TitleRoom(f,session);
+ const {socket,room}=await joinTh09TitleRoom(f,session,{version:1,runReturn:true});
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','title room resources ready',15_000);
  room.seats[1].ready=true;
  await React.act(async()=>socket.message({type:'state',room}));
@@ -7268,6 +7302,8 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  assert.equal(cover.isConnected,false);
  assert.equal(session.room.quickChat.getSnapshot().context.runtimeHud,true);
  await checkRoomKeyboard(f,true);
+ await React.act(async()=>assert.equal(await session.requestRuntimeClose(),true));
+ assert.deepEqual(socket.sent.filter(m=>m.type==='run-returned'),[{type:'run-returned',serial:2}]);
 });
 
 test('Ready waits for a missing installation and loads the replacement DATA before confirming', async () => {
