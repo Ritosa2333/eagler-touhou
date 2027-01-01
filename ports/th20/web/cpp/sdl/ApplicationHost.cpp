@@ -1,6 +1,6 @@
 // Browser frame loop for the TH_SDL3 build. One 60 Hz game tick per display
 // deadline (FrameCadence skip-expired-single-tick semantics); the recovered
-// frame schedulers (unlimited/timed/present-paced) run unchanged inside each
+// frame schedulers (unlimited/timed/present-paced) run inside each approved
 // tick. Presentation stays locked to the authored fixed tick (no high-refresh
 // interpolation — TH20's scene graph is driven by scheduler callbacks, not a
 // separable presentation draw; documented).
@@ -9,6 +9,7 @@
 #include "../platform/Audio.hpp"
 #include "../platform/Time.hpp"
 #include "FrameCadence.hpp"
+#include <eagler/presentation/FrameDeadline.hpp>
 
 #include <SDL3/SDL.h>
 #include <emscripten.h>
@@ -65,8 +66,7 @@ int game_tick() try {
 
 EM_BOOL frame(double timestamp, void* epoch) try {
     if (!running || uintptr_t(epoch) != loop_epoch) return EM_FALSE;
-    const double now = timestamp / 1000., delta = last < 0 ? 0 : std::max(0., now - last);
-    last = now;
+    const double delta = eagler::presentation::SampleDisplayElapsed(timestamp / 1000., last);
     callback_begin = emscripten_get_now();
 #ifdef TH20_NATIVE_HOST
     const int ready = 1; // The SDL host suspends the loop before going into the background.
