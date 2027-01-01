@@ -241,11 +241,12 @@ test("release planning separates publication changes from game compilation", asy
     git("init", "-q");
     await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {
       th08: {workspaceRepository: "port", sourceBuild: {kind: 'node', build: ['portable/build.mjs'],
-        commonInputs: ['formats/fixture.mjs'], workspaceInputs: ['launcher/lib/disk-layout.mjs', 'native/assets/fonts/touch.ttf']}, variants: {normal: {}}},
+        commonInputs: ['formats/fixture.mjs'], workspaceInputs: ['launcher/lib/disk-layout.mjs', 'native/assets/fonts/touch.ttf']},
+        variants: {normal: {}, multiplayer: {workspaceRepository: 'portmp'}}},
       th03: {workspaceRepository:"classic",variants:{normal:{},multiplayer:{sameSourceAs:"normal"}}},
       th10: {workspaceRepository: "alignment", variants: {normal: {}}},
     }}));
-    await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08", alignment: "ports/th10", classic:"ports/th03"}}));
+    await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08", portmp: "ports/th08-mp", alignment: "ports/th10", classic:"ports/th03"}}));
     const product = {features: {languages: false}, runtime: './runtime/th08/th08.html',
       multiplayerRuntime: './runtime/th08/multiplayer/th08.html',
       multiplayer: {inputTiming: {rollbackLimit: 0, rollbackDefault: false}},
@@ -261,6 +262,10 @@ test("release planning separates publication changes from game compilation", asy
     await put("launcher/lib/runtime-generations.mjs", "// publication before");
     await put("ports/th08/runtime.cpp", '#include "shared-a.hpp"\n// game before');
     await put("common/include/shared-a.hpp", '#include "shared-b.hpp"');
+    const roomHud = 'common/tools/web-room-hud.mjs';
+    await put(roomHud, await readFile(new URL('../../' + roomHud, import.meta.url)));
+    await put("ports/th08-mp/portable/build.mjs", "import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';");
+    await put("common/src/overlay/WebRoomHud.cpp", "// before");
     await put("common/include/shared-b.hpp", '// shared before');
     await put("common/formats/fixture.mjs", "// codec before");
     await put("launcher/lib/disk-layout.mjs", "// disk input before");
@@ -312,6 +317,10 @@ test("release planning separates publication changes from game compilation", asy
     assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
       [{game: 'th08', rebuild: true, resources: false}], 'shared headers rebuild their transitive consumers');
     await put("common/include/shared-b.hpp", '// shared before');
+    await put("common/src/overlay/WebRoomHud.cpp", "// changed");
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => [game, rebuild, resources]),
+      [['th08', true, false]], 'the shared room HUD rebuilds its users through the build helper');
+    await put("common/src/overlay/WebRoomHud.cpp", "// before");
     commit();
     await put("launcher/scripts/package-server.mjs", "// assembly metadata only");
     await put("launcher/server/thcrap-static-pack.mjs", "// validate existing font files");
