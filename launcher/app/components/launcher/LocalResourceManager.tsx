@@ -9,6 +9,8 @@ import type {GameDownload} from '../../models/game-downloads';
 import {GameInstallDialog} from './GameInstallDialog';
 import {SettingsGroup,SettingsRowContent} from '../settings/SettingsGroup';
 import {ConfirmationDialog} from '../ConfirmationDialog';
+import {gameDataFileAccept} from '../../services/browser-ports';
+import type {LocalFileAction} from '../../services/files';
 import {preparationErrorText} from '../../services/package-acquisition';
 import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import './local-resource-manager.css';
@@ -21,11 +23,12 @@ export function LocalResourceManager({session,job}: {session: BrowserSession; jo
   const [files,setFiles]=useState<{path:string;size:number}[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [pendingAction,setPendingAction]=useSurfaceLayerState<string|null>('local-file-change',null);
   const pending=pendingAction===null?null:pendingAction==='import'?{action:'import' as const}:{action:'delete' as const,path:pendingAction.slice('delete:'.length)};
-  const fileAction=useCallback(async(action:'list'|'download'|'import'|'delete',path?:string)=>{
+  const picker=useRef<HTMLInputElement>(null);
+  const fileAction=useCallback(async(...action:LocalFileAction)=>{
     setBusy(true);setError('');
     try {
-      const result=await session.localFiles(job.game,action,path);
-      setFiles(action==='list'?result:await session.localFiles(job.game,'list'));
+      const result=await session.localFiles(job.game,...action);
+      setFiles(action[0]==='list'?result:await session.localFiles(job.game,'list'));
     }catch(error){setError(preparationErrorText(error));}finally{setBusy(false);}
   },[session,job.game]);
   useEffect(()=>{if(page==='files')void fileAction('list');},[page,fileAction]);
@@ -64,9 +67,12 @@ export function LocalResourceManager({session,job}: {session: BrowserSession; jo
         {(!scoreReadOnly || storage.configFiles.length>0) &&
           <Button variant="primary" disabled={busy} onClick={()=>setPendingAction('import')}><Upload aria-hidden="true"/>{t('action.import')}</Button>}
       </footer>
+      <input ref={picker} hidden type="file" accept={typeof navigator==='undefined'?undefined:gameDataFileAccept(navigator,'.dat,.cfg,.ini,.bin,.txt,.json')}
+        onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void fileAction('import',file);}}/>
       <ConfirmationDialog open={!!pending} idPrefix="localFileChange" title={pending?.path??t('action.import')}
         message={t('localResources.fileChangeConfirm')} confirmText={t(pending?.action==='delete'?'action.delete':'action.import')} cancelText={t('action.cancel')} tone="danger"
-        onCancel={()=>setPendingAction(null)} onConfirm={()=>{const action=pending;setPendingAction(null);if(action)void fileAction(action.action,'path' in action?action.path:undefined);}}/>
+        onConfirmGesture={pending?.action==='import'?()=>picker.current?.click():undefined}
+        onCancel={()=>setPendingAction(null)} onConfirm={()=>{setPendingAction(null);if(pending?.action==='delete')void fileAction('delete',pending.path);}}/>
     </DialogContent>
   </Dialog>}
   </>;

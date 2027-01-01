@@ -25,6 +25,7 @@ export function ConfirmationDialog({
   input,
   comparison,
   progress,
+  onConfirmGesture,
   onConfirm,
   onCancel,
   onSecondary,
@@ -44,6 +45,8 @@ export function ConfirmationDialog({
   input?: DecisionInput;
   comparison?: DecisionComparison;
   progress?: boolean;
+  /** Browser actions that require the original user activation must run before the closing animation. */
+  onConfirmGesture?(): void;
   onConfirm(value?: string): void;
   onCancel(): void;
   onSecondary?(): void;
@@ -119,6 +122,7 @@ export function ConfirmationDialog({
       previous?.cancel();
     };
     finishRef.current = finish;
+    if (choice === 'confirm') onConfirmGesture?.();
     dialog.classList.add('closing');
     const next = animateSurface(dialog, 'exit', { kind: 'dialog', fromCurrent: true });
     animation.current = next;

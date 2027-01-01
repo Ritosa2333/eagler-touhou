@@ -28,6 +28,7 @@ export interface DecisionOptions {
   variant?: string;
   hideCancel?: boolean;
   confirmOnEnter?: boolean;
+  onConfirmGesture?(): void;
   input?: DecisionInput;
   comparison?: DecisionComparison;
   progress?: boolean;

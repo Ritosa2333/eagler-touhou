@@ -67,7 +67,7 @@ import {createLocalPackageMaintenance} from '../services/local-package-maintenan
 import {createMetadataRetry} from '../services/metadata-retry';
 import {createAppShellService, type AppShellOptions} from '../services/app-shell';
 import {createBrowserPorts} from '../services/browser-ports';
-import {createFileActions, type ImportFileKind} from '../services/files';
+import {createFileActions, type ImportFileKind, type LocalFileAction} from '../services/files';
 import {createReplayStorageReader} from '../services/replay-storage';
 import {accountRequest} from '../services/account-client';
 import type {ReplayEntry, WatchMatchReplay} from '../models/competition-replay-archive';
@@ -717,7 +717,10 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     confirm: decisions.askConfirmation, externalMidi, gamepad, th075Gamepad, th19Gamepad, th19Keyboard, th075Keyboard, keyboard:keyboardPreferences, localInputs, reportError,
     showAppleNotice: () => requiredNavigation().openInfoDialog('appleRefreshDialog'),
     feedback(message, status) {if (message) feedback.toast(message); if (status) feedback.status(status);},
-    file: (action, product) => activity(async () => {if (!files) throw new Error('File service is not attached'); await files.run(action, product);}),
+    async file(action, product) {
+      if (!files) throw new Error('File service is not attached');
+      await files.run(action, product);
+    },
   };
   function reportGameLoaded() {
     const selected = activeSettings ?? settings.getSnapshot();
@@ -862,11 +865,12 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         if (selectedReplayPath === source) selectedReplayPath = target;
       },
       watch: async (_product, path, stage) => {await startReplayPlayback(path, {stage});}});
-    files = createFileActions({runtime, prepareFiles, releasePrepared,
+    files = createFileActions({runtime, prepareFiles, releasePrepared, activity,
       onSaveChanged: product => window.dispatchEvent(new CustomEvent('local-score-change', {detail: product})),
       translate: stringTranslate, confirm: decisions.askConfirmation,
       readLocalFiles:(product,path)=>readLocalManagedFiles(product,capturedSettings(product).language,window.indexedDB,path),
-      pickFile: ports.pickFile, download: ports.download, feedback, replayMutations: replays.mutations,
+      pickFile: (accept, kind) => kind === 'save' ? ports.gameDataPicker.pickFile({accept}) : ports.pickFile(accept),
+      download: ports.download, feedback, replayMutations: replays.mutations,
       replayManager: {open: async product => {
         requiredNavigation().openInfoDialog('replayDialog', {replace: true});
         await replays!.open(product);
@@ -1815,8 +1819,8 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     },
     room, titleNetwork, calibration, networkDiagnostics, appShell: appShellOwner, baseUrl, storage, mobile, metadata, settingsContext, acquisition, directory, gameData, transfer, startupError, startup, settings, gamepad, keyboardPreferences, th19Keyboard, th075Keyboard, th075Gamepad, th19Gamepad, localInputs, touchLayout, preferences, feedback, decisions, nativeTouch, settingsActions,
     readLocalSaves, downloads, installation, installPreview, get cloudSync(){return cloudSync;},
-    localFiles(product:ProductId,action:'list'|'download'|'import'|'delete',path?:string) {
-      if(!files)throw Error('File service is not attached');return files.manage(product,action,path);
+    localFiles(product:ProductId,...action:LocalFileAction) {
+      if(!files)throw Error('File service is not attached');return files.manage(product,...action);
     },
     requestInstallation(job:GameDownload) {recoveryInstallation=null;publish({installationJob:{...job},installationReason:'error' in job?errorText(job.error,t):''});},
     completeInstallation(job:GameDownload) {

@@ -8,6 +8,7 @@ import type {SettingsDecision, SettingsFileAction} from '../components/settings/
 import type {LocalManagedFile} from './local-save-storage';
 
 export type ImportFileKind = 'save' | 'replay' | 'hint';
+export type LocalFileAction = ['list'] | ['download' | 'delete', path: string] | ['import', file: File];
 export interface ImportContext {
   /** Reject acquisition of a gameplay/startup Runtime owned by a newer accepted intent. */
   assertRuntimeOwnership(): void;
@@ -23,8 +24,9 @@ export interface FileActionsOptions {
   /** Release only a temporary file Runtime, after its exclusive operation ends. */
   releasePrepared(product: ProductId): Promise<void>;
   translate(key: string, params?: Record<string, string | number>): string;
-  confirm(decision: SettingsDecision): Promise<boolean>;
-  pickFile(accept: string): Promise<File | null>;
+  activity<T>(operation: () => Promise<T>): Promise<T>;
+  confirm(decision: SettingsDecision & {onConfirmGesture(): void}): Promise<boolean>;
+  pickFile(accept: string, kind: ImportFileKind): Promise<File | null>;
   download(name: string, bytes: ArrayBuffer, mime: string): void;
   feedback: {toast(message: string): void; status(message: string): void; playerStatus(message: string): void};
   replayManager: {open(product: ProductId): Promise<void>; refresh(): Promise<void>; isOpen(): boolean; close(): void};
@@ -86,7 +88,7 @@ export function createFileActions(options: FileActionsOptions) {
   }
   const saveExtension = (product: ProductId) => '.' + PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile.split('.').at(-1)!.toLowerCase();
   const saveAccept = (product: ProductId) => saveExtension(product) + (supportsSaveArchive(gameIdForProduct(product)) ? ',.zip' : '');
-  async function exportFiles(kind: 'save' | 'replay', product: ProductId): Promise<void> {
+  async function exportFiles(kind: 'save' | 'replay', product: ProductId): Promise<SettingsDecision | void> {
     const game = gameIdForProduct(product);
     const label = t(kind === 'save' ? 'file.kind.save' : 'file.kind.replay');
     const wasReady = runtime.getSnapshot().ready;
@@ -145,13 +147,7 @@ export function createFileActions(options: FileActionsOptions) {
       const missingSave = kind === 'save' && error !== null && typeof error === 'object' && 'errno' in error && error.errno === 44;
       const missingReplay = kind === 'replay' && message(error) === t('file.noReplayToExport');
       if (missingSave && scoreReadOnly(product)) throw new Error(t('file.noScoreToExport'));
-      if (missingSave || missingReplay) {
-        if (await options.confirm({message: t(missingSave ? 'file.missingSavePrompt' : 'file.missingReplayPrompt'), confirmText: t('file.selectImport')})) {
-          const file = await options.pickFile(missingSave ? saveAccept(product) : replay.replayImportAcceptFor(product));
-          if (file) await importFile(missingSave ? 'save' : 'replay', file, product);
-        }
-        return;
-      }
+      if (missingSave || missingReplay) return {message: t(missingSave ? 'file.missingSavePrompt' : 'file.missingReplayPrompt'), confirmText: t('file.selectImport')};
       feedback.toast(t('file.exportFailed', {kind: label, reason: message(error)}));
       throw error;
     }
@@ -268,17 +264,28 @@ export function createFileActions(options: FileActionsOptions) {
       }, sessionOptions(product));
     } finally {await options.releasePrepared(product);}
   }
+  async function chooseImport(kind: ImportFileKind, product: ProductId, decision?: SettingsDecision) {
+    const accept = kind === 'save' ? saveAccept(product) : kind === 'hint' ? '.txt' : replay.replayImportAcceptFor(product);
+    let selection: Promise<File | null> | undefined;
+    const pick = () => {selection = options.pickFile(accept, kind);};
+    if (decision) {
+      if (!await options.confirm({...decision, onConfirmGesture: pick})) return;
+    } else pick();
+    const file = await selection;
+    if (file) await options.activity(() => importFile(kind, file, product));
+  }
   async function run(action: SettingsFileAction, product: ProductId): Promise<void> {
     try {
-      if (action === 'manage-replay') await options.replayManager.open(product);
-      else if (action === 'delete-hint') await deleteHint(product);
-      else if (action === 'export-save' || action === 'export-replay') await exportFiles(action === 'export-save' ? 'save' : 'replay', product);
+      if (action === 'manage-replay') await options.activity(() => options.replayManager.open(product));
+      else if (action === 'delete-hint') await options.activity(() => deleteHint(product));
+      else if (action === 'export-save' || action === 'export-replay') {
+        const kind = action === 'export-save' ? 'save' : 'replay';
+        const missing = await options.activity(() => exportFiles(kind, product));
+        if (missing) await chooseImport(kind, product, missing);
+      } else if (action === 'import-hint') await chooseImport('hint', product);
       else {
-        const kind = action === 'import-save' ? 'save' : 'hint';
-        if (kind === 'save' && scoreReadOnly(product)) throw new Error(t('file.scoreReadOnly'));
-        if (kind === 'save' && !await options.confirm({message: t('file.importSaveOverwrite'), confirmText: t('file.continueImport'), tone: 'danger'})) return;
-        const file = await options.pickFile(kind === 'hint' ? '.txt' : saveAccept(product));
-        if (file) await importFile(kind, file, product);
+        if (scoreReadOnly(product)) throw new Error(t('file.scoreReadOnly'));
+        await chooseImport('save', product, {message: t('file.importSaveOverwrite'), confirmText: t('file.continueImport'), tone: 'danger'});
       }
     } catch (error) {
       if (error instanceof RuntimeSessionSupersededError) return;
@@ -286,10 +293,10 @@ export function createFileActions(options: FileActionsOptions) {
       feedback.playerStatus(reason); feedback.status(t('status.errorReason', {reason})); feedback.toast(t('status.errorReason', {reason}));
     }
   }
-  async function manage(product:ProductId,action:'list'|'download'|'import'|'delete',path?:string) {
+  async function manage(product:ProductId,...[action,target]:LocalFileAction) {
+    const path=action==='import'?target.name:target;
     if(action==='delete' && path===PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile && scoreReadOnly(product))throw Error(t('file.scoreReadOnly'));
-    const validatePath=()=>{if(path && (path.length>128 || path.startsWith('/') || path.includes('\\') || path.split('/').some(part=>!part||part==='.'||part==='..')))throw Error(t('runtime.invalidFileEntry'));};
-    validatePath();
+    if(path && (path.length>128 || path.startsWith('/') || path.includes('\\') || path.split('/').some(part=>!part||part==='.'||part==='..')))throw Error(t('runtime.invalidFileEntry'));
     const snapshot=runtime.getSnapshot();
     const live=snapshot.ready && snapshot.game===gameIdForProduct(product) && snapshot.runtimeVariant===sessionOptions(product).runtimeVariant;
     if((action==='list'||action==='download') && options.readLocalFiles && !live) {
@@ -300,16 +307,12 @@ export function createFileActions(options: FileActionsOptions) {
       }
       return stored.map(({path,size})=>({path,size}));
     }
-    let file:File|null=null;
     if(action==='import') {
-      file=await options.pickFile('.dat,.cfg,.ini,.bin,.txt,.json');if(!file)return [];
-      path=file.name;
-      if(!file.size || file.size>maxStoredFileBytes)throw Error(t('file.importTooLarge'));
+      if(!target.size || target.size>maxStoredFileBytes)throw Error(t('file.importTooLarge'));
       if(path===PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile) {
-        await importFile('save',file,product);return [];
+        await importFile('save',target,product);return [];
       }
     }
-    validatePath();
     await options.prepareFiles(product,{retireRunning:action==='import'||action==='delete'});
     try {
       return await runtime.withFileSession(gameIdForProduct(product),async access=>{
@@ -326,8 +329,8 @@ export function createFileActions(options: FileActionsOptions) {
             await access.restart({sync:false});
             if (path === PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile) options.onSaveChanged?.(product);
           }
-        } else if(action==='import' && file && path) {
-          await access.send('write',{path,bytes:[...new Uint8Array(await file.arrayBuffer())]});
+        } else if(action==='import' && path) {
+          await access.send('write',{path,bytes:[...new Uint8Array(await target.arrayBuffer())]});
           await access.restart({sync:false});
         }
         return stored;

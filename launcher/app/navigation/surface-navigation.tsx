@@ -1129,6 +1129,7 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
       tone={applicationDecision ? applicationDecision.tone || 'normal' : 'danger'}
       variant={applicationDecision?.variant || ''} hideCancel={applicationDecision?.hideCancel || false}
       confirmOnEnter={applicationDecision?.confirmOnEnter || false}
+      onConfirmGesture={applicationDecision?.onConfirmGesture}
       input={applicationDecision?.input}
       comparison={applicationDecision?.comparison}
       progress={applicationDecision?.progress}
