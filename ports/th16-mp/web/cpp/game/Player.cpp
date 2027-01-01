@@ -16,6 +16,7 @@
 #include "Spellcard.hpp"
 
 #include <cmath>
+#include <limits>
 
 namespace th16 {
 
@@ -59,6 +60,22 @@ inline Vec3 sub3(const Vec3& a, const Vec3& b) { return {a.x - b.x, a.y - b.y, a
 inline Vec3 add3(const Vec3& a, const Vec3& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
 
 }  // namespace
+
+Vec3 GameGlobals::aim_target(Player* primary, const Vec3& origin) const noexcept {
+    if (player_count == 1) return primary ? primary->pos : Vec3{};
+    Vec3 target{0, 400, 0};
+    double nearest = std::numeric_limits<double>::infinity();
+    for_each_player(primary, [&](const Player& pilot, int) {
+        if (pilot.state != Player::kNormal) return;
+        const double dx = double(pilot.pos.x) - origin.x, dy = double(pilot.pos.y) - origin.y;
+        const double distance = dx * dx + dy * dy;
+        if (distance < nearest) {
+            nearest = distance;
+            target = pilot.pos;
+        }
+    });
+    return target;
+}
 
 void Player::set_position(float x, float y) {
     // 0x440e40

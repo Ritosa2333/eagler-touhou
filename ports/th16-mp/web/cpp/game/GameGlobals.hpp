@@ -52,16 +52,9 @@ struct GameGlobals : PilotStock {
         return extended;
     }
     float spawn_x() const { return float(2 * active_seat + 1 - player_count) * 32.0f; }
-    Player* aim_target(Player* primary) const {
-        if (player_count > 1 && stock(0).eliminated) {
-            for (int seat = 1; seat < player_count; ++seat) {
-                if (pilots[seat] && !stock(seat).eliminated) return pilots[seat];
-            }
-        }
-        return primary;
-    }
+    Vec3 aim_target(Player* primary, const Vec3& origin) const noexcept;
     template <class Action>
-    void for_each_player(Player* primary, Action action) {
+    void for_each_player(Player* primary, Action action) const {
         for (int seat = 0; seat < player_count; ++seat) {
             Player* pilot = seat == 0 ? primary : pilots[seat];
             if (pilot && !stock(seat).eliminated) action(*pilot, seat);
