@@ -3027,7 +3027,14 @@ for (const newerStart of [false, true]) test(`actual BrowserLauncher: authentica
   try {
     await React.act(async () => {imported = session.importFile('replay', new NativeFile([new Uint8Array([1])], 'th6_01.rpy'), 'th06').then(() => {outcome = 'success';}, error => {outcome = error;});});
     await until(() => held, 'file preparation paused before native ownership');
-    if (newerStart) {await start({install:false}); await until(() => edge.requests.has('th10') && !session.transfer.getSnapshot().hidden, 'newer acquisition owns transfer');}
+    let request;
+    if (newerStart) {
+      await start({install:false});
+      await React.act(async () => {request = await edge.waitForRequest('th10');});
+      // Fetch registration can precede the transfer's first network update.
+      await until(() => session.transfer.getSnapshot().label === 'th10 fixture-th10.data' &&
+        !session.transfer.getSnapshot().hidden, 'newer acquisition owns transfer');
+    }
     assert.equal(playerOpen(), true);
     const transfer = session.transfer.getSnapshot();
     await React.act(async () => {releaseRead();});
@@ -3042,9 +3049,10 @@ for (const newerStart of [false, true]) test(`actual BrowserLauncher: authentica
     assert.equal(commands().includes('write'), false, 'terminal file task never writes or falsely reports success');
     assert.equal(playerOpen(), newerStart);
     if (newerStart) {
-      assert.equal(edge.requests.get('th10').signal.aborted, false, 'old file exit cannot cancel newer acquisition');
+      assert.equal(edge.requests.get('th10'), request, 'old file exit cannot replace the pending request');
+      assert.equal(request.signal.aborted, false, 'old file exit cannot cancel newer acquisition');
       assert.deepEqual(session.transfer.getSnapshot(), transfer, 'old file exit cannot replace, hide or cancel newer transfer');
-      f.autoReady = true; await React.act(async () => {edge.requests.get('th10').release();});
+      f.autoReady = true; await React.act(async () => {request.release();});
       await until(() => session.getRuntime().getSnapshot().launched, 'preserved TH10 acquisition finishes and launches');
       assert.equal(session.getRuntime().getSnapshot().game, 'th10'); assert.equal(playerOpen(), true);
     }
