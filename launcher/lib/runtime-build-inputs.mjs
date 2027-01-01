@@ -11,14 +11,15 @@ import {buildSync} from 'esbuild';
 export function runtimeBuildInputKey(root, game, plan, sdk = process.env.EMSDK_VERSION) {
   if (!/^[a-z0-9]+$/.test(game) || !/^sha256-[a-f0-9]{64}$/.test(plan?.baseReleaseId ?? '')) throw Error('Invalid Runtime cache inputs');
   const launcher = resolve(root, 'launcher');
-  const entryPoints = ['build-runtime-candidate', 'build-runtime', 'package-runtime-release', 'package-cmake-runtime', `assemble-${game}-runtime`]
+  const {candidate, directories, emsdk, workspaceInputs} = candidateInputs(game, readRuntimeSources(root));
+  const entryPoints = ['build-runtime-candidate', 'build-runtime', 'package-runtime-release', `assemble-${game}-runtime`,
+    ...(candidate === 'cmake' ? ['package-cmake-runtime'] : [])]
     .map(name => `scripts/${name}.mjs`).filter(path => existsSync(resolve(launcher, path)));
   const inputs = buildSync({absWorkingDir: launcher, entryPoints, bundle: true, packages: 'external', platform: 'node',
     format: 'esm', write: false, metafile: true, outdir: 'unused-runtime-inputs', logLevel: 'silent'}).metafile.inputs;
   const tools = Object.keys(inputs).map(path => relative(root, resolve(launcher, path)).replaceAll('\\', '/'))
     .filter(path => path !== 'launcher/lib/runtime-build-inputs.mjs');
   if (tools.some(path => path.startsWith('../') || isAbsolute(path))) throw Error('Runtime build tool is outside the checkout');
-  const {directories, emsdk, workspaceInputs} = candidateInputs(game, readRuntimeSources(root));
   const paths = [...new Set([...directories, ...workspaceInputs, 'common', 'tools/build',
     'tools/ports/runtime-builds.json', 'tools/ports/workspace.json', 'tools/ports/runtime-sources.mjs',
     ...(game === 'th03' ? ['tools/ports/th03-native-probe'] : []), 'launcher/config', 'launcher/src/contracts',

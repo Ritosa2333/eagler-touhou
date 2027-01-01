@@ -137,9 +137,9 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
     git('init','-q');
     await put('tools/ports/workspace.json',JSON.stringify({repositories:{main:'ports/alternate'}}));
     await put('tools/ports/runtime-builds.json',JSON.stringify({games:{
-      th14:{workspaceRepository:'main',variants:{normal:{}}},
-      th06:{workspaceRepository:'main',
-        sourceBuild:{kind:'node',build:['build.mjs'],workspaceInputs:['launcher/lib/program-input.mjs','native/assets/fonts/touch.ttf']},variants:{normal:{}}}}}));
+      th14:{candidate:'th14',workspaceRepository:'main',variants:{normal:{}}},
+      th06:{candidate:'cmake',workspaceRepository:'main',
+        sourceBuild:{kind:'cmake',workspaceInputs:['launcher/lib/program-input.mjs','native/assets/fonts/touch.ttf']},variants:{normal:{}}}}}));
     await put('launcher/lib/program-input.mjs','export const identity = 1;');
     await put('native/assets/fonts/touch.ttf','embedded');
     await put('ports/alternate/game.cpp','native');await put('common/shared.hpp','shared');
@@ -198,6 +198,16 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
     commit();
     assert.notEqual(runtimeBuildInputKey(root,'th06',plan()),program);
     assert.notEqual(runtimeBuildInputKey(root,'th06',{...plan(),baseReleaseId:'sha256-'+'b'.repeat(64)}),runtimeBuildInputKey(root,'th06',plan()));
+    const planner = await installReleasePlanner(root);
+    await put('common/contracts/product-catalog.mjs', 'export const PRODUCT_GAMES={th06:{features:{}},th14:{features:{}}};');
+    const before = commit();
+    const cmake = runtimeBuildInputKey(root, 'th06', plan()), other = assemblyKey();
+    await put('launcher/scripts/package-cmake-runtime.mjs', 'export const profile = 1;');
+    const after = commit();
+    const {updates} = JSON.parse(execFileSync(process.execPath, [planner, before, after], {encoding: 'utf8'}));
+    assert.deepEqual(updates.map(({game, rebuild, resources}) => [game, rebuild, resources]), [['th06', true, false]]);
+    assert.notEqual(runtimeBuildInputKey(root, 'th06', plan()), cmake);
+    assert.equal(assemblyKey(), other);
     for (const input of ['../ports/th03/header.h', 'C:/outside.cpp', '/tmp/file', 'ports/th03/header.h',
       'launcher/lib//input', 'launcher/lib/../input', 'launcher/lib/first\nother', 'native/assets/**',
       'native/assets/./file', 'native/assets/fonts\\input', 42]) {

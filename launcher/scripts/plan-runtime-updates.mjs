@@ -244,7 +244,8 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const ownerMoved = owners.some(owner => owner.moved);
   const ownerChanges = paths.filter(file => sourcePath(file) && owners.some(owner => file.startsWith(`${owner.path}/`)));
   const runtimeAssemblyChanged = paths.some(path => path === `launcher/scripts/prepare-${game}-runtime.mjs` ||
-    path.startsWith(`launcher/scripts/assemble-${game}-`));
+    path.startsWith(`launcher/scripts/assemble-${game}-`) ||
+    next?.candidate === 'cmake' && path === 'launcher/scripts/package-cmake-runtime.mjs');
   const contentChanged = paths.some(path => path.startsWith(`launcher/server/${game}-`) ||
     path === `launcher/lib/${game}-content-layout.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
