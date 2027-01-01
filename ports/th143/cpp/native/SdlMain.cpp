@@ -2,7 +2,9 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <eagler/input/SdlCallbackInput.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/input/TouchController.hpp>
+#include <eagler/presentation/LauncherPresentation.hpp>
 
 #include "Assets.hpp"
 #include "Audio.hpp"
@@ -95,6 +97,7 @@ struct Input {
 };
 
 struct Session {
+    eagler::presentation::LauncherPresentation launch;
     Resources resources{readFile(callbackLaunch.Resource("fonts/codepages.bin"),1024*1024)};
     Renderer renderer;
     Assets assets{resources,renderer};
@@ -110,6 +113,7 @@ struct Session {
     bool suspended=false;
 
     void open() {
+        if(!launch.Ok()) throw std::runtime_error("Launcher open receipt failed");
         auto meta=resources.metadata("open",nullptr,readFile(callbackLaunch.archive));
         assets.prepare(meta);
         stage_seed(uint32_t(std::time(nullptr)));
@@ -232,7 +236,8 @@ struct Session {
         if(snapshot[4]!=run) { run=snapshot[4]; renderer.resetScene(); }
         if(snapshot[3]!=capture) { capture=snapshot[3]; renderer.requestPreview(); }
         selectPreview();
-        const bool stage=boot_state()->screen==11;
+        const int screen=boot_state()->screen;
+        const bool stage=screen==11;
         boot_fps(fps,stage);
         const int count=boot_commands();
         int w=0,h=0;
@@ -252,6 +257,8 @@ struct Session {
         }
         eagler::touch::Render(window);
         if(!eagler::touch::Healthy()||!SDL_GL_SwapWindow(window)) throw std::runtime_error(SDL_GetError());
+        if(screen!=0&&count>0&&w>0&&h>0) launch.Presented();
+        if(!launch.Ok()) throw std::runtime_error("Launcher first frame receipt failed");
         return SDL_APP_CONTINUE;
     }
 };
@@ -303,7 +310,9 @@ SDL_AppResult SDL_AppInit(void** opaque,int argc,char** argv) {
 
 SDL_AppResult SDL_AppEvent(void* opaque,SDL_Event* event) {
     using namespace th143;
-    if(event->type==SDL_EVENT_QUIT||event->type==SDL_EVENT_WINDOW_CLOSE_REQUESTED) return SDL_APP_SUCCESS;
+    if(event->type==SDL_EVENT_QUIT) return SDL_APP_SUCCESS;
+    if(event->type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+        return eagler::input::IsGameWindowEvent(*event)?SDL_APP_SUCCESS:SDL_APP_CONTINUE;
     auto* app=static_cast<App*>(opaque);
     if(!app||!app->ready) return SDL_APP_CONTINUE;
     try {
