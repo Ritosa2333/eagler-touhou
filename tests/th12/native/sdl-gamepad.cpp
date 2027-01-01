@@ -36,5 +36,35 @@ int main() {
     pad.connected = false;
     sample = host.sample(false);
     host.pads.clear();
-    return sample.directions || sample.buttons;
+    if (sample.directions || sample.buttons) return 3;
+
+    // Both desktop hosts run this callback before sampling the launcher map.
+    // The room HUD checks ownership when Alt is released.
+    host.game = std::make_unique<th12host::Game>();
+    auto& keyboard = eagler::input::Keyboard();
+    keyboard = eagler::input::LauncherKeyboard("0 1 40 29 0 0"); // Return -> Z
+    bool physical[SDL_SCANCODE_COUNT]{};
+    auto enter = [&](bool down, bool alt) {
+        SDL_Event event{};
+        event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        event.key.down = physical[SDL_SCANCODE_RETURN] = down;
+        event.key.scancode = SDL_SCANCODE_RETURN;
+        event.key.key = SDLK_RETURN;
+        event.key.mod = alt ? SDL_KMOD_LALT : SDL_KMOD_NONE;
+        SDL_AppEvent(&host, &event);
+    };
+    SDL_Event release{};
+    release.type = SDL_EVENT_KEY_UP;
+    release.key.scancode = SDL_SCANCODE_LALT;
+    for (bool altFirst : {true, false}) {
+        enter(true, true);
+        if (!altFirst) enter(false, true);
+        if (!keyboard.FullscreenShortcut(release)) return 4;
+        if (keyboard.Sample(physical)[SDL_SCANCODE_Z]) return 5;
+        if (altFirst) enter(false, false);
+        if (keyboard.FullscreenShortcut(release)) return 6;
+    }
+    enter(true, false);
+    enter(false, false);
+    return keyboard.Sample(physical)[SDL_SCANCODE_Z] ? 0 : 7;
 }
