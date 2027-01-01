@@ -4,6 +4,9 @@
 #include <eagler/presentation/FrameDeadline.hpp>
 #include <eagler/presentation/SdlFrameClock.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
+#ifndef _WIN32
+#include <eagler/presentation/SdlFullscreen.hpp>
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
 #include "TouchHost.hpp"
 #include <eagler/input/NativeTouch.hpp>
@@ -171,6 +174,9 @@ void Run(Game& game, const Options& options, Display display) {
     TouchSession session(game, options);
 #endif
     Devices devices;
+#ifndef _WIN32
+    SdlFullscreen fullscreen;
+#endif
     bool background = false, minimized = false, focusLost = false;
     bool redraw = false, published = false, focused = true;
     double last = FrameTimeSeconds(), elapsed = 0;
@@ -252,7 +258,12 @@ void Run(Game& game, const Options& options, Display display) {
             }
             case SDL_EVENT_KEY_DOWN:
                 if (event.key.scancode == SDL_SCANCODE_F11 && !event.key.repeat) {
+#ifdef _WIN32
+                    // Keep SDL's native fullscreen events on Windows.
                     SDL_SetWindowFullscreen(window.get(), !(SDL_GetWindowFlags(window.get()) & SDL_WINDOW_FULLSCREEN));
+#else
+                    fullscreen.Toggle(window.get());
+#endif
                     break;
                 }
                 [[fallthrough]];
