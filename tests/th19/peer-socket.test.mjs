@@ -163,3 +163,57 @@ test('launcher peer exposes the live TH19 RTC connection across the route barrie
   for(const [key,descriptor] of saved){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}
  }
 });
+
+test('TH19 RTC send observes closure before the queued close event',async t=>{
+ const OldSocket=globalThis.WebSocket,peers=[];
+ class Socket {static OPEN=1;constructor(){this.readyState=1;}send(){}close(){this.readyState=3;}}
+ globalThis.WebSocket=Socket;
+ function open(run){
+  const peer=new PeerSocket(`ws://127.0.0.1:18142/?room=th19mp-1234&player=1&run=${run}`);
+  peers.push(peer);
+  const channel={readyState:'open',sent:[],bufferedAmount:0,close(){this.readyState='closed';},send(value){
+   if(this.readyState!=='open')throw new DOMException('RTCDataChannel.readyState is not open','InvalidStateError');
+   this.sent.push(value);
+  }};
+  peer.attach(channel);peer.select('rtc');
+  return {peer,channel};
+ }
+ try{
+  const packet=new Uint8Array([0x54,0x31,0x39,0x4e,1,6]);
+  await t.test('a normal departure can still be announced over signaling',async()=>{
+   const {peer,channel}=open(1);
+   channel.readyState='closing';
+   peer.send(packet);
+   assert.equal(peer.readyState,2);
+   assert.equal(channel.sent.length,0);
+   const timer=peer.timeout;
+   channel.readyState='closed';channel.onclose();
+   assert.equal(peer.timeout,timer);
+   peer.signal.onmessage({data:JSON.stringify({type:'peer-disconnected',from:0})});
+   await peer.serial;
+   assert.equal(peer.error?.message,'对手已退出对局');
+  });
+  await t.test('without a departure the channel fails after the grace period',{timeout:3500},async()=>{
+   const {peer,channel}=open(2);
+   const error=new Promise(resolve=>{peer.onerror=event=>resolve(event.error);});
+   channel.readyState='closed';
+   peer.send(packet);
+   assert.equal(peer.readyState,2);
+   assert.equal((await error).message,'对手的数据通道已关闭');
+   assert.equal(peer.readyState,3);
+  });
+  await t.test('a new open channel sends normally and surfaces real send errors',()=>{
+   const {peer,channel}=open(3);
+   peer.send(packet);assert.deepEqual(channel.sent,[packet]);
+   channel.bufferedAmount=256*1024+1;
+   assert.throws(()=>peer.send(packet),/对局通道拥塞/);
+   channel.bufferedAmount=0;
+   for(const name of ['OperationError','InvalidStateError']){
+    const failure=new DOMException('send failed',name);
+    channel.send=()=>{throw failure;};
+    assert.throws(()=>peer.send(packet),error=>error===failure);
+    assert.equal(peer.readyState,1);
+   }
+  });
+ }finally{for(const peer of peers)peer.close(false);globalThis.WebSocket=OldSocket;}
+});
