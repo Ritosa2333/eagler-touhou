@@ -26,12 +26,14 @@ export class FrameStepper {
       this.accumulator = 0;
       return { steps: 0, stalled: true };
     }
-    this.accumulator += elapsed;
     if (!catchUp) {
-      const {steps, remainder} = ordinaryFrame(this.accumulator, this.step);
+      // Keep up to one millisecond of borrowed time across rounded browser timestamps.
+      const {steps, remainder} = ordinaryFrame(this.accumulator + elapsed, this.step, 1);
       this.accumulator = remainder;
       return { steps, stalled: false };
     }
+    // An early ordinary tick must not take time from an explicit replay batch.
+    this.accumulator = Math.max(0, this.accumulator) + elapsed;
     const steps = Math.min(4,Math.floor((this.accumulator + 0.0000001) / this.step));
     this.accumulator -= steps * this.step;
     return { steps, stalled: false };
