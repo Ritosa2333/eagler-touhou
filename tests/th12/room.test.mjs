@@ -25,7 +25,7 @@ const {code} = await transform(readFileSync(entry, 'utf8'), {
   format: 'cjs', define: {'import.meta.url': 'location.href'},
 });
 
-async function room({mountError, spectator = false} = {}) {
+async function room({mountError, spectator = false, renderScale} = {}) {
   const {window, parent, location, ready, send, events} = hostedRuntime('th12');
   const canvas = Object.assign(new EventTarget(), {textContent: '', focus() {}});
   const document = Object.assign(new EventTarget(), {
@@ -57,7 +57,7 @@ async function room({mountError, spectator = false} = {}) {
     _th12_host_mp_start() { scene = 'playing'; calls.starts++; },
     _th12_host_mp_room() { scene = 'title'; core.th12MultiplayerRoom(); },
     _th12_host_flush() { calls.flushes++; },
-    callMain() { native.th12Started(); return 0; },
+    callMain(args) { calls.args = Array.from(args); native.th12Started(); return 0; },
   };
   const store = {
     list: async () => [], sync: async () => {},
@@ -84,7 +84,7 @@ async function room({mountError, spectator = false} = {}) {
   runInNewContext(code, page, {filename: entry});
   await ready;
   assert.equal(events.find(e => e.event === 'ready').roomReturn, true);
-  await send('configure', {options: {}, language: 'ja', music: 'none'});
+  await send('configure', {options: renderScale ? {renderScale} : {}, language: 'ja', music: 'none'});
   if (!mountError) assert.equal((await send('prepare-room')).presented, true);
   const options = {
     netplayMode: 'lan', netplayPlayer: 0, netplayPlayerCount: 2, netplayDifficulty: 1,
@@ -129,6 +129,18 @@ function gameplay(t, page) {
   assert.equal(model.readNativeSnapshot()?.mode, 'lan');
   return {peer, model, poll() { for (const fn of [...timers]) { timers.delete(fn); fn(); } }};
 }
+
+test('th12 starts SDL at the selected room scale and keeps it for this renderer', async () => {
+  for (const renderScale of [1, 2]) {
+    const {calls, core, send} = await room({renderScale});
+    assert.deepEqual(calls.args.slice(-2), ['--render-scale', String(renderScale)]);
+    assert.equal(core.eaglerOptions.renderScale, renderScale);
+    const configure = (value, ok) => send('configure', {music: 'none', options: {renderScale: value}}, ok);
+    await configure(renderScale, true);
+    await configure(3 - renderScale, false);
+    assert.equal(core.eaglerOptions.renderScale, renderScale);
+  }
+});
 
 test('th12 waits for both gameplay channels after SDL launch', async t => {
   const {page, core, send} = await room();

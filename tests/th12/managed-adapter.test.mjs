@@ -65,6 +65,11 @@ for (const {entry, check, variant} of checkouts) {
     assert.equal(messages.at(-1).epoch, 7);
   });
 
+  if (multiplayer) check('managed protocol: multiplayer render scale must match an SDL option', () => {
+    for (const renderScale of [1, 2]) assert.equal(runtimeOptions({renderScale}).renderScale, renderScale);
+    for (const renderScale of [0, 1.5, 3, '1', true, null]) assert.throws(() => runtimeOptions({renderScale}));
+  });
+
   check('managed protocol: reconfiguration preserves an omitted display limit', async () => {
     const settings = [];
     const handle = managedCommandHandler({running: () => false, resources() {}, configure: value => settings.push(value)});

@@ -4,11 +4,12 @@ import {validateNativeProfile} from './native-profile.mjs';
 
 const boolOptions=['limitPresentationTo60','touchEnabled','doubleTapBombEnabled','alwaysHitbox','thpracEnabled','focusHitboxEnabled','replayViewer','netplayAllowWebsocketFallback'];
 const netplayOptions=['netplayMode','netplayUrl','netplayPlayer','netplayPlayerCount','netplaySeed','netplayDifficulty','netplayInputDelay','netplayInputDelayAuto','netplayAdonisMode','netplayPredictionLimit','netplayPredictionReserve','netplayChallengeMode','netplayChallengeKeepBullets','netplaySpectator','netplaySpectatorId','netplaySpectatorCount','netplaySpectatorTimeline','netplayIceServers','netplayPreferTurn','netplayLoadouts','multiplayerLocalPlayerVisibility','touchAlwaysHitbox'];
-const acceptedOptions=new Set([...netplayOptions,...boolOptions,'touchMovementMode','touchSensitivity','touchFocusMode','oggDecodeMode','replayPath','debugHarness','thpracLocale']);
+const acceptedOptions=new Set([...netplayOptions,...boolOptions,'renderScale','touchMovementMode','touchSensitivity','touchFocusMode','oggDecodeMode','replayPath','debugHarness','thpracLocale']);
 export function runtimeOptions(value={}){
   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('运行配置无效');
   for(const key of Object.keys(value))if(!acceptedOptions.has(key))throw Error('此版本未支持的运行配置：'+key);
   for(const key of boolOptions)if(value[key]!==undefined&&typeof value[key]!=='boolean')throw Error('运行配置无效：'+key);
+  if(value.renderScale!==undefined&&![1,2].includes(value.renderScale))throw Error('渲染倍率无效');
   if(value.touchMovementMode!==undefined&&!['touch','touch-unlimited','joystick','joystick-free'].includes(value.touchMovementMode))throw Error('触控模式无效');
   if(value.touchFocusMode!==undefined&&!['two-finger','hold-button','toggle-button'].includes(value.touchFocusMode))throw Error('低速模式无效');
   if(value.touchSensitivity!==undefined&&(!Number.isFinite(value.touchSensitivity)||value.touchSensitivity<100||value.touchSensitivity>300))throw Error('触控灵敏度无效');
