@@ -5916,6 +5916,43 @@ for (const game of ['th06', 'th10']) test(game + ' checks local files before con
   assert.equal(runtime.getSnapshot().launched, true);
 });
 
+for (const [game, afterStart, newerNotice = false] of [['th01', false], ['th04', true], ['th10', false], ['th10', true, true]]) {
+  test(game + ' restart retires the previous error only when the run returns (' + (afterStart ? 'during save' : 'before start') + ')', async () => {
+    const fixture = mountedRoomFixture(game, true);
+    fixture.roomDirectory.runAbandon = true;
+    const retained = game === 'th10';
+    const {f, session, service, socket, room} = await startRoomForRestart(game, fixture, retained ? true : 'preview-only');
+    const runtime = session.getRuntime(), previous = runtime.getCurrentRoomRun();
+    assert(previous);
+    const error = 'Runtime link failed';
+    const fail = () => React.act(async () => f.native.emit('error', {error}));
+    if (!afterStart) await fail();
+    f.syncMode = 'hold';
+    await React.act(async () => socket.message({type: 'start', serial: 2,
+      room: {...room, phase: 'starting', startSerial: 2, restartFrom: 1}}));
+    await until(() => f.pendingSync.length === 1, 'retiring the previous run');
+    if (afterStart) await fail();
+    assert.equal(runtime.getCurrentRoomRun(), previous);
+    assert.equal(node('#toastText').textContent, error);
+    assert(node('#toast').classList.contains('show'), 'the failure is visible until the engine returns');
+    if (newerNotice) await React.act(async () => f.native.emit('notice', {message: 'Replay saved'}));
+    const save = f.pendingSync.shift();
+    f.syncMode = 'auto';
+    await React.act(async () => f.native.respond(save));
+    await until(() => runtime.getCurrentRoomRun() && runtime.getCurrentRoomRun() !== previous, 'second game launched');
+    assert.equal(runtime.getSnapshot().epoch === previous.epoch, retained);
+    const {firstFrame} = connectRoomRuntime(f.native, game, fixture, 'player');
+    await React.act(async () => f.native.emit('first-frame', firstFrame));
+    await until(() => !service.getSnapshot().launchBusy, 'second game connected');
+    assert.equal(node('#toast').classList.contains('show'), newerNotice);
+    if (newerNotice) assert.equal(node('#toastText').textContent, 'Replay saved');
+    await fail();
+    await React.act(async () => f.native.respond(save));
+    assert.equal(node('#toastText').textContent, error);
+    assert(node('#toast').classList.contains('show'), 'a real failure in the rematch remains visible');
+  });
+}
+
 for (const destination of ['lobby', 'new game']) test('TH10 finishes a delayed room return after a failed restart (' + destination + ')', async () => {
   const {f, session, service, socket, room, firstFrame} = await startRoomForRestart('th10', mountedRoomFixture('th10', true), true);
   const epoch = session.getRuntime().getSnapshot().epoch;

@@ -870,7 +870,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if (!element || element === frame) return;
     if (frame) throw new Error('Launcher cannot replace its live Runtime iframe');
     frame = element;
-    let nativeFailure: {epoch:number; reason:string}|null=null;
+    let nativeFailure: {epoch: number; reason: string; run: RuntimeRoomReturnContext | null; toastRevision: number} | null = null;
     unbindPixelPerfectDisplay = bindPixelPerfectDisplay(element, () => activeSettings?.options.pixelPerfectEnabled === true);
     runtime = createRuntimeService({frame: element, hostWindow: window, baseUrl, translate: t, network, worker: appShellDeployment ? appShell!.activeWorker() : undefined, onLocalResourceProgress: transfer.localProgress, onWarning: reportError,
       onFileSessionRestart(previous, next) {
@@ -970,8 +970,9 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       }
       if (ownsPresentation && message.event === 'error') {
         const reason=errorText(message.error || t('runtime.startFailed'));
-        nativeFailure={epoch:context.epoch,reason};
+        const run = runtime?.getSnapshot().firstFrame ? runtime.getCurrentRoomRun() : null;
         feedback.playerStatus(reason);feedback.toast(reason,8000);
+        nativeFailure = {epoch: context.epoch, reason, run, toastRevision: feedback.getSnapshot().toastRevision};
       }
       if (ownsPresentation && message.event === 'exit') {
         const exitedNormally=message.status==='success'&&(message.code===undefined||message.code===0);
@@ -1017,7 +1018,15 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     midi = createMidiBridge({runtime, external: externalMidi, loadSynth: ports.loadSynth, webAudioAvailable: audio, translate: t,
       frame: element, window, document, playerOpen: () => snapshot.playerOpen});
     applyGameAudio(settings.getSnapshot());
-    unsubscribeRuntime = runtime.subscribe(() => {
+    // An old transport can fail while a restart is saving. The return callback
+    // identifies the exact run even if the next game reuses this document.
+    const unsubscribeReturn = runtime.subscribeRoomReturns(run => {
+      if (nativeFailure?.run !== run) return;
+      const {toastRevision} = nativeFailure;
+      nativeFailure = null;
+      if (feedback.getSnapshot().toastRevision === toastRevision) feedback.dismiss();
+    });
+    const unsubscribeSnapshot = runtime.subscribe(() => {
       const current = runtime!.getSnapshot();
       if (runtimeRoom && (current.epoch !== runtimeRoom.runtimeEpoch || current.phase === 'error')) {
         void restoreRuntimeRoom(false);
@@ -1033,6 +1042,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       applyGameAudio(settings.getSnapshot()); publish({runtime: current}); roomSession?.sync();
       if (invalidatedSettingsEpoch !== null) queueMicrotask(retireChangedSettings);
     });
+    unsubscribeRuntime = () => {unsubscribeReturn(); unsubscribeSnapshot();};
     const replayStorage = createReplayStorageReader(() => ({indexedDB: window.indexedDB, keyRange: (window as Window & {IDBKeyRange: typeof IDBKeyRange}).IDBKeyRange}));
     replays = createReplayModel({runtime, prepareFiles, prepareViewer: prepareReplayWorkspace, releasePrepared, translate: stringTranslate,
       storage: {async read(product, selection) {
