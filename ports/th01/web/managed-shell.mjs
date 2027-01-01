@@ -67,7 +67,7 @@ async function command(message){
     case 'prepare-room':if(!multiplayer||!configured||launched)throw Error('房间预载状态无效');return preview.prepare(language);
     case 'launch':
       if(!configured||launched)throw Error('游戏启动状态无效');
-      if(multiplayer&&options.netplayUrl&&new URL(options.netplayUrl).searchParams.get('pc98Native')==='1')
+      if(multiplayer&&options.netplayUrl)
         (await import('./pc98-web-room.mjs')).bindRoomWait(options,message,emit);
       if(multiplayer&&options.multiplayerPreflight&&!options.netplaySpectator){
         launchSerial=message.launchSerial??0;
