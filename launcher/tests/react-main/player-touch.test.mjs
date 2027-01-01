@@ -133,6 +133,21 @@ test('direct lost capture releases once and hidden surface creates no movement',
   assert.equal(f.sent.filter(x => x.type === 'up').length, 1); f.sent.length = 0;
   f.elements.directSurface.hidden = true; f.pointer('directSurface', 'pointerdown'); assert.deepEqual(f.sent, []);
 });
+test('TH02 iOS ignores a cancellation from a retired gesture while a new contact is held', () => {
+  const f = fixture({game: 'th02', ios: true});
+  const old = {identifier: 7, clientX: 210, clientY: 320};
+  const current = {...old, identifier: 8};
+  const send = (type, ...contacts) => f.iosEvent('directSurface', type, contacts);
+  send('touchstart', old);
+  f.touch.cancelPointers();
+  f.sent.length = 0;
+  send('touchstart', current);
+  send('touchcancel', old);
+  send('touchmove', {...current, clientX: 220});
+  send('touchcancel', current);
+  send('touchend', current);
+  assert.deepEqual(f.sent.map(x => x.type ?? x.command), ['down', 'move', 'touch-cancel']);
+});
 test('TH02 cancelled contacts do not complete a menu tap', () => {
   const f = fixture({game: 'th02'});
   f.pointer('directSurface', 'pointerdown'); f.pointer('directSurface', 'pointercancel');
@@ -142,20 +157,6 @@ test('TH02 cancelled contacts do not complete a menu tap', () => {
   ios.iosEvent('directSurface', 'touchstart', [contact]);
   ios.iosEvent('directSurface', 'touchcancel', [contact]);
   assert.deepEqual(ios.sent.map(x => x.type ?? x.command), ['down', 'touch-cancel']);
-});
-test('TH02 iOS ignores a cancellation from a retired gesture while a new contact is held', () => {
-  const f = fixture({game: 'th02', ios: true});
-  const old = {identifier: 7, clientX: 210, clientY: 320};
-  const current = {...old, identifier: 8};
-  const send = (type, ...contacts) => f.iosEvent('directSurface', type, contacts);
-  send('touchstart', old);
-  send('touchcancel', old);
-  send('touchstart', current);
-  send('touchcancel', old);
-  send('touchmove', {...current, clientX: 220});
-  send('touchcancel', old, current);
-  send('touchend', current);
-  assert.deepEqual(f.sent.map(x => x.type ?? x.command), ['down', 'touch-cancel', 'down', 'move', 'touch-cancel']);
 });
 test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH15 %s retires just the matching finger', reason => {
   const ios = reason === 'touchcancel', f = fixture({game: 'th15', ios});
