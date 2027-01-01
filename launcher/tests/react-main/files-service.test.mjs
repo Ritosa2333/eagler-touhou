@@ -67,7 +67,8 @@ function fixture({ready = true, launched = false, confirm = true, corrupt = fals
     },
     async releasePrepared(product) {assert.equal(locked, false); events.push(`release:${product}`); state.ready = false; retired = true;},
     translate: (key, params) => key + (params ? JSON.stringify(params) : ''),
-    async confirm(decision) {events.push('confirm'); decisions.push(decision); return confirm;},
+    activity: operation => operation(),
+    async confirm(decision) {events.push('confirm'); decisions.push(decision); if (confirm) decision.onConfirmGesture(); return confirm;},
     async pickFile(accept) {events.push(`pick:${accept}`); return picked;},
     download(name, bytes, mime) {events.push('download'); downloads.push({name, bytes: [...new Uint8Array(bytes)], mime});},
     feedback: Object.fromEntries(['toast', 'status', 'playerStatus'].map(kind => [kind, value => feedback.push([kind, value])])),
@@ -124,8 +125,9 @@ test('local file manager lists saves/config, exports config and deletes only the
 });
 
 test('local file manager imports a config through the exclusive Runtime writer',async()=>{
-  const f=fixture();f.pick(new File([Uint8Array.of(7,8)],'config.dat'));
-  await f.actions.manage('th06','import');assert.deepEqual(f.stored.get('config.dat'),[7,8]);
+  const f=fixture();
+  await f.actions.manage('th06','import',new File([Uint8Array.of(7,8)],'config.dat'));
+  assert.deepEqual(f.stored.get('config.dat'),[7,8]);
   assert.ok(f.events.includes('restart:sync=false'));
 });
 
@@ -226,8 +228,11 @@ test('cold export releases temporary owner after lock, before completion feedbac
 });
 test('missing score errno44 offers original import choice after cold cleanup', async () => {
   const f = fixture({ready: false});
+  f.pick(save());
   await f.actions.run('export-save', 'th06');
-  assert.deepEqual(f.events.slice(-3), ['release:th06', 'confirm', 'pick:.dat']);
+  const release = f.events.indexOf('release:th06');
+  assert.deepEqual(f.events.slice(release, release + 3), ['release:th06', 'confirm', 'pick:.dat']);
+  assert.deepEqual(f.stored.get('score.dat'), [3, 7, 9]);
   assert.equal(f.decisions[0].message, 'file.missingSavePrompt');
   assert.equal(f.feedback.some(([, x]) => x.startsWith('file.exported')), false);
 });

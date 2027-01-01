@@ -1974,6 +1974,61 @@ test('mobile book opens full-page progress and settings with file management and
   assert.equal(node('#decisionTitle').textContent,api.translate(api.getTestSession().getSnapshot().locale,'touch.disabledInputTitle'));
 });
 
+for (const [entry, trigger, prefix] of [
+  ['local', '.local-resource-manager footer button', 'localFileChange'],
+  ['settings', '[data-action="import-save"]', 'decision'],
+]) test(`iPhone ${entry} save import opens the picker on confirmation and stays usable without a picker response`, async t => {
+  const nav = env.window.navigator, previous = Object.getOwnPropertyDescriptor(nav, 'userAgent');
+  t.onTestFinished(() => {
+    if (previous) Object.defineProperty(nav, 'userAgent', previous);
+    else delete nav.userAgent;
+  });
+  Object.defineProperty(nav, 'userAgent', {configurable:true, value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});
+  const host = developmentAcquisitionHost(['th16']);
+  host.shared.testBuild = true;
+  const f = await mountBrowser({initial:'/?game=th16&test', host, seedPackages:['th16'], touchDevice:true, mobileDevice:true});
+  const path = 'scoreth16.dat', bytes = windowsScoreFile('th16');
+  f.storedFiles.set(path, [1, 2]);
+  if (entry === 'settings') await openGameSettingsGroup('fileOptions');
+  else {
+    await click('#gameFilesOpen');
+    await click('.local-resource-home .settings-navigation-row:nth-child(2)');
+  }
+  const dialog = `#${prefix}Dialog[open]`;
+  await until(() => !node(trigger).disabled, 'file manager ready');
+  const filesKey = f.router.state.location.key;
+  const picks = [];
+  const opened = event => {if (event.target.type === 'file') picks.push({input:event.target, duringConfirmation:!!env.document.querySelector(dialog)});};
+  env.document.addEventListener('click', opened, true);
+  t.onTestFinished(() => env.document.removeEventListener('click', opened, true));
+  await click(trigger);
+  await click(`#${prefix}Cancel`);
+  assert.equal(picks.length, 0, 'declining overwrite never opens a picker');
+  const idle = () => api.getTestSession().getSnapshot().activity === 0 && !node(trigger).disabled;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await click(trigger);
+    await React.act(async () => {
+      node(`#${prefix}Confirm`).click();
+      assert.equal(picks.length, attempt + 1, 'file request must run in the confirmation gesture');
+    });
+    await until(() => !env.document.querySelector(dialog) && f.router.state.location.key === filesKey, 'confirmation returns to its own page');
+    const {input, duringConfirmation} = picks[attempt];
+    assert.equal(duringConfirmation, true, 'must not wait for the asynchronous dialog close event');
+    assert.ok(idle(), 'waiting for the OS must not block the launcher');
+    assert.equal(env.document.querySelector('.local-resource-manager [role=status]'), null);
+    assert.equal(input.hasAttribute('accept'), false);
+    if (attempt === 1) input.dispatchEvent(new env.window.Event('cancel'));
+    if (attempt < 2) {
+      assert.deepEqual(f.storedFiles.get(path), [1, 2]);
+      continue;
+    }
+    Object.defineProperty(input, 'files', {configurable:true, value:[new NativeFile([bytes], path)]});
+    await React.act(async () => input.dispatchEvent(new env.window.Event('change', {bubbles:true})));
+    await until(() => commands().filter(command => command === 'write').length === attempt - 1 && idle(), 'selected save written');
+    assert.deepEqual(f.storedFiles.get(path), [...bytes]);
+  }
+});
+
 test('resource management Back unwinds subpages and confirmations before closing its parent', async () => {
   const f=await mountBrowser({initial:'/?game=th07',host:subsetHost(['th07'])});
   const session=api.getTestSession(), actions=[];
