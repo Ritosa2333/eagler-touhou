@@ -7270,6 +7270,11 @@ test(`actual BrowserLauncher: ${game} input wait ends only this run after an exp
       // receipt for our decision is lost. The engine then presents its menu.
       await React.act(async () => engine.message({...state, room:{...room, abandonedBy:0}}));
       await notify(false, launch.launchSerial);
+      await React.act(async () => f.native.emit('notice', {
+        message:'对手的数据通道已关闭', netplayDisconnected:true, launchSerial:launch.launchSerial,
+      }));
+      assert.equal(node('#toastText').textContent, '对手的数据通道已关闭');
+      assert(node('#toast').classList.contains('show'), 'the local seat still has no receipt');
       await React.act(async () => f.native.emit('room-menu', {launchSerial:launch.launchSerial}));
       if (earlyLobby) await React.act(async () => engine.message({...lobby, room:{...lobby.room, abandonedBy:0}}));
       assert.equal(service.getSnapshot().inputWait, 'sending');
@@ -7289,9 +7294,16 @@ test(`actual BrowserLauncher: ${game} input wait ends only this run after an exp
         assert.notEqual(abandon()[10].id, message.id);
         await React.act(async () => engine.message({...message, type:'run-abandon-result', ok:true, seat:0}));
         assert.equal(banner()?.dataset.state, 'sending', 'the previous receipt cannot accept a new request');
+        await React.act(async () => f.native.emit('notice', {message:'对局录像已保存'}));
+      } else {
+        assert(node('#toast').classList.contains('show'), 'an unanswered retry keeps the disconnect visible');
       }
     }
     await React.act(async () => engine.message({...abandon().at(-1), type:'run-abandon-result', ok:true, seat:0}));
+    if (game === 'th19') {
+      assert.equal(node('#toast').classList.contains('show'), !!earlyLobby, 'only the unresolved disconnect is dismissed');
+      if (earlyLobby) assert.equal(node('#toastText').textContent, '对局录像已保存');
+    }
   }
   if (previewOnly) {
     await until(() => f.pendingSync.length === 1, 'save before retiring the old game');
@@ -7324,6 +7336,74 @@ test(`actual BrowserLauncher: ${game} input wait ends only this run after an exp
   await until(() => !session.getSnapshot().playerOpen && !banner(), 'restore lobby after a team decision');
   assert.equal(commands().length, before + (previewOnly || game === 'th19' ? 0 : 1));
   assert.equal(service.getSnapshot().seat, 0);
+});
+
+test('actual BrowserLauncher: th19 peer exit retires only the matching disconnect notice', async t => {
+  const fixture = mountedRoomFixture('th19');
+  const f = await mountSyncedRoom({initial:'/?game=th19mp&mpRoom=1234', ...fixture, nativeRoomPreview:true,
+    seedStorage(storage) {storage.values.set(api.gamePreferenceStorageKey('th19'), JSON.stringify({music:'none'}));}});
+  const session = api.getTestSession(), socket = f.sockets[0];
+  await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'room title prepared', 15_000);
+  const localId = new URL(socket.url).searchParams.get('lobby');
+  const room = {roomInstance:'instance_1234', code:'1234', playerCount:2, difficulty:1, phase:'running',
+    inputDelay:0, adonisMode:0, inputDelayAuto:false, startSerial:2,
+    predictionLimit:multiplayerInputTimingPolicy(PRODUCT_GAMES.th19.multiplayer).predictionLimit,
+    seats:[{clientId:localId, name:'A', loadout:0, ready:true}, {clientId:'guest12345', name:'B', loadout:0, ready:true}], spectators:[]};
+  const state = {type:'state', roomHandoff:1, roomDirectory:{...fixture.roomDirectory, runReturn:true, runAbandon:true}, room};
+  await React.act(async () => {socket.message(state); socket.message({type:'start', serial:2, room});});
+  await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().launched, 'room music choice');
+  if (node('#decisionDialog').open) await click('#decisionConfirm');
+  await until(() => session.getRuntime().getSnapshot().launched, 'room launched', 15_000);
+  const native = f.native, launchSerial = native.launchSerial;
+  const {firstFrame} = connectRoomRuntime(native, 'th19', fixture, 'player');
+  await React.act(async () => native.emit('first-frame', firstFrame));
+  await until(() => session.getSnapshot().roomLaunchStage === null, 'gameplay path settled');
+
+  // A peer decision can close RTC either during sync or while the game is returning.
+  f.syncMode = 'hold';
+  let pendingReturn;
+  const respond = native.respond;
+  native.respond = (command, reply) => {
+    if (command.command === 'return-room') pendingReturn = command;
+    else respond(command, reply);
+  };
+  await React.act(async () => socket.message({...state, room:{...room, abandonedBy:1}}));
+  await until(() => f.pendingSync.length === 1, 'peer decision saves the run');
+  const notice = fields => React.act(async () => native.emit('notice', fields));
+  const closed = {message:'对手已退出对局', netplayDisconnected:true, launchSerial};
+  const revision = () => session.feedback.getSnapshot().toastRevision;
+  const initial = revision();
+  await notice(closed);
+  assert.equal(revision(), initial);
+  await notice({message:closed.message});
+  assert.equal(revision(), initial + 1, 'legacy notices with the same text remain visible');
+  await notice({message:'对局录像已保存'});
+  f.syncMode = 'auto';
+  await React.act(async () => respond(f.pendingSync.shift()));
+  await until(() => pendingReturn, 'return after saving');
+  await notice(closed);
+  assert.equal(revision(), initial + 2);
+  assert.equal(node('#toastText').textContent, '对局录像已保存');
+  native.respond = respond;
+  await React.act(async () => respond(pendingReturn, {presented:true}));
+  await React.act(async () => socket.message({...state, room:{...room, phase:'lobby', seats:room.seats.map(s => ({...s, ready:false}))}}));
+  await until(() => !session.getSnapshot().playerOpen && !node('#mpReady').disabled, 'room restored');
+  assert(node('#toast').classList.contains('show'));
+  await click('#mpReady');
+  await until(() => socket.sent.some(m => m.type === 'set-ready' && m.ready), 'ready for rematch', 15_000);
+  await React.act(async () => socket.message({type:'start', serial:3, room:{...room, startSerial:3}}));
+  await until(() => native.launchSerial !== launchSerial, 'same document starts the next run', 15_000);
+  await React.act(async () => native.emit('first-frame', firstFrame));
+  await until(() => session.getSnapshot().roomLaunchStage === null, 'rematch underway');
+  await notice({...closed, launchSerial:native.launchSerial});
+  assert.equal(node('#toastText').textContent, closed.message);
+  assert(node('#toast').classList.contains('show'), 'a real disconnect in the rematch is visible');
+  t.onTestFinished(async () => {
+    assert.equal(env.document.querySelector('#gameFrame'), null);
+    const last = revision();
+    await notice({...closed, launchSerial:native.launchSerial});
+    assert.equal(revision(), last, 'late notices cannot reach a disposed session');
+  });
 });
 
 for (const [game, recovery] of [...multiplayerGames.map(game => [game]), ['th08', 'embedded'], ['th08', 'fullscreen']])
