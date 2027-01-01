@@ -567,7 +567,7 @@
             "web/cpp/sdl/AudioDevice.cpp",
             "web/scripts/build-sdl.mjs"
           ],
-          "base": "9481ff5e802c2b16c2ca29f44054260e9061e888",
+          "base": "6df3abc657c50c3e5b1cf61b579f664d01d6a3a1",
           "history": [
             {
               "kind": "manual",
@@ -579,6 +579,17 @@
                 "ports/th075-mp/web/scripts/build-sdl.mjs"
               ],
               "note": "音效预解码、WebSfx 输出、暂停销毁与头文件编译输入已对应迁入并完成两版编译。MP 网络与音频补缓冲块数保持各自策略。th075 使用目录同步记录，当前投影工具未提供该作导入锚点。"
+            },
+            {
+              "kind": "manual",
+              "base": "9481ff5e802c2b16c2ca29f44054260e9061e888",
+              "source": "6df3abc657c50c3e5b1cf61b579f664d01d6a3a1",
+              "targetHead": "acf9796424880b0f5040a067fff5d5e8cc8fcfb6",
+              "paths": [
+                "ports/th075-mp/web/cpp/sdl/AudioDevice.cpp",
+                "ports/th075-mp/web/scripts/build-sdl.mjs"
+              ],
+              "note": "两版都会处理缺失曲目，按需读取的音乐在最后一个解码器关闭后释放。构建清单已包含音频和字体头文件，多人版按联机节奏补充音频。"
             }
           ]
         },
@@ -589,7 +600,7 @@
             "web/scripts/build-sdl.mjs",
             "web/sdl-runtime/shell.mjs"
           ],
-          "base": "e539bfc6088f53492d14db9dd158250b975e3222",
+          "base": "6df3abc657c50c3e5b1cf61b579f664d01d6a3a1",
           "history": [
             {
               "kind": "manual",
@@ -627,6 +638,17 @@
                 "ports/th075-mp/web/sdl-runtime/shell.mjs"
               ],
               "note": "两侧接入 v2 字体语言包并拒绝 GG75，合并共享录像入口与编码表打包"
+            },
+            {
+              "kind": "manual",
+              "base": "e539bfc6088f53492d14db9dd158250b975e3222",
+              "source": "6df3abc657c50c3e5b1cf61b579f664d01d6a3a1",
+              "targetHead": "acf9796424880b0f5040a067fff5d5e8cc8fcfb6",
+              "paths": [
+                "ports/th075-mp/web/scripts/build-sdl.mjs",
+                "ports/th075-mp/web/sdl-runtime/shell.mjs"
+              ],
+              "note": "多人版已启用按需挂载、旧数据包回退和异步录像读取，装载期间由联机双方同步。本机双人改键属于普通版。"
             }
           ]
         },
@@ -675,7 +697,7 @@
             "web/cpp/sdl/BrowserRuntime.cpp",
             "web/sdl-runtime/shell.mjs"
           ],
-          "base": "968aa10c3804445d55d2a1f8827bf234c62302df",
+          "base": "6df3abc657c50c3e5b1cf61b579f664d01d6a3a1",
           "history": [
             {
               "kind": "manual",
@@ -690,6 +712,16 @@
                 "ports/th075-mp/web/sdl-runtime/shell.mjs"
               ],
               "note": "故事模式同时倒地修复已同步并分别验证。本机双人改键和故事测试归普通版，受身条使用多人版的本地显示设置。"
+            },
+            {
+              "kind": "manual",
+              "base": "968aa10c3804445d55d2a1f8827bf234c62302df",
+              "source": "6df3abc657c50c3e5b1cf61b579f664d01d6a3a1",
+              "targetHead": "acf9796424880b0f5040a067fff5d5e8cc8fcfb6",
+              "paths": [
+                "ports/th075-mp/web/sdl-runtime/shell.mjs"
+              ],
+              "note": "多人运行包已开启按需加载，单人版此次补齐同一标志。"
             }
           ]
         }
