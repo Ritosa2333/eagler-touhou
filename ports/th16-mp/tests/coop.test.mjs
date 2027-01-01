@@ -48,7 +48,7 @@ test('th16 | 多人录像定位到首卡结算时，计时、画面、曲目和�
     mkdirSync(resolve(directory, 'replay'));
     const result = execFileSync(harness, ['coop-playback', dat, directory], {encoding: 'utf8'}).trim().split(/\r?\n/);
     assert.equal(result.length, 2);
-    assert.match(result[0], /^1382 4808936 \d+ \d+ \d+ th16_03\.wav /);
+    assert.match(result[0], /^1501 4809134 \d+ \d+ \d+ th16_03\.wav /);
     assert.equal(result[1], result[0]);
   } finally {
     rmSync(directory, {recursive: true, force: true});
@@ -56,6 +56,11 @@ test('th16 | 多人录像定位到首卡结算时，计时、画面、曲目和�
 });
 
 for (const count of [2, 3]) {
+  test(`th16 ${count}P | 自机狙按发射点选择最近的可操作玩家，被弹和复活时重新选人`, {
+    skip: !existsSync(dat) && 'original th16.dat not present',
+  }, () => {
+    assert.equal(execFileSync(harness, ['coop-aim', dat, String(count)], {encoding: 'utf8'}).trim(), 'ok');
+  });
   for (let seat = 1; seat <= count; ++seat) test(`th16 ${count}P | ${seat}P 出局跨面续关，放炸弹后激光和秋季子机跟随自机`, {
     skip: !existsSync(dat) && 'original th16.dat not present',
   }, () => {
