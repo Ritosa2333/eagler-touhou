@@ -62,6 +62,15 @@ for (const {variant, entry} of variants) {
     return {...runtime, calls, practice};
   }
 
+  check('blur clears input before SDL can report it on the next tick', async t => {
+    let resets = 0;
+    const {core, window} = await start(t, {}, {_th13_keys_clear: () => resets++});
+    assert.equal(core.clearsInputOnBlur, true);
+    resets = 0;
+    window.dispatchEvent(new Event('blur'));
+    assert.equal(resets, 1);
+  });
+
   for (const first of ['swap', 'event']) {
     check(`a lost display stops presentation after the ${first} reports it first`, async t => {
       const pauses = [];

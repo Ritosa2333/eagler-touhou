@@ -10,8 +10,10 @@ const build = join(process.env.TH13_SDL3_BUILD_DIR ?? join(port, 'web/artifacts'
 
 // Blank bank, as in ui_test_fixtures.hpp. Loading uses scripts 0 and 17.
 // The first title steps also need sprite 0 and scripts 89 and 94.
-function blankBank() {
-  const scripts = 95, sprite = 68 + scripts * 8, first = sprite + 20, name = first + scripts * 16;
+function blankBank(menu = false) {
+  // The interactive title expects two child handles per item, like practice_title_fixture().
+  const children = menu ? 20 : 0;
+  const scripts = 95, sprite = 68 + scripts * 8, first = sprite + 20, name = first + scripts * 16 + children * 12;
   const bytes = Buffer.alloc(name + 2);
   bytes.writeUInt32LE(8, 0);
   bytes.writeUInt16LE(1, 4);
@@ -22,13 +24,19 @@ function blankBank() {
   bytes.writeUInt32LE(name, 16);
   bytes.writeUInt32LE(sprite, 64);
   bytes.write('@', name);
+  let offset = first;
   for (let i = 0; i < scripts; i++) {
-    const offset = first + i * 16;
     bytes.writeUInt32LE(offset, 68 + i * 8 + 4);
+    if (i === 0) for (let child = 3; child < 3 + children; child++, offset += 12) {
+      bytes.writeInt16LE(500, offset); // Spawn another blank slot.
+      bytes.writeUInt16LE(12, offset + 2);
+      bytes.writeUInt32LE(child, offset + 8);
+    }
     bytes.writeInt16LE(3, offset); // Wait.
     bytes.writeUInt16LE(8, offset + 2);
     bytes.writeInt16LE(-1, offset + 8); // Stop.
     bytes.writeUInt16LE(8, offset + 10);
+    offset += 16;
   }
   return [...bytes];
 }
@@ -50,12 +58,12 @@ function silentSample() {
   return [...bytes];
 }
 
-test('TH13 reports failed swaps during startup and manual frame capture', async t => {
+test('TH13 reports swap failures and retains input received after refocus', async t => {
   const {audioAssets} = await import(pathToFileURL(join(port, 'web/sdl-runtime/runtime-assets.mjs')));
   const sounds = audioAssets.filter(name => name.endsWith('.wav'));
   const browser = await launchBrowser();
   t.after(() => browser.close());
-  for (const phase of ['initial image', 'redraw', 'manual frame']) {
+  for (const phase of ['initial image', 'redraw', 'manual frame', 'refocus']) {
     await t.test(phase, async sub => {
       const page = await browser.newPage();
       sub.after(() => page.close());
@@ -95,7 +103,7 @@ test('TH13 reports failed swaps during startup and manual frame capture', async 
             }
           };
         }
-        if (phase === 'manual frame') {
+        if (phase === 'manual frame' || phase === 'refocus') {
           for (const name of ['effect.anm', 'title.anm', 'title_v.anm', 'help.anm'])
             mod.FS.writeFile('/assets/' + name, Uint8Array.from(bank));
           for (const name of sounds) mod.FS.writeFile('/assets/' + name, Uint8Array.from(sample));
@@ -103,6 +111,27 @@ test('TH13 reports failed swaps during startup and manual frame capture', async 
           if (!mod._th13_prepare_loading() || !mod._th13_initialize() ||
               !mod._th13_draw_startup(120) || !mod._th13_draw_startup(60) || !mod._th13_debug_frame())
             throw Error(mod.UTF8ToString(mod._th13_error()));
+          if (phase === 'refocus') {
+            const state = () => new Int32Array(mod.HEAPU8.buffer, mod._th13_probe_state(), 16);
+            const step = () => {
+              if (!mod._th13_debug_frame_present(0)) throw Error(mod.UTF8ToString(mod._th13_error()));
+            };
+            for (let i = 0; state()[9] !== 2 && i < 210; i++) step();
+            if (state()[9] !== 2) throw Error('Title menu did not become interactive');
+            rows.push(state()[10]);
+            for (const managed of [false, true]) {
+              mod.clearsInputOnBlur = managed;
+              window.dispatchEvent(new Event('blur'));
+              if (managed) mod._th13_keys_clear();
+              window.dispatchEvent(new Event('focus'));
+              mod._th13_key(208, 1); // Down arrives before SDL polls the old blur.
+              step();
+              rows.push(state()[10]);
+              mod._th13_key(208, 0);
+              step();
+            }
+            return {rows};
+          }
           record(mod._th13_debug_frame());
           record(mod._th13_debug_frame_present(0));
           loseNextSwap();
@@ -118,7 +147,12 @@ test('TH13 reports failed swaps during startup and manual frame capture', async 
           record(mod._th13_draw_startup(0));
         }
         return {rows, world, work, frames};
-      }, {phase, bank: blankBank(), sounds, sample: silentSample()});
+      }, {phase, bank: blankBank(phase === 'refocus'), sounds, sample: silentSample()});
+      if (phase === 'refocus') {
+        // Extra Start (1) is locked in the empty profile.
+        assert.deepEqual(rows, [0, 0, 2]);
+        return;
+      }
       if (phase === 'manual frame') {
         assert.deepEqual(rows, [[1, 5, ''], [1, 5, ''], [0, 5, 'WebGL context lost']]);
         assert.deepEqual(frames, [1, 1, 0]);
