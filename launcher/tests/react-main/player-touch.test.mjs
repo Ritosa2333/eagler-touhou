@@ -518,8 +518,9 @@ test('TH14 interrupted drag retires without a final confirmation release',()=>{
  assert.deepEqual(messages.map(m=>[m.command,m.type]),[['direct-touch','down'],['direct-touch','move'],['touch-cancel',undefined]]);
 });
 
-test.each(['pointercancel','lostpointercapture','touchcancel'])('TH11 %s cannot arm a second tap or release the drag', reason => {
-  const ios = reason === 'touchcancel', f = fixture({game: 'th11', ios});
+for (const game of ['th11', 'th12'])
+test.each(['pointercancel','lostpointercapture','touchcancel'])(game + ' %s cannot arm a second tap or release the drag', reason => {
+  const ios = reason === 'touchcancel', f = fixture({game, ios});
   const send = (type, id) => {
     if (ios) f.iosEvent('directSurface', type, [{identifier: id, clientX: 130, clientY: 200}]);
     else f.pointer('directSurface', type, {pointerId: id});

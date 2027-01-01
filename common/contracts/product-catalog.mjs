@@ -661,6 +661,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
     }),
     th12: Object.freeze({
+        touchCancelById: true,
         archiveFormat: "THA1-short",
         number: "12", title: "東方星蓮船", subtitle: "Undefined Fantastic Object",
         cardArtwork: "th12-card.webp",

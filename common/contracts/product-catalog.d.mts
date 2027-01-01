@@ -757,6 +757,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th12: Readonly<{
+        touchCancelById: true;
         readonly archiveFormat: "THA1-short";
         number: "12";
         renderScales: readonly [1, 2];
