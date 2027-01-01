@@ -349,8 +349,13 @@ bool toggle_fullscreen(){
     static eagler::presentation::SdlFullscreen mode;
     auto* window=SDL_GL_GetCurrentWindow();
     mode.Remember(window);
-    if(mode.Toggle(window)==eagler::presentation::SdlFullscreen::Change::Failed ||
-       !SDL_SyncWindow(window))return false;
+    if(mode.Toggle(window)==eagler::presentation::SdlFullscreen::Change::Failed)return false;
+    // A sync timeout can leave SDL's last error untouched.
+    SDL_ClearError();
+    if(!SDL_SyncWindow(window)){
+        if(!*SDL_GetError())SDL_SetError("Timed out waiting for fullscreen change");
+        return false;
+    }
     return eagler::presentation::ConfigureSwapSynchronization(
         options.no_vsync||(!options.replay.empty()&&!options.pace_replay));
 }
