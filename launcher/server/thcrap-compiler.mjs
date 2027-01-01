@@ -1,6 +1,6 @@
 import { extname } from "node:path";
 import {Th075ThcrapCompiler} from "./th075-thcrap-compiler.mjs";
-import {Th12ThcrapCompiler} from "./th12-thcrap-compiler.mjs";
+import {composeAnmTextures, Th12ThcrapCompiler} from "./th12-thcrap-compiler.mjs";
 import { legacyAsciiPrintfSignature, validateAsciiContract } from "./thcrap-ascii-contract.mjs";
 import { validateStringContract } from "./thcrap-string-contract.mjs";
 
@@ -396,6 +396,8 @@ function replacementLine(command, lineNumber, text, version) {
     // The portable renderer has no popup for thcrap's trailing translator note.
     bytes = truncateUtf8(text.split("\x14", 1)[0], 247);
   } else if (version === 13) {
+    // Ending rows are plain text. Tab declarations are invisible and aligned names stay visible.
+    if (command.opcode === 3) text = text.replace(/<ts\$[^<>]*>/g, "").replace(/<[lr]\$([^<>]*)>/g, "$1");
     bytes = Buffer.concat([Buffer.from("\ufeff"), truncateUtf8(text, 247)]);
   } else {
     bytes = truncateUtf8(text);
@@ -763,6 +765,15 @@ export function encodeSpellCommentsTable(parsed, { game } = {}) {
   return serializeLocalizationRecords(records);
 }
 
+// The th13 renderer replaces an entire named texture. These patches only fill
+// some of its sprites, leaving the other menu and HUD entries transparent.
+function th13SpriteBank(path) {
+  if (/^th13\/title\/(?:title01|rank00|result00|select01|spell)\.png$/.test(path)) return "title";
+  if (path === "th13/front/front00.png") return "front";
+  if (path === "th13/help/helpmenu.png") return "help";
+  return /^th13\/front\/logo\/(st0[1-7]logo)\.png$/.exec(path)?.[1];
+}
+
 export class ThcrapRuntimeCompiler {
   constructor({ runner, archives = {}, fontFile, fontPython, fontLicense } = {}) {
     this.th12Compiler = archives.th12 ? new Th12ThcrapCompiler({runner, archives:Array.isArray(archives.th12)?archives.th12:[archives.th12], python:fontPython, parseJson:parseThcrapJson}) : null;
@@ -770,6 +781,7 @@ export class ThcrapRuntimeCompiler {
     if ((!runner || typeof runner.extractArchiveEntry !== "function" || typeof runner.dumpMessage !== "function" ||
         typeof runner.compileMessage !== "function") && !(this.th075Compiler && Object.keys(archives).every(game=>game==="th075"))) throw new TypeError("thtk runner is required");
     this.runner = runner;
+    this.fontPython = fontPython;
     this.archives = Object.fromEntries(Object.entries(archives).map(([game, value]) => [game, (Array.isArray(value) ? value : [value]).filter(Boolean)]));
     this.baseFiles = new Map();
   }
@@ -1026,9 +1038,20 @@ export class ThcrapRuntimeCompiler {
     if(resources.some(resource=>resource.game==="th075")){if(!this.th075Compiler||resources.some(resource=>resource.game!=="th075"))throw Error("TH075 requires its own configured source lane");return this.th075Compiler.processPack(resources,context);}
     const stringdefsSources = resources.filter(resource => resource?.sourceRole === "stringdefs");
     const normalResources = resources.filter(resource => resource?.sourceRole !== "stringdefs");
+    const images = normalResources.filter(r => r.game === "th13" && r.kind === "image" && th13SpriteBank(r.path));
+    const textures = new Map();
+    if (images.length) {
+      const banks = new Set(images.map(r => th13SpriteBank(r.path)));
+      const patches = await composeAnmTextures({runner: this.runner, python: this.fontPython, banks, images,
+        readBank: name => this.readBaseFile("th13", name), version: 8});
+      for (const {path, bytes} of patches) textures.set(path, bytes);
+      if (textures.size !== images.length) throw Error("Missing th13 sprite texture in original ANM");
+    }
     const processed = [];
     for (const resource of normalResources) {
-      processed.push({ ...resource, ...(await this.process(resource)) });
+      const bytes = textures.get(resource.path);
+      if (bytes === null) continue;
+      processed.push({ ...resource, ...(await this.process(bytes ? {...resource, bytes} : resource)) });
     }
 
     if (stringdefsSources.length) {

@@ -1,4 +1,4 @@
-"""Prepare TH12 thpatch PNG replacements in the retail ANM atlas layout.
+"""Prepare th12 and th13 thpatch PNG replacements in the retail ANM atlas layout.
 
 Only pixel data is emitted. ANM programs and sprites always remain Japanese.
 thpatch images patch each ANM sprite; empty replacement sprites preserve the
@@ -96,6 +96,8 @@ def prepare(job):
     # including edges touched by another replacement's transparent padding.
     for rectangle in preserved:
         output.paste(source.crop(rectangle), rectangle[:2])
+    if job.get('omitUnchanged') and output.tobytes() == source.tobytes():
+        return dict(job, unchanged=True)
     output.save(job['out'], compress_level=9)
     return dict(job, width=output.width, height=output.height)
 

@@ -147,6 +147,46 @@ function spellSources(data,extra){
   return result;
 }
 
+// ANM v7 and v8 use the same sprite table and embedded texture layout.
+export async function composeAnmTextures({runner, python = 'python', banks, images, readBank, version}) {
+  const requested = new Map(images.map(image => [image.path.slice(5), image]));
+  return runner.withTemporaryDirectory(async directory => {
+    const jobs = [];
+    for (const bank of banks) {
+      const input = resolve(directory, bank + '.anm');
+      const data = await readBank(bank + '.anm');
+      let written = false;
+      for (let at = 0, index = 0; at < data.length; index++) {
+        if (data.readUInt32LE(at) !== version) throw Error(`Expected ANM v${version}: ${bank}`);
+        const nameAt = at + data.readUInt32LE(at + 16);
+        const name = data.toString('utf8', nameAt, data.indexOf(0, nameAt)).replace(/^@/, '');
+        const patch = requested.get(name);
+        if (patch && data.readUInt16LE(at + 32) && data.readUInt32LE(at + 28)) {
+          if (!written) {
+            await writeFile(input, data);
+            written = true;
+          }
+          const png = resolve(directory, jobs.length + '.png');
+          const file = bank + '-' + index + '.png';
+          await writeFile(png, patch.bytes);
+          jobs.push({input, png, out: resolve(directory, file), index, name: file, path: patch.path,
+            omitUnchanged: version === 8});
+        }
+        const next = data.readUInt32LE(at + 36);
+        if (!next) break;
+        at += next;
+      }
+    }
+    const jobFile = resolve(directory, 'jobs.json');
+    await writeFile(jobFile, json(jobs));
+    const script = fileURLToPath(new URL('../scripts/th12-language-textures.py', import.meta.url));
+    const result = await promisify(execFile)(python, [script, jobFile], {windowsHide: true, maxBuffer: 2 * 1024 * 1024});
+    return Promise.all(JSON.parse(result.stdout).map(async record => ({
+      ...record, bytes: record.unchanged ? null : await readFile(record.out)
+    })));
+  });
+}
+
 export class Th12ThcrapCompiler{
   constructor({runner,archives,python='python',parseJson}){this.runner=runner;this.archives=archives;this.python=python;this.parseJson=parseJson;this.cache=new Map();}
   async base(name){
@@ -198,30 +238,15 @@ export class Th12ThcrapCompiler{
     const warning=Array.from({length:8},(_,i)=>i<5?stringdefs['th10 Music Room spoiler '+(i+1)]:'');
     if(warning.every(s=>typeof s==='string'))overlay.musicWarning={lines:warning};
     const output=[];
-    await this.runner.withTemporaryDirectory(async directory=>{
-      const images=resources.filter(r=>r.kind==='image'&&r.path.startsWith('th12/'));
-      const jobs=[];const banks=['ascii','front','title','title_v','staff',...Array.from({length:7},(_,i)=>'st0'+(i+1)+'logo'),...Array.from({length:7},(_,i)=>'stgenm0'+(i+1)),...Array.from({length:12},(_,i)=>'e'+String(i).padStart(2,'0'))];
-      const requested=new Map(images.map(r=>[r.path.slice(5),r]));
-      for(const bank of banks){
-        const data=await this.base(bank+'.anm');let at=0,index=0;
-        do{
-          if(data.readUInt32LE(at)!==7)throw Error('Expected TH12 ANM v7');
-          const nameAt=at+data.readUInt32LE(at+16),name=data.toString('utf8',nameAt,data.indexOf(0,nameAt)),patch=requested.get(name.replace(/^@/,''));
-          if(patch&&data.readUInt16LE(at+32)&&data.readUInt32LE(at+28)){
-            const input=resolve(directory,bank+'.anm'),png=resolve(directory,jobs.length+'.png'),out=resolve(directory,bank+'-'+index+'.png');
-            await writeFile(input,data);await writeFile(png,patch.bytes);jobs.push({input,png,out,index,name:bank+'-'+index+'.png'});
-          }
-          const next=data.readUInt32LE(at+36);if(!next)break;at+=next;index++;
-        }while(at<data.length);
-      }
-      const jobFile=resolve(directory,'jobs.json');await writeFile(jobFile,json(jobs));
-      const result=await promisify(execFile)(this.python,[fileURLToPath(new URL('../scripts/th12-language-textures.py',import.meta.url)),jobFile],{windowsHide:true,maxBuffer:2*1024*1024});
-      for(const record of JSON.parse(result.stdout)){
-        const path=PREFIX+'textures/'+record.name;
-        output.push({path:record.name,targetPath:path,format:'png',bytes:await readFile(record.out)});
-        overlay.textures[record.name]={path,width:record.width,height:record.height,semantics:'replace'};
-      }
-    });
+    const images=resources.filter(r=>r.kind==='image'&&r.path.startsWith('th12/'));
+    const banks=['ascii','front','title','title_v','staff',...Array.from({length:7},(_,i)=>'st0'+(i+1)+'logo'),...Array.from({length:7},(_,i)=>'stgenm0'+(i+1)),...Array.from({length:12},(_,i)=>'e'+String(i).padStart(2,'0'))];
+    const textures = await composeAnmTextures({runner: this.runner, python: this.python,
+      banks, images, readBank: name => this.base(name), version: 7});
+    for (const {name, width, height, bytes} of textures) {
+      const path = PREFIX + 'textures/' + name;
+      output.push({path: name, targetPath: path, format: 'png', bytes});
+      overlay.textures[name] = {path, width, height, semantics: 'replace'};
+    }
     overlay.provenance=resources.map(r=>({path:r.path,patch:r.patch,crc32:r.crc32}));
     output.push({path:'overlay.json',targetPath:PREFIX+'overlay.json',format:'th12-localization-overlay',bytes:json(overlay)});
     return output;
