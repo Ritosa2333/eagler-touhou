@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 
+import { PACKAGE_DESCRIPTOR_SCHEMA, canonicalPackagePayload, validatePackageDescriptor } from "../package/package-descriptor.mjs";
 import { validateCompletionReport } from "./completion-report.mjs";
 import { verifyReleaseManifest, verifyReleaseManifestDeclaration } from "./release-manifest.mjs";
 import { verifyRuntimeRelease } from "./runtime-release.mjs";
@@ -30,6 +32,38 @@ async function verifySiteFiles(root, directory, inventory) {
     files.delete(path);
   }
   if (files.size) throw new Error("Unexpected site file: " + files.keys().next().value);
+  return site.files;
+}
+
+// Only sealed deliveries have exactly one published Package per declared pointer.
+export async function verifySitePackages(root, site, files) {
+  const pointers = new Map();
+  for (const [game, entry] of Object.entries(site.games)) {
+    if (!entry.package) continue;
+    const { descriptor, revision } = entry.package;
+    if (pointers.has(descriptor)) throw new Error(`Duplicate site Package: ${descriptor}`);
+    pointers.set(descriptor, { game, revision });
+  }
+  for (const { path } of files) {
+    const [area, id] = path.split("/", 2);
+    if ((area === "runtime" && !Object.hasOwn(site.games, id)) || (area === "games" && !site.games[id]?.package)) {
+      throw new Error(`Unexpected site product: ${path}`);
+    }
+    const expected = pointers.get(path);
+    if (!expected && !/(?:^|[./])package\.json$/i.test(path)) continue;
+    const value = JSON.parse(await readFile(resolve(root, path), "utf8"));
+    if (!expected) {
+      if (value?.schema === PACKAGE_DESCRIPTOR_SCHEMA) throw new Error(`Unexpected site Package: ${path}`);
+      continue;
+    }
+    const descriptor = validatePackageDescriptor(value);
+    const revision = createHash("sha256").update(canonicalPackagePayload(descriptor)).digest("hex").slice(0, 16);
+    if (descriptor.game !== expected.game || descriptor.revision !== expected.revision || revision !== expected.revision) {
+      throw new Error(`Site Package mismatch: ${path}`);
+    }
+    pointers.delete(path);
+  }
+  if (pointers.size) throw new Error("Missing site Package: " + pointers.keys().next().value);
 }
 
 export async function verifyReleaseBundle(root) {
@@ -64,8 +98,9 @@ export async function verifyReleaseBundle(root) {
     await requireFile(resolve(externalRoot, entry.descriptor), `${game} external Package Descriptor`);
   }
   for (const directory of ["hosted-site", "external-site", "import-site"]) {
-    await verifySiteFiles(target, directory, manifest.files);
+    const files = await verifySiteFiles(target, directory, manifest.files);
     const site = validateSiteManifest(JSON.parse(await readFile(resolve(target, directory, "site-manifest.json"), "utf8")));
+    await verifySitePackages(resolve(target, directory), site, files);
     if (JSON.stringify(Object.keys(site.games)) !== JSON.stringify(games)) {
       throw new Error(`${directory}: Site Manifest does not cover the formal release`);
     }

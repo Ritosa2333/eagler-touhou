@@ -5,6 +5,8 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { COMPLETION_FIELDS, COMPLETION_REPORT_SCHEMA } from "../lib/completion-report.mjs";
+import { canonicalPackagePayload } from "../package/package-descriptor.mjs";
+import { offlineDescriptor, payload } from "./support/offline-package.mjs";
 import { writeSyntheticRuntimeRelease } from "../tests/support/runtime-release-fixture.mjs";
 import { writeReleaseManifest } from "../lib/release-manifest.mjs";
 import { verifyReleaseBundle } from "../lib/release-bundle-verifier.mjs";
@@ -13,8 +15,15 @@ import { HOST_PROTOCOL, PRODUCT_GAMES, productRequiresImport } from "../lib/cont
 import { SITE_MANIFEST_SCHEMA, importSharedTargets } from "../lib/contracts/site-manifest.mjs";
 import { createImportOnlyGameEntry, createPublicationHostSeed } from "../lib/publication-host-seed.mjs";
 
+const descriptors = Object.fromEntries(FORMAL_PACKAGE_GAMES.map(game => {
+  const descriptor = offlineDescriptor(game);
+  descriptor.files.entry.source = `games/${game}/runtime.html`;
+  descriptor.files.entry.revision = descriptor.files.entry.sha256.slice(0, 16);
+  descriptor.revision = createHash("sha256").update(canonicalPackagePayload(descriptor)).digest("hex").slice(0, 16);
+  return [game, descriptor];
+}));
 const packages = Object.fromEntries(FORMAL_PACKAGE_GAMES.map(game => [
-  game, { revision: "0".repeat(16), descriptor: `${game}.package.json` },
+  game, { revision: descriptors[game].revision, descriptor: `${game}.package.json` },
 ]));
 
 function siteManifest(resourceMode, games) {
@@ -43,7 +52,7 @@ function siteManifest(resourceMode, games) {
         requiredShared: importSharedTargets(game),
         languages: { source: "offline-pack", baseline: ["ja"] },
       };
-    } else if (resourceMode === "external") entry.package = packages[game];
+    } else entry.package = packages[game];
   }
   return site;
 }
@@ -60,10 +69,14 @@ for (const mode of ["hosted", "external", "import"]) {
   await writeFile(join(root, mode + "-site", "site-manifest.json"), JSON.stringify(siteManifest(mode, games)));
 }
 for (const game of FORMAL_PACKAGE_GAMES) {
+  await mkdir(join(root, "hosted-site", "games", game), {recursive: true});
+  await writeFile(join(root, "hosted-site", descriptors[game].files.entry.source), payload);
   await mkdir(join(root, "game-package", game));
   await writeFile(join(root, "game-package", game, "package.json"), "{}\n");
   await writeFile(join(root, "offline-zip", `${game}.zip`), game);
-  await writeFile(join(root, "external-site", `${game}.package.json`), "{}\n");
+  for (const mode of ["hosted", "external"]) {
+    await writeFile(join(root, mode + "-site", packages[game].descriptor), JSON.stringify(descriptors[game]));
+  }
 }
 await writeFile(join(root, "external-site", "release-catalog.json"), JSON.stringify({
   schema: "eagler-touhou/release-catalog/1",
@@ -124,10 +137,24 @@ for (const mode of ["hosted", "external", "import"]) {
   await rm(path);
 }
 const descriptor = join(root, "external-site", "th15.package.json");
-await writeFile(descriptor, "[]\n");
+await writeFile(descriptor, JSON.stringify(descriptors.th15).replace('"th15"', '"th06"'));
 await assert.rejects(packAndVerify(), /Site file mismatch: external-site\/th15\.package\.json/);
-await writeFile(descriptor, "{}\n");
+await writeFile(descriptor, JSON.stringify(descriptors.th15));
 assert.equal((await packAndVerify()).releaseId, result.releaseId);
+// A second, fully inventoried Package still needs a matching product pointer.
+const hosted = join(root, "hosted-site");
+await mkdir(join(hosted, "notes"));
+await writeFile(join(hosted, "notes", "language.package.json"), JSON.stringify({schema: "eagler-touhou/th128-language/1"}));
+await seal(hosted, {resourceMode: "hosted"});
+await packAndVerify();
+const extraPackage = join(hosted, "notes", "th15.package.json");
+await writeFile(extraPackage, JSON.stringify(descriptors.th15));
+await seal(hosted, {resourceMode: "hosted"});
+await assert.rejects(packAndVerify(), /Unexpected site Package: notes\/th15/);
+await rm(extraPackage);
+await writeFile(join(hosted, "th06.package.json"), JSON.stringify(descriptors.th15));
+await seal(hosted, {resourceMode: "hosted"});
+await assert.rejects(packAndVerify(), /Site Package mismatch: th06/);
 } finally {
   await rm(root, { recursive: true, force: true });
 }

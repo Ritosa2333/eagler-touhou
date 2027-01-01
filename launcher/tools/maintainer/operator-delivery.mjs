@@ -3,6 +3,7 @@ import { cp, lstat, readFile, readdir, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
 import { PRODUCT_GAMES, productRequiresImport } from "../../lib/contracts/product-catalog.mjs";
+import { verifySitePackages } from "../../lib/release-bundle-verifier.mjs";
 import { verifyReleaseManifest } from "../../lib/release-manifest.mjs";
 
 export const OPERATOR_PROFILE_SCHEMA = "eagler-touhou/internal-operator-profile/1";
@@ -227,6 +228,7 @@ export async function verifyOperatorDelivery(root) {
   const siteManifest = JSON.parse(await readFile(resolve(target, "site", "site-manifest.json"), "utf8"));
   assertHostedSiteMatchesOperatorProfile(siteManifest, profile);
   const siteRelease = await verifyReleaseManifest(resolve(target, "site"), { exactFiles: true });
+  await verifySitePackages(resolve(target, "site"), siteManifest, siteRelease.files);
   if (siteRelease.releaseId !== identity.siteReleaseId) throw new Error("Operator Hosted site release identity mismatch");
   const report = JSON.parse(await readFile(resolve(target, "verification-report.json"), "utf8"));
   if (report?.completion?.["BUILD-VERIFIED"] !== "yes" || report.completion?.["STRUCTURE-VERIFIED"] !== "yes") {
