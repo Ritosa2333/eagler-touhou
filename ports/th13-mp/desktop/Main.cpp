@@ -74,10 +74,12 @@ std::vector<unsigned char> read_bytes(const std::string& path, std::size_t maxim
 struct Room {
     std::array<unsigned, th13::multiplayer::SessionSetup::Words> words{};
     std::string relay, spectator;
+    std::uint64_t session_id = 0;
+    unsigned run = 0;
 
     explicit Room(const std::string& path) : Room(Json::parse(read_bytes(path, 64 * 1024))) {}
 
-    explicit Room(const Json& config) {
+    explicit Room(const Json& config, unsigned serial = 0) : run(serial) {
         const auto& setup = config.at("setup");
         if (!setup.is_array() || setup.size() != words.size()) throw std::runtime_error("invalid setup words");
         for (std::size_t i = 0; i < words.size(); ++i) {
@@ -89,6 +91,7 @@ struct Room {
         if (!th13::multiplayer::DecodeSessionSetup(checked, words.data(), words.size()) ||
             checked.build != runtime.build)
             throw std::runtime_error("th13 room requires the prepared Runtime build");
+        session_id = checked.session_id;
         relay = config.at("relay").get<std::string>();
         if (relay.rfind("ws://", 0) != 0 && relay.rfind("wss://", 0) != 0)
             throw std::runtime_error("Invalid TH13 room relay");
@@ -101,9 +104,10 @@ struct Room {
     }
 
     bool connect() const {
-        return th13_mp_configure(words.data(), words.size()) &&
-               (spectator.empty() ? th13_mp_connect(relay.c_str())
-                                  : th13_mp_spectator_connect(relay.c_str(), spectator.c_str()));
+        if (!th13_mp_configure(words.data(), words.size())) return false;
+        if (!spectator.empty()) return th13_mp_spectator_connect(relay.c_str(), spectator.c_str());
+        if (run && !th13::multiplayer::session.Runtime().PrepareRoomWaiting(session_id)) return false;
+        return th13_mp_connect(relay.c_str());
     }
 };
 
@@ -237,6 +241,7 @@ int run(Options options, const Room* launch, eagler::netplay::RoomHost* host) {
     unsigned traced_frame = 0;
     std::uint64_t next_view_trace = 0;
     bool returned = false;
+    bool can_wait = false;
     auto leave = [&](bool completed = false) {
         if (host) {
             returned = true;
@@ -289,10 +294,15 @@ int run(Options options, const Room* launch, eagler::netplay::RoomHost* host) {
         const double delta_ms = uncapped ? 1000. / 60. : (now - previous) / 1e6;
         previous = now;
 
+        bool waiting_at_input = false;
         if (host) {
-            auto& routes = th13::multiplayer::session.Runtime().Routes();
-            if (routes.PeerDisconnected()) break;
+            auto& network = th13::multiplayer::session.Runtime();
+            if (network.Routes().PeerDisconnected()) break;
             host->Pump(phase == Phase::Playing);
+            if (phase == Phase::Playing && !can_wait && launch->spectator.empty() && host->CanAbandon(launch->run))
+                can_wait = network.EnableRoomWaiting(launch->session_id);
+            if (eagler::overlay::TakeRoomReturnRequest()) break;
+            waiting_at_input = network.WaitingForConfirmedInput();
         }
         if (phase == Phase::Connecting) {
             if (!th13_desktop_poll()) break;
@@ -339,6 +349,12 @@ int run(Options options, const Room* launch, eagler::netplay::RoomHost* host) {
                 std::printf("TH13_REPLAY_COMPLETE frames=%u stage=%u\n", replay[0], replay[3]);
                 break;
             } else if (phase == Phase::Playing) {
+                if (can_wait && th13::multiplayer::session.Runtime().WaitingForConfirmedInput() &&
+                    !(SDL_GetWindowFlags(window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) &&
+                    !eagler::overlay::RoomHudReady().value_or(false)) {
+                    report_error("Cannot display TH13 room waiting controls");
+                    return 1;
+                }
                 if (trace && sim >= traced_frame + 120) {
                     traced_frame = sim;
                     std::printf("TH13_ROOM_FRAME %u\n", sim);
@@ -357,6 +373,9 @@ int run(Options options, const Room* launch, eagler::netplay::RoomHost* host) {
         const auto key = command;
         command = SDL_SCANCODE_UNKNOWN;
         if (key == SDL_SCANCODE_F9 && phase != Phase::Title) {
+            // The frame polls events before processing incoming packets. Never
+            // turn a press on the waiting screen into an exit on recovery.
+            if (host && (eagler::overlay::RequestRoomReturnIfWaiting() || waiting_at_input)) continue;
             if (!leave()) {
                 result = 1;
                 break;
@@ -488,9 +507,9 @@ int main(int argc, char** argv) {
         if (!options.room_json.empty()) {
             if (options.room_json.size() > 32 * 1024 + 1) throw std::runtime_error("TH13 room setup too large");
             const auto setup = th13::multiplayer::launcher_room(Json::parse(options.room_json), runtime);
-            launch = std::make_unique<Room>(setup);
+            launch = std::make_unique<Room>(setup, setup.at("run").get<unsigned>());
             host = std::make_unique<eagler::netplay::RoomHost>(
-                "th13mp", launch->relay, setup.at("lobbyClientId").get<std::string>(), setup.at("run").get<unsigned>());
+                "th13mp", launch->relay, setup.at("lobbyClientId").get<std::string>(), launch->run);
         }
         if (!options.prepare("th13-mp")) return 1;
         result = run(std::move(options), launch.get(), host.get());
