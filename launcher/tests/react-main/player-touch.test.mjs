@@ -143,6 +143,20 @@ test('TH02 cancelled contacts do not complete a menu tap', () => {
   ios.iosEvent('directSurface', 'touchcancel', [contact]);
   assert.deepEqual(ios.sent.map(x => x.type ?? x.command), ['down', 'touch-cancel']);
 });
+test('TH02 iOS ignores a cancellation from a retired gesture while a new contact is held', () => {
+  const f = fixture({game: 'th02', ios: true});
+  const old = {identifier: 7, clientX: 210, clientY: 320};
+  const current = {...old, identifier: 8};
+  const send = (type, ...contacts) => f.iosEvent('directSurface', type, contacts);
+  send('touchstart', old);
+  send('touchcancel', old);
+  send('touchstart', current);
+  send('touchcancel', old);
+  send('touchmove', {...current, clientX: 220});
+  send('touchcancel', old, current);
+  send('touchend', current);
+  assert.deepEqual(f.sent.map(x => x.type ?? x.command), ['down', 'touch-cancel', 'down', 'move', 'touch-cancel']);
+});
 test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH15 %s retires just the matching finger', reason => {
   const ios = reason === 'touchcancel', f = fixture({game: 'th15', ios});
   const send = (type, id) => {

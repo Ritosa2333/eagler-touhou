@@ -8,6 +8,10 @@ function cancelsById({game}: TouchRuntimeContext) {
   return 'touchCancelById' in product && product.touchCancelById;
 }
 
+function cancelsWholeGesture({game}: TouchRuntimeContext) {
+  return game === 'hsob' || game === 'th02' || game === 'th14' || game === 'th16';
+}
+
 export interface TouchZoomPort {
   isActive(): boolean;
   beginPointer(input: GameZoomPointerInput): unknown;
@@ -67,7 +71,7 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
     if (zoom.isActive()) zoom.endPointer(event);
     const byId = cancelsById(runtime);
     if (event.type !== 'pointerup' && byId) postTouchCancel(runtime, contact.id);
-    else if (event.type !== 'pointerup' && (runtime.game === 'hsob' || runtime.game === 'th02' || runtime.game === 'th14' || runtime.game === 'th16')) postTouchCancel(runtime);
+    else if (event.type !== 'pointerup' && cancelsWholeGesture(runtime)) postTouchCancel(runtime);
     else postDirectTouch(runtime, 'up', contact);
     if (!points.size && !byId) invalidate();
   }
@@ -100,15 +104,16 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
     if (!ios) return; event.preventDefault();
     const runtime = context();
     const byId = cancelsById(runtime);
-    const cancelled = event.type === 'touchcancel' && (runtime.game === 'hsob' || runtime.game === 'th02' || runtime.game === 'th14' || runtime.game === 'th16');
+    let cancelAll = false;
     for (const touch of Array.from(event.changedTouches)) {
       const contact = points.get(touch.identifier); if (!contact) continue;
       const p = point(touch, zoom.isActive()); if (p) Object.assign(contact, p);
       points.delete(touch.identifier); if (zoom.isActive()) zoom.endPointer(zoomInput(touch));
       if (event.type === 'touchcancel' && byId) postTouchCancel(runtime, contact.id);
-      else if (!cancelled) postDirectTouch(runtime, 'up', contact);
+      else if (event.type === 'touchcancel' && cancelsWholeGesture(runtime)) cancelAll = true;
+      else postDirectTouch(runtime, 'up', contact);
     }
-    if (cancelled) postTouchCancel(runtime);
+    if (cancelAll) postTouchCancel(runtime);
     if (!points.size && !byId) invalidate();
   };
   on('touchend', releaseIos, {passive: false}); on('touchcancel', releaseIos, {passive: false});
