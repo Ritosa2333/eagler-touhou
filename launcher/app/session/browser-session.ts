@@ -1896,7 +1896,15 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       roomMusicAudible = audible;
       applyGameAudio(settings.getSnapshot());
     },
-    settings: () => ({touchEnabled: settings.getSnapshot()?.options.touchEnabled === true, touchMovementMode: settings.getSnapshot()?.options.touchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode, ...(settings.getSnapshot()?.context.productId === 'th09mp' ? {replayAutoSave: settings.getSnapshot()?.replayAutoSave} : {}), mobileDevice: mobile, iceServers: [{urls: ['stun:stun.cloudflare.com:3478']}]}),
+    settings: () => {
+      const current = settings.getSnapshot();
+      return {
+        touchEnabled: current?.options.touchEnabled === true,
+        touchMovementMode: current?.options.touchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode,
+        replayAutoSave: current?.context.productId === roomSession?.service.getSnapshot().product ? current?.replayAutoSave : undefined,
+        mobileDevice: mobile, iceServers: [{urls: ['stun:stun.cloudflare.com:3478']}],
+      };
+    },
     setMovementMode: mode => settings.setOption('touchMovementMode', mode), decisions, translate: t, notify: feedback.toast,
     prepareResources(context, report) {
       if (context.checkingRestart) return roomPreparation.prepare(context, report).then(result => result?.agreement);

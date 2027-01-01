@@ -89,6 +89,7 @@ before(async () => {
     export {acquireProductSaveLock} from './app/services/save-lock';
     export {reserveSaveWriter, runtimeSaveKey} from './app/services/runtime-save';
     export {gamePreferenceStorageKey, languagePreferenceStorageKey, sharedTouchPreferenceStorageKey} from './src/launcher/game-preferences.mts';
+    export {multiplayerReplayAutoSaveStorageKey} from './src/launcher/multiplayer-preferences.mts';
     export {createGameSettingsModel} from './app/models/game-settings.ts';
     export {touchLayoutStorageKey} from './src/launcher/touch-layout-model.mts';
     export {RUNTIME_EPOCH_QUERY_PARAMETER} from './src/contracts/runtime-protocol.mts';
@@ -7070,6 +7071,33 @@ for (const [failure, locale] of [
   assert.equal(f.fullscreen,null);assert.equal(node('#player').classList.contains('room-workspace'),true);
   assert.equal(session.getSnapshot().roomLaunchStage,null);assert.equal(f.outbound.some(m=>m.command==='return-room'),false);
  }finally{timers.restore();}
+});
+
+for (const global of [true, false]) for (const enabled of [false, true])
+test(`actual BrowserLauncher: TH19 launches with ${global ? 'global' : 'game'} replay auto-save ${enabled ? 'on' : 'off'}`, async () => {
+  const game = 'th19', product = 'th19mp';
+  const active = api.multiplayerReplayAutoSaveStorageKey(global ? 'global' : product);
+  const other = api.multiplayerReplayAutoSaveStorageKey(global ? product : 'global');
+  const f = await mountSyncedRoom({initial:'/?game=th19mp&mpRoom=1234', ...mountedRoomFixture(game),
+    nativeRoomPreview:true, seedStorage(storage) {
+      storage.values.set('eagler-touhou-use-global-v1-th19', global ? '1' : '0');
+      storage.values.set(api.gamePreferenceStorageKey(global ? 'global' : game), JSON.stringify({music:'none'}));
+      storage.values.set(active, enabled ? '1' : '0');
+      storage.values.set(other, enabled ? '0' : '1');
+    }});
+  const session = api.getTestSession();
+  await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'room title prepared', 15_000);
+  assert.equal(session.settings.getSnapshot().replayAutoSave, enabled);
+  const socket = f.sockets[0], localId = new URL(socket.url).searchParams.get('lobby');
+  const room = {code:'1234', playerCount:2, difficulty:1, phase:'running', inputDelay:0, adonisMode:0,
+    predictionLimit:multiplayerInputTimingPolicy(PRODUCT_GAMES.th19.multiplayer).predictionLimit, startSerial:2,
+    seats:[{clientId:localId, name:'A', loadout:0, ready:true}, {clientId:'guest12345', name:'B', loadout:0, ready:true}], spectators:[]};
+  await React.act(async () => socket.message({type:'start', serial:2, room}));
+  await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().launched, 'room music choice');
+  if (node('#decisionDialog').open) await click('#decisionConfirm');
+  await until(() => session.getRuntime().getSnapshot().launched, 'game launched', 15_000);
+  assert.equal(f.native.options.netplayReplayAutoSave, enabled);
+  assert.equal(f.storage.getItem(other), enabled ? '0' : '1');
 });
 
 for (const [game, earlyLobby, mixed] of [
