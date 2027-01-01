@@ -60,7 +60,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
   }).ready &&
     plan?.required.every(resource=>resource.ready);
   const originalGame=job.game.replace(/mp$/, '');
-  const originalFiles=job.version==='original' ? session.acquisition.originalFileNames(job.game) : [];
+  const originalFiles=session.acquisition.originalFileNames(job.game,job.version);
   const steamApp=steamApps[originalGame];
   const acquisitionUrl=steamApp?`https://store.steampowered.com/app/${steamApp}/`:['th07','th08','th075'].includes(originalGame)?'https://www16.big.or.jp/~zun/html/game.html':null;
   const [music,setMusic]=useState(true), [languages,setLanguages]=useState<readonly string[]>(()=>{

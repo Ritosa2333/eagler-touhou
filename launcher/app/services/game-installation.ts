@@ -199,7 +199,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       (language || th06Wav || /\.(ttc|otf|ttf|ogg)$/i.test(file.name) ? extras : data).push(file);
     }
     if (data.length) {
-      const original = version === 'original' && acquisition.originalFileNames(game).length > 0 &&
+      const original = acquisition.originalFileNames(game, version).length > 0 &&
         await (await import('./retail-input-archive')).isOriginalGameSelection(data);
       checkPreparationAbort(signal);
       if (original) {
@@ -215,9 +215,9 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
           } finally {await releaseRetailInputs(tracks);}
         }
         const resources = extras.filter(file => /\.(ttc|otf|ttf|ogg|wav)$/i.test(file.name));
-        await acquisition.importFiles(game, [...data, ...resources], {signal, archivePassword, onProgress});
+        await acquisition.importFiles(game, [...data, ...resources], {gameVersion: version, signal, archivePassword, onProgress});
         for (const file of resources) extras.splice(extras.indexOf(file), 1);
-      } else await acquisition.importFiles(game, data, {signal, archivePassword, onProgress});
+      } else await acquisition.importFiles(game, data, {gameVersion: version, signal, archivePassword, onProgress});
     }
     if (extras.length) await supplement(game,version,extras,signal,onProgress);
     return acquisition.readCurrent(game,{gameVersion:version});

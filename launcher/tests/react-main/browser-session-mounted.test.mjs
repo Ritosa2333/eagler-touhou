@@ -3267,6 +3267,26 @@ test('actual BrowserLauncher: failed installation explains the server error and 
   assert.ok(node('[data-download-failed="hsob"] button').textContent.includes('Retry'));
 });
 
+test('actual BrowserLauncher: importing for an earlier original job preserves the selected visual pack', async () => {
+  await mountBrowser({initial: '/en.html?game=th06', resourceMode: 'import'});
+  const session = api.getTestSession(), game = 'th06';
+  let visual;
+  await React.act(async () => {
+    visual = await session.acquisition.importPackage({game, file: importPackageFile(game, 'beauty', Uint8Array.of(8, 9, 10))});
+  });
+  await until(() => session.settings.getSnapshot().context.beautyInstalled, 'visual pack is available');
+  await React.act(async () => {
+    session.settings.setGameVersion('beauty');
+    session.requestInstallation({game, version: 'original'});
+  });
+  await selectImport(importPackageFile(game));
+  await React.act(async () => {
+    assert.equal(session.settings.getGameVersion(game), 'beauty');
+    assert.equal((await api.readCurrentPackageGeneration(game, {gameVersion: 'beauty'})).generation.id, visual.id);
+    assert.ok((await api.readCurrentPackageGeneration(game, {gameVersion: 'original'})).generation);
+  });
+});
+
 test('actual BrowserLauncher: cancelling an offline ZIP preserves the previous game data until retry', async () => {
   await mountBrowser({initial: '/en.html?game=th06', host: installedHost(['th06', 'th07']), seedPackages: ['th06', 'th07']});
   const session = api.getTestSession();

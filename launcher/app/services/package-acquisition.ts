@@ -521,8 +521,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       throw new GameDataAcquisitionError(downloadFailureDetail(failure, t) || preparationErrorText(failure), {cause: failure});
     } finally {if (active) request.onAcquisitionActivity?.(false);}
   }
-  function originalFileNames(game: GameId): readonly string[] {
-    return getGameVersion(game) === 'original' ? retailRequiredFiles(game) : [];
+  function originalFileNames(game: GameId, version = getGameVersion(game)): readonly string[] {
+    return version === 'original' ? retailRequiredFiles(game) : [];
   }
   async function loadTh128Language(dataHash: string, preferred: string, signal?: AbortSignal) {
     const {generation} = await readCurrent('th128');
@@ -601,7 +601,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   }
   async function convertOriginal(game: GameId, inputs: readonly RetailInput[], archivePassword: string | undefined, signal?: AbortSignal, onProgress?: AcquisitionRequest['onProgress'],
     onPackage?: (value: RetailPackage, track: RetailTrack) => Promise<void>, onTrack?: (track: RetailTrack) => void) {
-    if (!originalFileNames(game).length) throw Error(t('package.originalUnavailable'));
+    const required = retailRequiredFiles(game);
+    if (!required.length) throw Error(t('package.originalUnavailable'));
     const host = metadata.getSnapshot().siteManifest;
     const expected = host?.games[game]?.gameData;
     const fontPolicy = retailFontTargets(game);
@@ -612,14 +613,14 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       checkPreparationAbort(signal);
       if (retailSupplementalTargets(game).includes(target)) {
         try {
-          const current=(await readCurrent(game)).generation;
+          const current=(await readCurrent(game, {gameVersion: 'original'})).generation;
           const id=current && Object.keys(current.files).find(id=>current.descriptor.files[id]?.target===target);
           const objectId=id?current?.files[id]?.objectId:undefined;
           const stored=objectId?await readPackageObject(objectId):null;
           if (stored && await packageObjectMatches(stored,current!.descriptor.files[id!].bytes??null,current!.descriptor.files[id!].sha256??null))
             return stored.blob??new Blob([stored.data!]);
           if (host?.shared.resourceMode==='import') return null;
-          const publication=await getPublication(getGameVersion(game),signal);
+          const publication=await getPublication('original',signal);
           if (!publication.catalog?.games[game]) return null;
           const published=await fetchPublishedPackage(game,{...publication,signal,fetchImpl:getPackageFetch(game)});
           const declaration=published && Object.values(published.descriptor.files).find(file=>file.target===target);
@@ -645,9 +646,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     const {convertRetailPackage} = await import('./retail-package');
     // A later music-only import can reuse the retained original DAT. Prepared
     // DATA containers are not guessed to be retail archives.
-    const required = retailRequiredFiles(game);
     if (game !== 'th06' && required.length === 1 && inputs.length === 1 && inputs[0].name.toLowerCase() === 'thbgm.dat') {
-      const current = await readCurrent(game);
+      const current = await readCurrent(game, {gameVersion: 'original'});
       const generation = current.generation;
       if (generation) {
         const id = generation.descriptor.base.files.find(id => generation.descriptor.files[id].target.endsWith('/' + required[0])) ??
@@ -669,7 +669,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   async function importOriginal(game: GameId, inputs: readonly RetailInput[], {signal, onProgress, archivePassword}: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
     if (!indexedDBAvailable()) throw Error(t('package.indexedDbUnavailable'));
     if (game !== 'th13') return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
-    const current = (await readCurrent(game)).generation;
+    const current = (await readCurrent(game, {gameVersion: 'original'})).generation;
     const {descriptor, payloads} = await convertOriginal(game, inputs, archivePassword, signal, onProgress);
     const desired = new Set(payloads.keys());
     const result = await deps.installAcquired({descriptor, desiredFileIds: [...desired], source: 'local',
@@ -712,7 +712,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     task.done = originalConversion.then(() => convertOriginal(game, inputs, archivePassword, controller.signal, onProgress,
       async ({descriptor, payloads}, track) => {
         const previous = state.generation;
-        const current = previous ?? (await readCurrent(game)).generation;
+        const current = previous ?? (await readCurrent(game, {gameVersion: 'original'})).generation;
         if (!previous && current) {
           const data = descriptor.runtimeRequirement?.dataFile, oldData = current.descriptor.runtimeRequirement?.dataFile;
           if (data && oldData && descriptor.files[data]?.sha256 === current.descriptor.files[oldData]?.sha256) retained = current;
@@ -762,8 +762,9 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     return ready;
   }
   async function importFiles(game: GameId, files: readonly (Blob & {name?: string})[],
-    options: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
-    if (originalFileNames(game).length) {
+    options: Pick<AcquisitionRequest, 'signal' | 'onProgress' | 'gameVersion'> & {archivePassword?: string} = {}) {
+    const gameVersion = options.gameVersion ?? getGameVersion(game);
+    if (originalFileNames(game, gameVersion).length) {
       const {isOriginalGameSelection} = await import('./retail-input-archive');
       if (await isOriginalGameSelection(files)) {
         if (!files.every(file => typeof file.name === 'string')) throw Error(t('package.originalUnavailable'));
@@ -772,7 +773,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       }
     }
     if (files.length !== 1) throw Error(t('package.importOnePackage'));
-    return importPackage({game, file: files[0], ...options});
+    return importPackage({game, file: files[0], ...options, gameVersion});
   }
   async function importPackage({game, file, signal, onProgress, gameVersion}: {
     gameVersion?: GameVersion; game: GameId; file: Blob & {name?: string}; signal?: AbortSignal; onProgress?: AcquisitionRequest['onProgress'];
@@ -811,6 +812,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       return installTh075Legacy(descriptor,new Map([['game-data',{blob:file}]]));
     }
     if ((game==='th06'||game==='th07') && file.name?.toLowerCase()===game+'.data') {
+      if (version !== 'original') throw Error(t('package.originalUnavailable'));
       const originals=await readPreloadOriginalFiles(game,file);
       const converted=await convertOriginal(game,[...originals].map(([path,blob])=>new File([blob],path.slice(1))),undefined,signal,onProgress);
       return done(await deps.installAcquired({descriptor:{...converted.descriptor,gameVersion:version},source:'local',reuseCurrent:false,
