@@ -5449,6 +5449,22 @@ void render() {
     if(!g_skip_present){draw_trophy_popup();flush_draw();gfx.present();}
 }
 
+bool render_submitted() {
+    const auto before = sdl_stats()->presentations;
+    render();
+    return sdl_stats()->presentations != before;
+}
+
+void render_game_frame() {
+#ifdef __EMSCRIPTEN__
+    // Catch-up and rollback ticks still update game state without a swap.
+    const bool shown = render_submitted();
+    if (!g_skip_present) EM_ASM({ if (Module.onGameFrame) Module.onGameFrame($0, 0); }, int(shown));
+#else
+    render();
+#endif
+}
+
 bool rb_frame_oldEsc=false,rb_frame_oldUp=false,rb_frame_oldDown=false,rb_frame_oldOk=false,rb_frame_oldCancel=false;
 bool rb_frame_oldLeft=false,rb_frame_oldRight=false;
 void frame() {
@@ -5516,16 +5532,16 @@ void frame() {
         }
         if(g_paused){tick_pause_animation();if(g_pause_view==4)tick_owned_card_menu();if(g_pause_view==1){if(g_help_mode==0)for(auto&vm:g_help_vms)vm.tick();tick_help_transition();}}
         if(!g_paused&&g_music_enabled&&g_audio.music)ma_sound_start(&g_audio.music->sound);
-        g_audio.pump();render();return;
+        g_audio.pump();render_game_frame();return;
     }
     if(g_audio.music)ma_sound_set_volume(&g_audio.music->sound,g_bgm_vol/100.0f);
-    if(g_battle_report_frame>=0){tick_battle_report();g_audio.pump();render();return;}
-    if((g_screen==SCR_GAME||g_screen==SCR_DIALOG)&&g_attack_warning.advance_freeze()){g_audio.pump();render();return;}
-    if(g_story_switch.phase){tick_story_switch();g_audio.pump();render();return;}
+    if(g_battle_report_frame>=0){tick_battle_report();g_audio.pump();render_game_frame();return;}
+    if((g_screen==SCR_GAME||g_screen==SCR_DIALOG)&&g_attack_warning.advance_freeze()){g_audio.pump();render_game_frame();return;}
+    if(g_story_switch.phase){tick_story_switch();g_audio.pump();render_game_frame();return;}
     if(g_vs_mode&&g_screen==SCR_GAME&&g_big_sprite<0&&g_vs_match.tick()){
         const int winner=th19::VsMatch::timeout(g_stage_deaths[0],g_stage_deaths[1],g_vs_attack_counts[0][0]+g_vs_attack_counts[0][1],g_vs_attack_counts[1][0]+g_vs_attack_counts[1][1],g_charge[0].energy,g_charge[1].energy);
         begin_battle_report(winner,true);
-        g_audio.pump();render();return;
+        g_audio.pump();render_game_frame();return;
     }
     // 5593b0/5596a0 cancel states return after six ticks; keep the
     // departing VMs alive so their own 15/20-frame exit scripts can finish.
@@ -5587,10 +5603,7 @@ void frame() {
             if(g_vs_mode)show_big_text(175);
         }
         g_audio.pump();
-        render();
-#ifdef __EMSCRIPTEN__
-    if(!g_skip_present)EM_ASM({ if (Module.onGameFrame) Module.onGameFrame(1, 0); });
-#endif
+        render_game_frame();
         return;
     }
     // 游戏场内 tick 玩家 idle 动画（其余转场逻辑照常走）
@@ -5708,11 +5721,7 @@ void frame() {
         if (g_trans_frame >= TRANS_FRAMES) { g_trans = TRANS_NONE; g_fade = 1.0f; }
     }
     if((g_screen==SCR_GAME||g_screen==SCR_DIALOG)&&g_game_load_frames==0)tick_charge_visuals();
-    render();
-    // Host health follows presented frames; catch-up ticks still run all logic.
-#ifdef __EMSCRIPTEN__
-    if(!g_skip_present)EM_ASM({ if (Module.onGameFrame) Module.onGameFrame(1, 0); });
-#endif
+    render_game_frame();
 }
 
 bool rb_game_tick_prev_up = false, rb_game_tick_prev_dn = false, rb_game_tick_prev_z = false, rb_game_tick_prev_x = false;
@@ -6382,7 +6391,7 @@ TH19_EXPORT("th19_room_title") u32 th19_room_title(){
     g_charsel_cancel_frame=g_difficulty_confirm_frame=g_menu_cancel_frame=-1;
     g_vs_entry_transition=g_battle_report_frame=g_final_exit=-1;
     g_sub_vms.clear();g_retiring_menu.clear();g_big_sprite=-1;
-    start_animation();start_title_music();g_loop_paused=false;render();return 1;
+    start_animation();start_title_music();g_loop_paused=false;return render_submitted();
 }
 // A completed match is distinct from quitting or a single round win.
 TH19_EXPORT("th19_network_winner") i32 th19_network_winner(){
@@ -6666,6 +6675,7 @@ TH19_EXPORT("th19_game_close") void th19_game_close() {
     if (g_audio.music) { ma_sound_stop(&g_audio.music->sound); g_audio.music.reset(); }
 }
 TH19_EXPORT("th19_error") const char* th19_error() {
+    if (const auto* renderer = touhou::sdl::current(); renderer && renderer->error()[0]) return renderer->error();
     return gfx.error();
 }
 }

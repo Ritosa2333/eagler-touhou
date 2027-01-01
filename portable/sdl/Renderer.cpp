@@ -1,4 +1,7 @@
 #include "Renderer.hpp"
+#if __has_include(<eagler/presentation/SdlWindowSwap.hpp>)
+#include <eagler/presentation/SdlWindowSwap.hpp>
+#endif
 #include "Shaders.hpp"
 #include "ResampleShader.hpp"
 #ifdef __EMSCRIPTEN__
@@ -278,7 +281,13 @@ bool Renderer::display(u32 id,[[maybe_unused]] Overlay overlay){
  if(overlay)overlay(window,view.x,view.y,view.width,view.height);
  drawState=DrawStateCache{};
 #endif
- if(!SDL_GL_SwapWindow(window))return false;
+#if __has_include(<eagler/presentation/SdlWindowSwap.hpp>)
+ const bool submitted=eagler::presentation::SwapSdlWindow(window);
+#else
+ const bool submitted=SDL_GL_SwapWindow(window);
+#endif
+ if(!submitted){failure=SDL_GetError();return false;}
+ failure.clear();
 #ifndef __EMSCRIPTEN__
  displayed=id;
 #endif
