@@ -121,7 +121,7 @@ bool toggle_fullscreen(){
     auto* window=SDL_GL_GetCurrentWindow();
     fullscreen.Remember(window);
     return fullscreen.Toggle(window)!=eagler::presentation::SdlFullscreen::Change::Failed &&
-        SDL_SyncWindow(window) && eagler::presentation::ConfigureSwapSynchronization(options.no_vsync);
+        fullscreen.Sync(window) && eagler::presentation::ConfigureSwapSynchronization(options.no_vsync);
 }
 #endif
 struct Room {
