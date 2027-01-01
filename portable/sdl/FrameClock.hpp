@@ -21,7 +21,8 @@ public:
         // sustained peer pacing and genuine stalls still adjust the rate.
         const double margin=smooth_rollback?period*.3:eagler::presentation::FrameEarlyTolerance(period);
         if(!count&&(smooth_rollback||period==interval)&&
-           std::abs(elapsed-period)<=margin&&debt>=period-margin)count=1;
+           std::abs(elapsed-period)<=margin)
+            count=eagler::presentation::DueFrameSlots(debt,period,margin,1);
         // Only explicit practice acceleration may consume a batch. Retire
         // missed live deadlines without discarding the sub-frame phase.
         if(count&&period>=interval){

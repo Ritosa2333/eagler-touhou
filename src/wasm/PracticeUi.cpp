@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <deque>
 #include <functional>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -33,7 +34,9 @@ bool text_editing=false;
 bool practice_focus_pending=false;
 bool keys[256]{},pressed[256]{};int locale=0,difficulty=1,action=0,warp=0,section_index=0,previous_pad=0;
 float mouse_x=-FLT_MAX,mouse_y=-FLT_MAX;bool mouse_down=false,sample_down=false;
-int64_t pointer_owner=-1;bool speed_reset=true;Parameters params;
+// The browser assigns negative ids to hosted touches.
+std::optional<int> pointer_owner;
+bool speed_reset=true;Parameters params;
 eagler::thprac::PracticePointer pointers;
 struct Edge{bool down;float x,y;};std::deque<Edge> edges;
 struct DrawCommand{uint32_t count,start,vertex;float clip[4];};
@@ -84,7 +87,7 @@ std::function<unsigned()> practice_random_generator(unsigned minimum,unsigned ma
 THGuiTestReactionTest reaction_test;
 #include <eagler/thprac/PracticeSpeed.inc>
 
-void cancel_pointer(){pointers.reset();pointer_owner=-1;edges.clear();mouse_down=sample_down=false;mouse_x=mouse_y=-FLT_MAX;if(initialized){ImGui::GetIO().MouseDown[0]=false;ImGui::ClearActiveID();}}
+void cancel_pointer(){pointers.reset();pointer_owner.reset();edges.clear();mouse_down=sample_down=false;mouse_x=mouse_y=-FLT_MAX;if(initialized){ImGui::GetIO().MouseDown[0]=false;ImGui::ClearActiveID();}}
 bool hit(float x,float y){
   if(!initialized||!enabled())return false;
   if(ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopupId|ImGuiPopupFlags_AnyPopupLevel))return true;
@@ -317,7 +320,14 @@ const int32_t* th12_practice_ui_parameters(){
 int th12_practice_ui_capture(){return initialized&&enabled()&&(practice_open||th12::practice::ui::Mobile::captures_advanced(advanced_open));}
 int th12_practice_ui_pointer(int type,int id,float x,float y,int desktop){
   if(!initialized||!enabled())return 0;desktop_pointer|=desktop!=0;
-  if(type==3){const bool owned=pointers.route(2,id,false);if(pointer_owner==id){pointer_owner=-1;edges.clear();mouse_down=sample_down=false;ImGui::GetIO().MouseDown[0]=false;ImGui::ClearActiveID();}return owned;}
+  if(type==3){
+    const bool owned=pointers.cancel(id);
+    if(pointer_owner==id){
+      pointer_owner.reset();edges.clear();mouse_down=sample_down=false;
+      ImGui::GetIO().MouseDown[0]=false;ImGui::ClearActiveID();
+    }
+    return owned;
+  }
   using Route=eagler::thprac::PracticePointer::TouchRoute;
   const auto decision=desktop?eagler::thprac::PracticePointer::TouchDecision{pointers.route(unsigned(type),id,type==0&&hit(x,y))?Route::Ui:Route::Game,x,y}:
     pointers.route_touch(unsigned(type),id,type==0&&hit(x,y),type==0&&passive(x,y),x,y);
@@ -331,10 +341,10 @@ int th12_practice_ui_pointer(int type,int id,float x,float y,int desktop){
     mouse_x=x;mouse_y=y;return 1;
   }
   const bool owned=decision.route==Route::Ui;
-  if(desktop&&type==1&&pointer_owner<0){mouse_x=x;mouse_y=y;}
+  if(desktop&&type==1&&!pointer_owner){mouse_x=x;mouse_y=y;}
   if(!owned)return 0;
-  if(type==0&&pointer_owner<0)pointer_owner=id;
-  if(pointer_owner==id){mouse_x=x;mouse_y=y;if(type!=1){const bool down=type==0;if(down!=mouse_down){if(edges.size()>=64){cancel_pointer();return 1;}edges.push_back({down,x,y});mouse_down=down;}if(type==2)pointer_owner=-1;}}
+  if(type==0&&!pointer_owner)pointer_owner=id;
+  if(pointer_owner==id){mouse_x=x;mouse_y=y;if(type!=1){const bool down=type==0;if(down!=mouse_down){if(edges.size()>=64){cancel_pointer();return 1;}edges.push_back({down,x,y});mouse_down=down;}if(type==2)pointer_owner.reset();}}
   return 1;
 }
 void th12_practice_ui_cancel(){if(initialized)cancel_pointer();std::fill(std::begin(keys),std::end(keys),false);std::fill(std::begin(pressed),std::end(pressed),false);resetToolInput();}
