@@ -46,6 +46,7 @@
 #include <eagler/thprac/PracticeMobilePanels.hpp>
 #endif
 #include "../../../portable/sdl/FrameCadence.hpp"
+#include <eagler/presentation/FrameDeadline.hpp>
 #include "../../../portable/sdl/PresentationCadence.hpp"
 #include "../game/HighRefresh.hpp"
 #include "../../../portable/input/TouchController.hpp"
@@ -716,7 +717,7 @@ static bool display_frame(double time,bool follow_vsync=false){
 #ifdef __EMSCRIPTEN__
     const double begin=emscripten_get_now();
 #endif
-    const double delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+    const double delta=eagler::presentation::SampleDisplayElapsed(time,previous_frame)/1000.;
     if(suspended){cadence.reset();
 #ifdef TH_ENABLE_THPRAC
         practice_cadence.reset();
