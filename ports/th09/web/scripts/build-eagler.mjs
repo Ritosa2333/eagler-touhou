@@ -21,6 +21,7 @@ const inputs = [
   ...hud,
   ['motion-replay.mjs', resolve(common, 'formats/th09-replay.mjs')],
   ['save-sync.mjs', resolve(common, 'browser/save-sync.mjs')],
+  ['webgl-presentation.mjs', resolve(common, 'browser/webgl-presentation.mjs')],
   ['playback-clock.mjs', resolve(common, 'browser/playback-clock.mjs')],
   ['competition-replay-upload.mjs',resolve(common,'browser/competition-replay-upload.mjs')],
   ['th09-match-archive.mjs', resolve(common, 'contracts/th09-match-archive.mjs')],

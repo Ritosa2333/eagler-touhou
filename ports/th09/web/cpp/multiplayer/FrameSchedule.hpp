@@ -1,7 +1,7 @@
 #pragma once
 #include "../../../portable/sdl/FrameCadence.hpp"
 #ifdef __EMSCRIPTEN__
-#include <eagler/presentation/FrameDeadline.hpp>
+#include "../sdl/WebFrameCadence.hpp"
 #endif
 
 namespace th09::multiplayer {
@@ -19,30 +19,27 @@ public:
 // presentation opportunity without waiting for another 1/60 second credit,
 // and without accumulating wall-clock debt during a network/recovery stall.
 class FrameSchedule {
+#ifdef __EMSCRIPTEN__
+    WebFrameCadence cadence;
+#else
     touhou::sdl::FrameCadence cadence;
+#endif
     bool retry=false;
 public:
     static double elapsed(double timestamp,double& previous){
-        // An arrival-driven wake can finish after the next rAF timestamp.
-        // Do not rewind the clock and count that interval a second time.
-        const double current=std::max(timestamp,previous);
-        const double seconds=previous<0.?0.:(current-previous)/1000.;
-        previous=current;return seconds;
+        return touhou::sdl::FrameCadence::elapsed(timestamp,previous);
     }
     void reset(){cadence.reset();retry=false;}
     bool retry_pending()const{return retry;}
 #ifdef __EMSCRIPTEN__
     unsigned advance_ordinary(double seconds){
         retry=false;
-        return eagler::presentation::AdvanceOrdinaryFrame(cadence.debt,seconds,
-            eagler::presentation::WebFrameEarlyTolerance(touhou::sdl::FrameCadence::interval));
+        return cadence.advance_ordinary(seconds);
     }
 #endif
     unsigned advance(double seconds,bool rollback=false){
 #ifdef __EMSCRIPTEN__
-        // A local title tick may have borrowed up to 2 ms. The batch
-        // scheduler expects nonnegative credit when replay or LAN takes over.
-        cadence.debt=std::max(0.,cadence.debt);
+        cadence.begin_batch();
 #endif
         if(!rollback)retry=false;
         return retry?1:cadence.advance(seconds);

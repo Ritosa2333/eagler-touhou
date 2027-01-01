@@ -29,7 +29,7 @@ const useRelay=mode.transport==='ws';
 const defaultRollback=mode.rollback==='on';
 let inputPolicy;
 let timingSent=false,runDelay=null,runInputDelay=null,runPolicy=null;
-let relay;
+let relay,roomWait;
 let preparing=false,running=false,stopped=false,busy=false,runRequested=false;
 let returningTask=null,runEpoch=0;
 let preloadKey='',preloadPromise=null,preloadGeneration=0,preloadRetryAt=0;
@@ -73,6 +73,7 @@ function recordStall(kind,durationMs,detail=''){
 }
 function endInputWait(){
   if(!waitingSince)return;
+  roomWait?.(false);
   const duration=performance.now()-waitingSince;
   if(duration>=50){stalls.waits++;stalls.waitMs+=duration;stalls.maxWaitMs=Math.max(stalls.maxWaitMs,duration);recordStall('input-wait',duration,waitDetail);}
   waitingSince=0;
@@ -286,6 +287,7 @@ function recordPong(peer,id){
 }
 function clearInput(){keys.clear();childBits=0;pendingAction=0;bits=0;inputLatch.clear();player.reset();}
 function clearTimers(){
+  roomWait?.(false);roomWait=undefined;
   player.setActive(false);player.exit();
   clearTimeout(pollTimer);clearTimeout(loadTimer);clearInterval(heartbeatTimer);
   cancelWake();raf?.();raf=null;
@@ -929,6 +931,10 @@ function planReplay(target){
   return plans;
 }
 function updateMetrics(now,waiting){
+  // The first unconfirmed step can be behind the predicted frame. A missing
+  // peer input still blocks it even while later inputs and heartbeats arrive.
+  if(waiting)roomWait?.(!membership&&runtime.readyForRollback()&&!runtime.restarting()&&
+    queue.confirmed<=queue.frame&&queue.inputs[queue.slot].has(queue.confirmed),now);
   const span=now-lastMeasure;
   costs.lead=Math.max(costs.lead,queue.frame-queue.confirmed);
   if(span>=1000){hz=(queue.frame-measureFrame)*1000/span;averageCost=stepCount?stepCost/stepCount:0;peakCost=maxCost;measuredCosts=costs;costs=newCosts();lastMeasure=now;measureFrame=queue.frame;stepCost=stepCount=maxCost=0;}

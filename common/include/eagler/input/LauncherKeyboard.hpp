@@ -60,6 +60,13 @@ public:
         return unsigned(key) < bindings_.size() && bindings_[key].target != int(key);
     }
 
+    // A menu can own the physical key while using its launcher binding.
+    // Looking up an action must not consume other pending gameplay taps.
+    SDL_Scancode MappedScancode(SDL_Scancode key) const {
+        if (unsigned(key) >= bindings_.size() || shortcuts_[key]) return SDL_SCANCODE_UNKNOWN;
+        return static_cast<SDL_Scancode>(bindings_[key].target);
+    }
+
     // Desktop ports opt in before forwarding events to the game. A held
     // physical Enter must stay out of remapping even if Alt is released first.
     // Room chat uses Alt release, so keep each half until its own key-up.

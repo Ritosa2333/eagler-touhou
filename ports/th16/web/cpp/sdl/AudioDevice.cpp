@@ -915,24 +915,19 @@ void AudioDevice::pump() {
 
 void AudioDevice::suspend(bool value) {
     Impl& a = *impl;
-#if defined(TH16_DEVICE_AUDIO)
-    {
-        // 回调按 suspended 决定是否供数：标志在流锁内改，设备的暂停 / 恢复在锁外做
-        const auto guard = a.lock();
-        if (a.suspended == value) return;
-        a.suspended = value;
+    if (a.suspended == value) return;
+#ifdef TH16_AUDIO_SDL
+    if (!eagler::audio::SetPlaybackPaused(a.sdl_stream, value, [&](bool paused) {
+            const auto guard = a.lock();
+            a.suspended = paused;
+        })) {
+        error = SDL_GetError();
+        return;
     }
 #else
-    if (a.suspended == value) return;
     a.suspended = value;
 #endif
     web_sfx::suspend(value);
-#ifdef TH16_AUDIO_SDL
-    if (a.sdl_stream != nullptr) {
-        if (value) SDL_PauseAudioStreamDevice(a.sdl_stream);
-        else SDL_ResumeAudioStreamDevice(a.sdl_stream);
-    }
-#endif
 }
 
 }  // namespace th16::sdl

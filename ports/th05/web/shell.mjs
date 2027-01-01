@@ -60,11 +60,30 @@ function finish(code=0,reason){
 function frame(time){raf=0;if(closed||!launched)return;
  try{
   if(document.hidden){clock.reset();presentation.reset();raf=requestAnimationFrame(frame);return;}
-  const gap=clock.add(time);maxGap=Math.max(maxGap,gap);
+  // Gameplay runs at 56 Hz. The title's normal 60 Hz is not fast-forward.
+  const accelerated=()=>module._th05_frame_seconds()<(module._th05_scene()===4?1/56:1/60);
+  const batch=playback.active()||accelerated();
+  const gap=clock.add(time,batch);maxGap=Math.max(maxGap,gap);
   let steps=0;
   if(options.replayViewer&&!playback.advancing())clock.reset();
   else if(playback.active()&&playback.rate()===0){for(let n=0;n<32&&playback.advancing();n++){playback.tick();audio.pump();steps++;}}
-  else while(clock.consume(module._th05_frame_seconds()/(playback.active()?playback.rate():1))){if(playback.active()){if(!playback.advancing())break;playback.tick();}else{const render=!clock.due(module._th05_frame_seconds());touch.tick(render);if(!module._th05_tick(+render))throw Error('TH05 game frame failed');}audio.pump();steps++;}
+  else while(clock.consume(module._th05_frame_seconds()/(playback.active()?playback.rate():1))){
+   if(playback.active()){
+    if(!playback.advancing())break;
+    playback.tick();
+   }else{
+    const render=!clock.due(module._th05_frame_seconds());
+    touch.tick(render);
+    if(!module._th05_tick(+render))throw Error('TH05 game frame failed');
+    // The tick itself can release fast-forward. Show the last skipped draw
+    // without spending the accelerated balance on another game step.
+    if(batch&&!accelerated()){
+     clock.endBatch();
+     if(!render&&module._th05_alive()&&!module._th05_draw())throw Error('TH05 game draw failed');
+    }
+   }
+   audio.pump();steps++;
+  }
   playback.update(time);
   if(!module._th05_alive()){void finish();return;}
   if(presentation.fresh(time,options.limitPresentationTo60!==false,steps,module._th05_frame_seconds()/(playback.active()?playback.rate():1))){module._th05_present();healthFrames++;}

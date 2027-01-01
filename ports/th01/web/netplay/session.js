@@ -13,8 +13,8 @@ const ROLES=['host','guest','guest2'],TICK=1000*440/24830;
 const HASH_INTERVAL=120,HASH_WINDOW=2*HASH_INTERVAL,DISCONNECT_GRACE=10000;
 const BUFFER_PROBES=5,BUFFER_PROBE_TICK=120,BUFFER_PROBE_TIMEOUT=2500;
 export class NetSession{
-  constructor(identity,room,{canvas,api,status,buttons,render,failure}){
-    Object.assign(this,{identity,room,api,status,buttons,render,failure});
+  constructor(identity,room,{canvas,api,status,buttons,render,failure,observeInput}){
+    Object.assign(this,{identity,room,api,status,buttons,render,failure,observeInput});
     this.roles=ROLES.slice(0,room.settings.players||2);
     this.remotes=this.roles.filter(r=>r!==identity.role);this.links=identity.role==='host'?this.remotes:['host'];
     this.slot=room.seats[identity.role];this.peers=new Map();
@@ -271,7 +271,9 @@ export class NetSession{
     this.pumping=true;
     try{
       const now=performance.now();
-      if(now-this.lastAdvance>30000)throw Error('等待队友输入超过 30 秒，请重开房间');
+      // An authorized room can wait for input, but a missing state check
+      // still uses the original timeout.
+      if((!this.observeInput||this.waitKind==='hash')&&now-this.lastAdvance>30000)throw Error('等待队友输入超过 30 秒，请重开房间');
       this.recordWait(now);
       this.waitKind=null;
       let budget=4,progressed=false;const started=performance.now();
@@ -279,6 +281,7 @@ export class NetSession{
         if(this.queue.dirty!==null)return;
         const prefix=Math.min(this.queue.frame,this.queue.confirmed,this.queue.core.settled);
         if(prefix<=this.confirmedPrefix)return;
+        this.observeInput?.(false);
         this.confirmedPrefix=prefix;this.recorder.confirm(prefix,false);this.game.confirm?.(prefix);
         for(const [frame,checksum] of this.pendingHashes)if(frame<=prefix){this.pendingHashes.delete(frame);this.hashes.set(frame,checksum);this.send(checksum);this.checkHashes();}
         this.queue.prune();
@@ -299,9 +302,15 @@ export class NetSession{
           const packet=this.queue.capture(document.hidden?0:this.buttons());if(packet)this.send(packet);
         }
         this.waitHash=this.queue.frame-this.lastHash>=HASH_WINDOW;
-        if(this.waitHash){this.waitKind='hash';this.nextTick=Math.max(this.nextTick,now);break;}
+        if(this.waitHash){
+          this.observeInput?.(false);
+          this.waitKind='hash';this.nextTick=Math.max(this.nextTick,now);break;
+        }
         const inputs=this.queue.peek();
-        if(!inputs){this.waitKind='input';if(!replay)this.nextTick=Math.max(this.nextTick,now);break;}
+        if(!inputs){
+          this.observeInput?.(true);
+          this.waitKind='input';if(!replay)this.nextTick=Math.max(this.nextTick,now);break;
+        }
         const recordedFrame=this.queue.frame;
         if(this.game.asyncExecution)await this.game.execute(inputs,recordedFrame,this.queue.rollback&&recordedFrame>=this.queue.confirmed);else this.game.step(inputs);
         if(this.closed)return;
@@ -314,6 +323,8 @@ export class NetSession{
         if(nativeState&&!nativeState.menu)this.sawGameplay=true;
         if(this.sawGameplay&&nativeState?.menu===1&&this.queue.frame<=this.queue.confirmed){this.fail(Error('已返回标题，本局结束。'),false);return;}
         this.lastAdvance=performance.now();
+        // Replaying a later correction need not resolve the first missing row.
+        if(!replay&&this.queue.frame>this.confirmedPrefix)this.observeInput?.(false,this.lastAdvance);
         if(replay){this.replayedFrames++;if(this.queue.frame>=this.replayUntil)this.replayUntil=null;}
         else{this.nextTick+=TICK;if(this.nextTick<now-4*TICK)this.nextTick=now;}
       }
@@ -418,6 +429,7 @@ export class NetSession{
   }
   close(){
     if(this.closed)return;this.closed=true;this.running=false;
+    this.observeInput?.(false);
     for(const timer of [this.timer,this.heartbeat,this.bufferTimer])clearInterval(timer);
     for(const timer of [this.connectTimer,this.loadTimer,this.bufferTimeout])clearTimeout(timer);
     this.recorder.finish('联机会话结束');this.game.stop();this.relay?.close();for(const peer of this.peers.values()){clearTimeout(peer.disconnectTimer);peer.disconnectTimer=null;peer.channel?.close();peer.pc?.close();}

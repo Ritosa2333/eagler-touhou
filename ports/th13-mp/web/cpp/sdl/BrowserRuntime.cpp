@@ -58,6 +58,11 @@ extern void (*anm_tick_observer)(const AnmVm&, float);
 EM_JS(void, th13_browser_frame, (int ok, double milliseconds, unsigned ticks), {
     Module["onGameFrame"]?.(ok, milliseconds, ticks);
 });
+#ifdef EAGLER_WEB_ROOM_HUD
+EM_JS(int, th13_browser_room_can_wait, (), {
+    return globalThis.__eaglerRoomHud?.canWaitForPeer === true;
+});
+#endif
 // clang-format on
 // clang-format off
 EM_JS(void, th13_browser_work_frame,
@@ -134,6 +139,9 @@ std::unique_ptr<th13::multiplayer::ReplayArchive> mp_replay_loaded;
 bool mp_playback_pending = false;
 bool mp_started = false;
 bool mp_room_preview = false;
+#ifdef EAGLER_WEB_ROOM_HUD
+bool mp_room_handoff_pending = false;
+#endif
 bool mp_spectator_mode = false;
 std::uint32_t mp_spectator_stage = 0;
 std::uint32_t mp_playback_frame = 0;
@@ -346,6 +354,10 @@ SampledFrame sample_input() {
     bool physical_hosted_keys[256]{};
     std::vector<std::pair<u32, bool>> hosted_edges;
     const bool live_mp_input = multiplayer::session.Simulating();
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
+    const bool room_input = live_mp_input && !mp_spectator_mode && !mp_playback_pending;
+    const bool menu_open = room_input && eagler::overlay::RoomMenuOpen();
+#endif
 #ifdef __EMSCRIPTEN__
     const auto* physical = SDL_GetKeyboardState(nullptr);
 #else
@@ -370,6 +382,10 @@ SampledFrame sample_input() {
             if (key.scan == 28 || key.scan == 156) physical_hosted_keys[13] = true;
         }
         bool hosted = key.hosted;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
+        // A queued gameplay edge must not choose a room action, or vice versa.
+        if (menu_open) key.pending.clear();
+#endif
         if (live_mp_input && !key.pending.empty()) {
             hosted = key.pending.front();
             key.pending.pop_front();
@@ -404,6 +420,26 @@ SampledFrame sample_input() {
     sampled.touch = {touch.motion, touch.x, touch.y};
     if (app->run && app->run->battle.seat_count < 2) app->run->battle.touch = sampled.touch;
     u32 held = keyboard_keys(keys) | pad_keys;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
+    if (room_input) {
+        using Lanes = multiplayer::InputLanes;
+        // Pack the same mapped actions as CaptureLocal. The menu owns all
+        // input while open, and held choices stay blocked until release.
+        const auto buttons = (held & (Lanes::HeldMask | Lanes::Dialogue)) | ((held & 0x100) ? Lanes::Pause : 0) |
+                             ((held & 0x80000) ? Lanes::Confirm : 0) | ((held & 0x200000) ? Lanes::Restart : 0) |
+                             ((held & 0x10000) ? Lanes::Quit : 0);
+        const auto filtered = eagler::overlay::FilterRoomMenuInput(
+            buttons, {16, 32, 64, 128, 1 | Lanes::Confirm, 2 | Lanes::Pause});
+        if (menu_open) {
+            held = 0;
+            sampled.touch = {};
+            gestures.cancel();
+            app->raw_pad_buttons = 0;
+        } else if (filtered != buttons) {
+            held = Lanes::Controls(Netplay::FrameInput(filtered));
+        }
+    }
+#endif
     controls.update(held);
     sampled.held = held;
     sampled.focus = app->replay_active ? false : lost_focus;
@@ -450,7 +486,16 @@ bool poll_mp_session(double now_ms, bool expects_input = true) {
     const bool uninterrupted =
         last_mp_input_poll_ms < 0 || now_ms - last_mp_input_poll_ms < double(interrupted_poll_ms);
     last_mp_input_poll_ms = now_ms;
-    return multiplayer::session.Pump(static_cast<std::uint64_t>(now_ms), expects_input && uninterrupted);
+    auto& session = multiplayer::session;
+#ifdef EAGLER_WEB_ROOM_HUD
+    // A player can start before the launcher hands over the room socket.
+    // Once accepted, losing chat must not cancel an active wait.
+    if (mp_room_handoff_pending && expects_input && session.Simulating() && !session.Spectator() &&
+        !mp_playback_pending && eagler::overlay::RoomHudReady().value_or(false) && th13_browser_room_can_wait() &&
+        session.Runtime().EnableRoomWaiting(session.Setup().session_id))
+        mp_room_handoff_pending = false;
+#endif
+    return session.Pump(static_cast<std::uint64_t>(now_ms), expects_input && uninterrupted);
 }
 
 bool mp_restore_history_root(const multiplayer::SessionSetup& setup, unsigned stage,
@@ -635,6 +680,9 @@ bool mp_tick(float fps, unsigned& simulated, unsigned& attempted, unsigned& roll
         ++simulated;
         return app->present();
     }
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
+    const auto before_capture = multiplayer::session.CaptureFrame();
+#endif
     const auto capture_due_input = [&]() {
         if (!mp_schedule.owed()) return true;
         const bool correcting = multiplayer::session.Correcting();
@@ -656,6 +704,17 @@ bool mp_tick(float fps, unsigned& simulated, unsigned& attempted, unsigned& roll
         return true;
     };
     if (!capture_due_input()) return false;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
+    // A stalled frontier has no new capture. Keep the local menu responsive
+    // without advancing the input clock or consuming queued gameplay edges.
+    if (before_capture == multiplayer::session.CaptureFrame() &&
+        multiplayer::session.Runtime().WaitingForConfirmedInput()) {
+#ifdef EAGLER_WEB_ROOM_HUD
+        poll_input_events();
+#endif
+        if (eagler::overlay::RoomMenuOpen()) sample_input();
+    }
+#endif
     if (app->exiting) return true;
     mp_network_wait = false;
     while (multiplayer::session.Correcting()) {
@@ -849,6 +908,9 @@ bool drive_one_frame(double delta, unsigned source = 0) {
         }
     }
     frame_meter.frame(live_mp ? mp_schedule.take_completed() : executed);
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
+    eagler::overlay::SetWaitingForPeer(live_mp && multiplayer::session.Runtime().WaitingForConfirmedInput());
+#endif
 #ifdef EAGLER_WEB_ROOM_HUD
     std::optional<eagler::overlay::MatchStats> stats;
     if (live_mp && app->run) {
@@ -1371,6 +1433,9 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_configure(const unsigned* words, unsigned count
     if (!th13::multiplayer::session.Configure(words, count)) return 0;
     reset_mp_accumulator();
     mp_started = mp_playback_pending = mp_spectator_mode = mp_recording = false;
+#ifdef EAGLER_WEB_ROOM_HUD
+    mp_room_handoff_pending = false;
+#endif
     mp_recorded_through = 0;
     mp_saved_slot = 0;
     mp_saved_name.clear();
@@ -1382,8 +1447,12 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_configure(const unsigned* words, unsigned count
 }
 
 EMSCRIPTEN_KEEPALIVE int th13_mp_connect(const char* relay_url) {
-    if (!relay_url) return 0;
-    return th13::multiplayer::session.Connect(relay_url) ? 1 : 0;
+    auto& session = th13::multiplayer::session;
+    if (!relay_url || !session.Connect(relay_url)) return 0;
+#ifdef EAGLER_WEB_ROOM_HUD
+    th13::sdl::mp_room_handoff_pending = session.Runtime().PrepareRoomWaiting(session.Setup().session_id);
+#endif
+    return 1;
 }
 
 EMSCRIPTEN_KEEPALIVE int th13_mp_spectator_connect(const char* relay_url, const char* id) {
@@ -2323,8 +2392,9 @@ EMSCRIPTEN_KEEPALIVE int th13_debug_frame_present(unsigned present) {
     }
     const double begin = host_now();
     app->graphics.backend.defer = true;
-    const bool ok = sample_and_tick();
+    bool ok = sample_and_tick();
     if (present) app->graphics.backend.commit();
+    if (app->graphics.backend.error()[0]) ok = false;
     app->graphics.backend.defer = false;
     {
 #ifndef __EMSCRIPTEN__

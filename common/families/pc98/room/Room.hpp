@@ -32,7 +32,7 @@ public:
     static int PrintGeneration(unsigned title,const char* target);
     // Parse and verify the launch before touching SDL, content or save files.
     // A local game succeeds with no room and needs no Runtime package.
-    static bool Prepare(const Options&,unsigned title,const char* target,std::unique_ptr<Room>&);
+    static bool Prepare(Options&,unsigned title,const char* target,std::unique_ptr<Room>&);
     void Connect();
     const RoomRules& Rules() const;
     bool Advance(RoomGame& game,std::uint64_t input,const Input& controls);

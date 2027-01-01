@@ -712,8 +712,9 @@ EMSCRIPTEN_KEEPALIVE int th13_debug_frame_present(unsigned present) {
     }
     const double begin = emscripten_get_now();
     app->graphics.backend.defer = true;
-    const bool ok = sample_and_tick();
+    bool ok = sample_and_tick();
     if (present) app->graphics.backend.commit();
+    if (app->graphics.backend.error()[0]) ok = false;
     app->graphics.backend.defer = false;
     app->audio_device.pump();
     th13_browser_frame(ok ? 1 : 0, emscripten_get_now() - begin, 1);

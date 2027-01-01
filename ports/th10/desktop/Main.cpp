@@ -349,8 +349,13 @@ bool toggle_fullscreen(){
     static eagler::presentation::SdlFullscreen mode;
     auto* window=SDL_GL_GetCurrentWindow();
     mode.Remember(window);
-    if(mode.Toggle(window)==eagler::presentation::SdlFullscreen::Change::Failed ||
-       !SDL_SyncWindow(window))return false;
+    if(mode.Toggle(window)==eagler::presentation::SdlFullscreen::Change::Failed)return false;
+    // A sync timeout can leave SDL's last error untouched.
+    SDL_ClearError();
+    if(!SDL_SyncWindow(window)){
+        if(!*SDL_GetError())SDL_SetError("Timed out waiting for fullscreen change");
+        return false;
+    }
     return eagler::presentation::ConfigureSwapSynchronization(
         options.no_vsync||(!options.replay.empty()&&!options.pace_replay));
 }
@@ -496,7 +501,8 @@ int main(int argc,char** argv){
                                                 was_playing&&active_gameplay(*app)&&stage==app->state.game.stage);
 #endif
             const bool presented=sdl_stats()->presentations!=presented_before;
-            if(presented)launch.Presented();
+            // A close consumed during input can still leave a final draw to swap.
+            if(presented&&!stopping)launch.Presented();
             if(recording&&(presented||!alive||stopping)){
                 const auto work=SDL_GetTicksNS()-before;
                 bool active=was_playing&&active_gameplay(*app)&&stage==app->state.game.stage;

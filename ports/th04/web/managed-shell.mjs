@@ -1,4 +1,5 @@
 import {setManagedBgmVersion} from './bgm-version.js';
+import {bindRoomWait} from './pc98-room-wait.mjs';
 import {mountGameFps} from './pc98-game-fps.mjs';
 import {ManagedContent,installManagedWorkers} from './managed-data.mjs';
 import {managedInput} from './managed-input.mjs';
@@ -61,7 +62,10 @@ async function command(message){
       }
       preview?.stop();launchSerial=message.launchSerial??0;firstFrame=false;launched=true;
       api=multiplayer&&options.netplaySpectator?(await import('./pc98-managed-spectator.mjs')).createManagedSpectator('04',emit,{audioSource:'version',liveDelayMs:1200,delayOnSeek:true}):playerApi;
-      try{await api.start({options,music,language});}catch(error){launched=false;await api.stop();throw error;}
+      try{
+        if(multiplayer&&!options.netplaySpectator)bindRoomWait(options,message,emit);
+        await api.start({options,music,language});
+      }catch(error){launched=false;await api.stop();throw error;}
       emit({event:'runtime-info',renderer:'DOSBox-X / PC-98',architecture:'wasm',version:'pc98-managed-preview/1'});return {};
     case 'network-cancel':await api.files({command:'sync'});input.clear();preview?.stop();await api.stop();launched=false;emit({event:'exit',code:0});return {};
     case 'list':case 'read':case 'write':case 'remove':case 'sync':return api.files(message);

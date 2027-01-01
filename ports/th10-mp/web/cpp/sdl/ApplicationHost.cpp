@@ -4,6 +4,7 @@
 #include <eagler/wasm/Export.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
 #include "../platform/Application.hpp"
+#include "../platform/FrameTiming.hpp"
 #include <SDL3/SDL.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -256,7 +257,8 @@ bool frame(double timestamp,void* epoch){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(raf_guard.enabled())guarded_clock_ready=false;
 #endif
-    const double now=timestamp/1000.,delta=last<0?0:std::max(0.,now-last);last=now;callback_begin=host_clock_ms();
+    const double delta=th10::browser::frame_elapsed(timestamp,last);
+    callback_begin=host_clock_ms();
     CallbackTiming timing(callback_begin,epoch);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     LiveMotionCallback motion_observation(application);

@@ -23,6 +23,7 @@ for (const multiplayer of [false, true]) {
       'portable/locales.json', 'portable/LocalizationTable.inc', 'portable/Platform.hpp', 'scripts/build-eagler.mjs',
       'scripts/generate-locales.py', 'scripts/generate-audio-layout.mjs', '../../launcher/lib/th05-audio-layout.mjs',
       'resources/audio/original.json', 'web/shell.mjs', '../../common/browser/directory-keyboard.mjs',
+      ...(multiplayer ? [] : ['web/ordinary-frame.mjs', '../../common/browser/ordinary-frame.mjs']),
       '../../common/browser/browser-gamepad-input.hpp', '../../common/include/eagler/input/BrowserGamepad.hpp',
       '../../tools/build/object-compiler.mjs',
     ]) {
@@ -35,6 +36,7 @@ for (const multiplayer of [false, true]) {
     assert.ok(report.compilerFlags.includes('-fexceptions'));
     assert.ok(report.compilerFlags.includes('-include'));
     assert.equal(files.some(path => path.includes('/netplay/')), multiplayer);
+    assert.equal(files.includes('../../common/browser/ordinary-frame.mjs'), !multiplayer);
     assert.equal(files.includes('../../common/include/eagler/input/FrameInput.hpp'), multiplayer);
     assert.equal(files.includes('../../common/include/eagler/netplay/FrameDriver.hpp'), multiplayer);
     assert.ok(!files.includes('../../common/include/eagler/netplay/AdonisConnection.hpp'));

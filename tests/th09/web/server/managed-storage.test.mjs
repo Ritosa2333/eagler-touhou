@@ -73,17 +73,22 @@ async function openRuntime(directory, indexedDB, mode, saveFlags = [], {effects 
   };
   const core = {FS, IDBFS, HEAPU8: new Uint8Array(2048),
     _eagler_room_hud_buffer: () => 0,
+    _th09_room_preview: () => 1,
     _th09_file_buffer: () => 8, _th09_file_valid: () => 1,
     _th09_keys_clear() {}, _th09_loop_pause() {}};
   const element = {addEventListener() {}, focus() {}};
   const packaged = file => import(pathToFileURL(join(directory, file)));
-  const {createRoomHudBridge} = await packaged('room-hud-bridge.mjs');
+  const {bindWebGLPresentation} = await packaged('webgl-presentation.mjs');
   const {exportReplayName, importReplayName} = await packaged('motion-replay.mjs');
   const {createBrowserKeyboard} = await packaged('directory-keyboard.mjs');
   const {createAutoReplay} = await packaged('auto-replay.mjs');
   const {loadTemporarySave, roomSaveBackend, soloSaveBackend} = await packaged('save-sync.mjs');
   const context = {
-    createRoomHudBridge, loadTemporarySave, roomSaveBackend, soloSaveBackend, indexedDB,
+    bindWebGLPresentation, loadTemporarySave, roomSaveBackend, soloSaveBackend, indexedDB,
+    loadModule(file) {
+      assert.equal(mode, 'multiplayer', 'ordinary save mount must not load a room module');
+      return packaged(file);
+    },
     console, URLSearchParams, Uint8Array, ArrayBuffer, TextDecoder, performance,
     exportReplayName, importReplayName, createBrowserKeyboard, createAutoReplay, scanCodes: {},
     createModule: async () => {effects.push('module'); return core;},
@@ -98,7 +103,8 @@ async function openRuntime(directory, indexedDB, mode, saveFlags = [], {effects 
   context.window.document = context.document;
   context.document.defaultView = context.window;
   context.window.frameElement = {isConnected: true, contentWindow: context.window, contentDocument: context.document};
-  const source = (await readFile(join(directory, 'shell.mjs'), 'utf8')).replace(/^import .*;\r?\n/gm, '').replace(/^export (?=const temporarySaveVersion\b)/m, '');
+  const source = (await readFile(join(directory, 'shell.mjs'), 'utf8')).replace(/^import .*;\r?\n/gm, '').replace(/^export (?=const temporarySaveVersion\b)/m, '')
+    .replace(/\bimport\(/g, 'loadModule(');
   const command = await vm.runInNewContext('(async()=>{\n' + source + '\nawait initialized; return command;})()', context);
   return {command, FS, mount, links, ready};
 }

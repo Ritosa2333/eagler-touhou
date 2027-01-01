@@ -71,7 +71,18 @@ function key(code,down,source='host'){
 }
 function clearKeyboard(){const codes=new Set(keys.values());keys.clear();input.clear();for(const code of codes)core?._th12_host_key(code,0);core?._th12_host_clear(0);}
 const pendingPracticePointers=new Map();
-function cancelTouch(){core?._eagler_room_hud_cancel_touch?.();pendingPracticePointers.clear();touch.cancel();core?._th12_host_controls(0,0,0,0);core?._th12_host_clear(1);}
+function cancelTouch(id){
+  if(id!==undefined){
+    // The prompt can consume input that started in the game. Release the id in both layers.
+    core?._eagler_room_hud_touch?.(3,id,0,0);
+    core?._th12_host_pointer(3,id,0,0,0);
+    pendingPracticePointers.delete(id);
+    touch.release(id,true);
+    return;
+  }
+  core?._eagler_room_hud_cancel_touch?.();
+  pendingPracticePointers.clear();touch.cancel();core?._th12_host_controls(0,0,0,0);core?._th12_host_clear(1);
+}
 function stringAt(pointer){return core.UTF8ToString(pointer);}
 
 function beforeFrame(){
@@ -136,7 +147,8 @@ function syncRuntime(saveReplay=true,incremental=false){
 function practicePointer(message){
   if(!core)return false;
   const type=({down:0,move:1,up:2,cancel:3})[message.type]??3,id=message.id??0;
-  if(roomHud?.active&&core._eagler_room_hud_touch(type,id,message.x/640,message.y/480))return true;
+  // A dropped chat socket can leave the local wait prompt on screen.
+  if(core._eagler_room_hud_touch?.(type,id,message.x/640,message.y/480))return true;
   if(type===0)pendingPracticePointers.delete(id);
   const route=core._th12_host_pointer(type,id,message.x,message.y,Number(message.pointerType==='mouse'));
   if(route===2&&type===0)pendingPracticePointers.set(id,{...message});
@@ -158,9 +170,12 @@ async function configure(settings){
   }
   if(settings.language!=='ja'&&!assets.fonts.has('/unifont.otf'))throw Error('语言字体尚未安装');
   if(core&&localization&&localization.language!==settings.language)throw Error('切换语言需要重新打开多人入口');
+  // The SDL renderer is allocated once, before a retained room can launch.
+  const renderScale=settings.options.renderScale??options.renderScale;
+  if(core&&(renderScale??1)!==(options.renderScale??1))throw Error('切换渲染倍率需要重新打开多人入口');
   if(!core){localization?.deactivate();localization=(await prepareLocalization({language:settings.language,manifest:pack?.manifest,readFile:path=>installed.get(path),fontReady:Promise.resolve()})).activate();
   }
-  assets.localization=localization;options=settings.options;music=settings.music;touch.configure(options);if(core){core.eaglerOptions=options;core._th12_host_music_mode(Number(options.oggDecodeMode==='full'));core._th12_host_options(Number(options.limitPresentationTo60!==false),Number(!!(options.alwaysHitbox||options.touchAlwaysHitbox)),0,0,Number(music!=='none'));}
+  assets.localization=localization;options={...settings.options,renderScale};music=settings.music;touch.configure(options);if(core){core.eaglerOptions=options;core._th12_host_music_mode(Number(options.oggDecodeMode==='full'));core._th12_host_options(Number(options.limitPresentationTo60!==false),Number(!!(options.alwaysHitbox||options.touchAlwaysHitbox)),0,0,Number(music!=='none'));}
 }
 async function playback(message){
   await initializeNative();
@@ -190,11 +205,17 @@ async function stage(stage,loadout,storyLoadout,replayDifficulty){
   await waitReady();
 }
 async function prepareRoom(){await initializeNative();await waitReady();return {presented:true};}
-function returnRoom(){
+function returnRoom(message){
+  const leave=message?.leaveRun===true;
+  // The retained document can already be playing a different launch.
+  if(leave&&(!launched||terminated||!Number.isSafeInteger(launchSerial)||launchSerial<1||message.launchSerial!==launchSerial))
+    throw Error('本次离开请求所属的对局已结束');
   if(returning)return returning;
   launchAttempt++;
   returning=(async()=>{
     if(initializing)await initializing;
+    if(leave&&options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer)
+      globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
     roomHud?.close();
     const saved=multiplayer?.save({force:true});multiplayer?.stop();launched=false;firstFrame=false;
     await saved;
@@ -251,7 +272,9 @@ async function bootNative(){
       // player immediately leaves the native replay menu.
       if(path.startsWith('/savesth12/replay/'))void syncRuntime(false,true).catch(fail);
     };
-    const exitCode=core.callMain(['--data-dir','/game','--save-dir','/savesth12']);
+    const args=['--data-dir','/game','--save-dir','/savesth12'];
+    if(options.renderScale!==undefined)args.push('--render-scale',String(options.renderScale));
+    const exitCode=core.callMain(args);
     if(terminated||exitCode)throw sdlStopError(exitCode??1,lastFailure,{source:'call-main'},{started:false,logs:startupLog});
     canvas.focus();
     for(const n of new Set(keys.values()))core._th12_host_key(n,1);

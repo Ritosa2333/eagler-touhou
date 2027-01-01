@@ -11,13 +11,17 @@ test('two managed seats paint local selection only at the shared fence, restart,
   const window=new EventTarget(),document=Object.assign(new EventTarget(),{hidden:false,hasFocus:()=>false,body:{}});
   const frames=new Map(),timers=new Map(),life=new AbortController(),queues=[[],[]],packets=[],results=[[],[]],archives=[[],[]],saveMenus=[[],[]],errors=[],displays=[[],[]],inputs=[[],[]];
   let id=0,time=0,peerReturned=false,pollAfterReturn=0;
+  t.mock.method(performance,'now',()=>time);
   for(const [name,value] of Object.entries({window,document,requestAnimationFrame:fn=>(frames.set(++id,fn),id),cancelAnimationFrame:id=>frames.delete(id),setTimeout:fn=>(timers.set(++id,fn),id),clearTimeout:id=>timers.delete(id)})){
     const descriptor=Object.getOwnPropertyDescriptor(globalThis,name);Object.defineProperty(globalThis,name,{configurable:true,value});
     t.after(()=>{if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];});
   }
   t.after(()=>life.abort());
-  const requests=[];
-  const canvases=[{},{}],runs=await Promise.all([0,1].map(seat=>launchManagedRun({createTimeline,room:{role:'player',rules,seat,restartVote:seat===1},onStatus:value=>{if(value.netplayRestartRequested)requests.push(seat);},build,canvas:canvases[seat],signal:life.signal,
+  const requests=[],waiting=[];
+  const canvases=[{},{}],runs=await Promise.all([0,1].map(seat=>launchManagedRun({createTimeline,launchSerial:17,room:{role:'player',rules,seat,restartVote:seat===1},onStatus:value=>{
+      if(value.netplayRestartRequested)requests.push(seat);
+      if('netplayInputWaiting' in value)waiting.push([seat,value.launchSerial,value.netplayInputWaiting]);
+    },build,canvas:canvases[seat],signal:life.signal,
     async openReplaySave(bytes,{gameOver,signal}){
       assert.equal(gameOver,false);const tape=await readMultiplayerReplay(bytes,build);
       saveMenus[seat].push(tape);let done=false;
@@ -37,8 +41,27 @@ test('two managed seats paint local selection only at the shared fence, restart,
   function local(code,down,target){const e=new Event(down?'keydown':'keyup',{cancelable:true});for(const [k,v] of Object.entries({code,target,isTrusted:true,repeat:false}))Object.defineProperty(e,k,{value:v});window.dispatchEvent(e);return e.defaultPrevented;}
   try{
     await until(()=>last(0)?.frame>=2&&last(1)?.frame>=2,'ready');
+    // Keep drawing with the link open, but hold both seats' packets.
+    const paintFor=count=>{for(let i=0;i<count;i++)paint();};
+    paintFor(120);
+    document.hidden=true;document.dispatchEvent(new Event('visibilitychange'));
+    time+=20000;
+    document.hidden=false;document.dispatchEvent(new Event('visibilitychange'));
+    paintFor(885);
+    assert.deepEqual(waiting,[],'no prompt before 15 seconds');
+    paintFor(80);
+    assert.deepEqual(waiting,[[0,17,true],[1,17,true]],'one report per stalled player, tagged with the launcher serial');
+    const oldFrame=last(0).frame;
+    await until(()=>last(0).frame>oldFrame&&last(1).frame>oldFrame,'inputs delivered');
+    assert.deepEqual(waiting.splice(0),[[0,17,true],[1,17,true],[0,17,false],[1,17,false]]);
     assert.ok(local('Escape',true,canvases[0]));key(0,'Escape',true);paint();assert.equal(last(0).menu,null,'no private pause pending peer');
+    paintFor(1875); // Hold the pause offer in flight past 30 seconds.
+    for(const seat of [0,1])assert.deepEqual(waiting.filter(row=>row[0]===seat),[[seat,17,true]]);
     await until(()=>last(0).menu&&last(1).menu,'confirmed pause did not reach either canvas');
+    for(const seat of [0,1])assert.deepEqual(waiting.filter(row=>row[0]===seat),[[seat,17,true],[seat,17,false]]);
+    waiting.length=0;
+    paintFor(965);
+    assert.deepEqual(waiting,[],'an agreed pause is not missing input');
     key(1,'KeyR',true);key(1,'KeyR',true,true);key(1,'KeyR',false);
     assert.deepEqual(requests,[1],'hosted R requests one Relay vote and leaves the native pause menu intact');
     const frame=last(0).frame;assert.equal(last(1).frame,frame);key(0,'Escape',true,true);key(0,'Escape',false);
@@ -48,11 +71,14 @@ test('two managed seats paint local selection only at the shared fence, restart,
     tap(0,'KeyR');await until(()=>last(0).menu?.confirm,'R must wait for shared pause / Yes');assert.ok(!packets.some(p=>p.action==='restart'));tap(0,'ArrowUp');tap(0,'Enter');
     await until(()=>last(0).epoch===2&&last(1).epoch===2&&last(0).frame>=1,'new epoch');assert.ok(archives.every(a=>a.length===1));assert.ok(results.flat().every(r=>!r.result&&!r.replayBytes),'restart is not a result');
     tap(1,'Escape');await until(()=>last(1).menu?.selection==='resume','fresh menu');tap(1,'ArrowDown');tap(1,'ArrowDown');tap(1,'Enter');tap(1,'ArrowDown');tap(1,'Enter');
+    time+=31000; // Keep waiting for the last peer after explicitly confirming the exit.
     await until(()=>results.every(r=>r.at(-1)?.result==='left'),'sealed local results');
     for(const list of results){const {epoch,replayBytes}=list.at(-1),tape=await readMultiplayerReplay(replayBytes,build);assert.equal(epoch,2);assert.equal(tape.header.rules.epoch,2);assert.equal(tape.status().end,'left');}
     await until(()=>last(1).menu?.replaySave?.phase===1,'in-game save slot menu did not open for the requester');
     assert.equal(saveMenus[0].length,0);assert.equal(saveMenus[1].length,1);
     assert.equal(last(0).menu,null);assert.equal(last(1).frame,last(0).frame,'no new native frames are played in the save menu');
+    paintFor(965);
+    assert.deepEqual(waiting,[],'a sealed match cannot request a wait prompt');
     peerReturned=true;await network();paint();assert.equal(pollAfterReturn,1);
     assert.equal(last(1).menu?.replaySave?.phase,1,'one player returning must not close a teammate’s sealed replay menu');
     tap(1,'Escape');await until(()=>!last(1).menu,'cancel returns to the sealed result without saving');

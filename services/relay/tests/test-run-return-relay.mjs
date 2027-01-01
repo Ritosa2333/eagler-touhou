@@ -86,6 +86,10 @@ try {
     assert.equal((await probe(players[0])).phase,'running','invalid, observer and unseated reporters cannot release the room');
     send(players[0],{type:'run-returned',serial:1});send(players[0],{type:'run-returned',serial:1});
     await barrier(players[0]);assert.equal((await probe(players[0])).phase,'running','one player and its duplicates do not count as two');
+    send(players[0], {type:'run-abandon', roomInstance:latest(players[0]).roomInstance, serial:1, id:'late'});
+    await barrier(players[0]);
+    assert.equal(players[0].messages.some(m => m.type === 'run-abandon-result'), false);
+    assert.equal((await probe(players[0])).abandonedBy, undefined, 'a returned seat cannot end the team run');
     // A public lobby ID cannot be resumed with a replacement private member.
     const replaced=connect(room,{lobby:`return_${count}_1`,member:`replacement_member_${count}`});
     const [replacedCode]=await once(replaced.ws,'close');assert.equal(replacedCode,1008);
@@ -116,6 +120,84 @@ try {
     for(let seat=1;seat<count;seat++)send(players[seat],{type:'run-returned',serial:2});
     await players[0].wait(m=>m.room?.phase==='lobby'&&m.room.startSerial===2);
     console.log(`PASS ${count} players: all-seat logical return, serial/member negative controls, Ready preservation and old transport/history retention`);
+    if (count !== 3) continue;
+    // Missing inputs can outlive a lobby or signaling socket. Only a
+    // deliberate request by a current player ends this serial for everyone.
+    const roomInstance = latest(players[0]).roomInstance;
+    const abandon = {type:'run-abandon', roomInstance, serial:3, id:'confirm-1'};
+    const receipt = m => m.type === 'run-abandon-result';
+    const departure = m => m.type === 'peer-disconnected';
+    const resume = seat => Object.assign(connect(room, {
+      lobby:`return_3_${seat}`, member:`return_member_3_${seat}`,
+    }), {seat});
+    const openSignal = player => connect(room, {
+      run:3, players:3, player, member:`return_member_3_${player}`, signal:1,
+    });
+    await readyAll(players);
+    await start(players,3);
+    send(players[1], abandon);
+    await barrier(players[1]);
+    const rtc = players.map((_, seat) => openSignal(seat));
+    await Promise.all(rtc.map(client => client.wait(m => m.type === 'peers')));
+    for (const client of rtc) send(client, {type:'rtc-ready'});
+    await Promise.all(rtc.map(client => client.wait(m => m.type === 'route' && m.mode === 'rtc')));
+    for (const changes of [{serial:2}, {serial:'3'}, {roomInstance:room}, {seat:0}, {id:1}, {id:''}, {id:'x'.repeat(65)}])
+      send(players[1], {...abandon, ...changes});
+    for (const client of [observer, outsider]) send(client, {...abandon, seat:1});
+    await Promise.all([players[1], observer, outsider].map(barrier));
+    assert.ok([players[1], observer, outsider].every(c => !c.messages.some(receipt)));
+    send(players[0], {type:'restart-request', serial:3});
+    await players[1].wait(m => m.room?.startSerial === 3 && m.room.restartVote?.status === 'voting');
+    const close = async client => {
+      const done = once(client.ws, 'close');
+      client.ws.close(1001);
+      await done;
+    };
+    await close(rtc[2]);
+    await close(players[2]);
+    await barrier(players[1]);
+    assert.equal(latest(players[1]).abandonedBy, undefined);
+    send(players[1], abandon);
+    await barrier(players[1]);
+    const result = {...abandon, type:'run-abandon-result', ok:true, seat:1};
+    assert.deepEqual(players[1].messages.filter(receipt), [result]);
+    await rtc[0].wait(departure);
+    const ended = (await players[0].wait(m => m.room?.abandonedBy === 1)).room;
+    assert.equal(ended.phase, 'running');
+    assert.equal(ended.restartAvailable, false);
+    // Ignore the first receipt and retry from the same seat on a new socket.
+    await close(players[1]);
+    for (const seat of [1,2]) {
+      players[seat] = resume(seat);
+      const current = await players[seat].wait(m => m.type === 'state');
+      assert.equal(current.roomDirectory.runAbandon, true);
+      assert.equal(current.room.abandonedBy, 1);
+    }
+    send(players[1], abandon);
+    assert.deepEqual(await players[1].wait(receipt), result);
+    send(players[0], {...abandon, id:'confirm-2'});
+    assert.deepEqual(await players[0].wait(receipt), {...result, id:'confirm-2'});
+    for (const client of rtc.slice(0,2)) send(client, {type:'peer-disconnected'});
+    await Promise.all(rtc.slice(0,2).map(barrier));
+    assert.deepEqual(rtc[0].messages.filter(departure), [{type:'peer-disconnected', from:1}]);
+    assert.equal(rtc[1].messages.some(departure), false);
+    const late = openSignal(2);
+    assert.deepEqual(await late.wait(departure), {type:'peer-disconnected', from:1});
+    assert.equal(late.messages.some(m => m.type === 'peers'), false);
+    for (const client of rtc.slice(0,2)) await close(client);
+    await players[0].wait(m => m.room?.phase === 'lobby' && m.room.startSerial === 3);
+    const retired = openSignal(2);
+    assert.deepEqual(await retired.wait(departure), {type:'peer-disconnected', from:1});
+    send(players[1], abandon);
+    await barrier(players[1]);
+    assert.deepEqual(players[1].messages.filter(receipt), [result,result]);
+    await readyAll(players);
+    await start(players,4);
+    send(players[0], abandon);
+    await barrier(players[0]);
+    assert.equal(latest(players[0]).abandonedBy, undefined);
+    assert.equal(players[0].messages.some(receipt), false);
+    console.log('PASS explicit three-seat abandonment, receipt retry, signaling replay and next-run isolation');
   }
 } finally {
   for(const socket of sockets)if(socket.readyState<2)socket.terminate();

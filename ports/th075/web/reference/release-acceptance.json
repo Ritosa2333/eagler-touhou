@@ -210,7 +210,7 @@
   },
   "headerHashes": {
     "portable/sdl/AssetPixelFormat.hpp": "5653937bc3857013326a95420effa3d1200469a48a65303cb2915772086cb894",
-    "portable/sdl/FrameCadence.hpp": "1b2a610ac172de2089b4cd6551e88b04d36fb4030da93526a4442cefa8cdbed8",
+    "portable/sdl/FrameCadence.hpp": "ae4496fab60081af49e20d4d94e898ea383ace8d011deaebc4ae0f38f80b93ce",
     "portable/sdl/GraphicsState.hpp": "e11ee01c47ef4cea3cd64eff069cd8bd1f4cfb8f761982f9769626dc62ba5a6b",
     "portable/sdl/LegacyGraphics.hpp": "e604d1e07504fc2b1633c54359be8a3243488cc94c44ab0a4d1e95e6a502f897",
     "portable/sdl/RenderCommands.hpp": "0e0e53d13c2b56b90b09e1ed83088dd43a7b658d72359b3c7c5ea2058c85f5c4",

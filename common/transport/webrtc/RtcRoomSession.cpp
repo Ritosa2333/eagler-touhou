@@ -82,6 +82,7 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
     bool adaptiveActive = false;
     bool replacementRequested = false;
     bool waitForRetry = false, failureReported = false;
+    bool waitForReconnect = false, interruptedReplacement = false;
     unsigned generation = 0;
     IceTraffic outgoingIce, incomingIce;
     Clock::time_point iceStarted{}, firstRemoteSdp{}, firstLocalSdp{};
@@ -107,7 +108,8 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
             send({{"type", "rtc-replace-failed"}, {"generation", generation}});
         }
         // Only the relay can authorize another attempt for both seats.
-        // A closed signaling socket still ends an in-progress replacement.
+        // A closed signaling socket is handled after draining its messages.
+        if (waitForRetry && socket->IsClosed()) return;
         if (!waitForRetry || !socket->IsOpen()) {
             error = "WebRTC transport replacement failed";
             return;
@@ -188,6 +190,9 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
 
     void receiveRtc(const Json &message, const std::string &type, const std::atomic_bool *cancelled)
     {
+        // A restored socket must wait for the relay's next generation. Old
+        // setup messages cannot bring back the interrupted data path.
+        if (interruptedReplacement && type != "rtc-replacing" && type != "rtc-replace-failed") return;
         if (type == "peers") {
             if (route && message.value("route", Json(nullptr)) != "rtc") {
                 error = "The room no longer owns this WebRTC connection";
@@ -280,19 +285,26 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
         } else if (type == "rtc-replacing" && route && replaceCapable && message.value("generation", 0u) == generation + 1) {
             ++generation;
             replacing = true;
-            replacementRequested = failureReported = false;
-            waitForRetry = waitOnInputLoss && count == 2 && message.value("rtcWait", false);
+            replacementRequested = failureReported = interruptedReplacement = false;
+            waitForRetry = waitOnInputLoss && message.value("rtcWait", false);
+            waitForReconnect = waitForRetry && count == 3 && message.contains("rtcWaitReconnect") &&
+                               message["rtcWaitReconnect"] == true;
+            nextSignalAttempt = {};
+            signalRetry = std::chrono::milliseconds(500);
             ready = false;
             deadline = Clock::now() + std::chrono::seconds(17);
             std::fprintf(stderr, "Replacing WebRTC transport (generation %u)\n", generation);
             retireTransport(std::move(transport), std::move(adaptive));
         } else if (type == "rtc-replace" && replacing && !transport && message.value("generation", 0u) == generation) {
             if (replacementRequested || failureReported) return;
-            waitForRetry |= waitOnInputLoss && count == 2 && message.value("rtcWait", false);
+            waitForRetry |= waitOnInputLoss && message.value("rtcWait", false);
             if (message.contains("iceServers")) iceServers = message.at("iceServers");
             if (message.contains("fallbackIceServers")) fallbackIceServers = message.at("fallbackIceServers");
             createTransport(message, cancelled);
-            if (transport) transport->AddPeer(1 - player);
+            if (transport) {
+                for (std::uint8_t seat = 0; seat < count; ++seat)
+                    if (seat != player) transport->AddPeer(seat);
+            }
         } else if (type == "rtc-replaced" && replacing && ready && message.value("generation", 0u) == generation) {
             replacing = waitForRetry = false;
             std::fprintf(stderr, "WebRTC transport restored (generation %u)\n", generation);
@@ -324,6 +336,29 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
     void pumpRoute() override
     {
         auto &state = *this;
+        // A suspended player may lose a confirmed departure or interrupt
+        // an unfinished replacement. Only a relay with all three players'
+        // consent can resume an interrupted replacement.
+        if (state.replacing && state.waitForRetry && !state.replacementRequested &&
+            (state.interruptedReplacement || state.socket->IsClosed())) {
+            if (state.waitForReconnect) {
+                if (!state.interruptedReplacement) {
+                    state.interruptedReplacement = true;
+                    state.ready = false;
+                    state.retireTransport(std::move(state.transport), std::move(state.adaptive));
+                }
+                state.reconnectSignal();
+                return;
+            }
+            // Earlier relays only repeat an already confirmed departure.
+            if (!state.interruptedReplacement) {
+                state.interruptedReplacement = true;
+                state.deadline = Clock::now() + std::chrono::seconds(1);
+                state.socket->Reconnect();
+            }
+            if (Clock::now() >= state.deadline) state.error = "WebRTC transport replacement failed";
+            return;
+        }
         if (state.route && state.replaceCapable && (!state.replacing || state.replacementRequested))
             state.reconnectSignal();
         if (state.transport && state.socket->IsOpen()) {
@@ -354,8 +389,9 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
                 Json ready{{"type", "rtc-ready"}};
                 if (state.generation) ready["generation"] = state.generation;
                 else {
-                    ready["rtcReplace"] = state.count == 2;
-                    if (state.count == 2 && state.waitOnInputLoss) ready["rtcWait"] = true;
+                    ready["rtcReplace"] = state.count == 2 || (state.count == 3 && state.waitOnInputLoss);
+                    if (state.waitOnInputLoss) ready["rtcWait"] = true;
+                    if (state.waitOnInputLoss && state.count == 3) ready["rtcWaitReconnect"] = true;
                     if (state.adaptiveSwarm && state.adaptive && !state.preferTurn) ready["rtcRouteSurvey"] = true;
                 }
                 if (state.localSwarm) {

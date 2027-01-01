@@ -59,6 +59,7 @@
 #define EMSCRIPTEN_KEEPALIVE
 #endif
 #include "../../../portable/sdl/FrameCadence.hpp"
+#include <eagler/presentation/FrameDeadline.hpp>
 #include "../../../portable/sdl/PresentationCadence.hpp"
 #include "../game/HighRefresh.hpp"
 #include "../../../portable/input/TouchController.hpp"
@@ -935,6 +936,7 @@ touhou::input::TouchState touch_state(){
     if(session.state.replay){s.context=3;return s;}
     const auto& player=*session.battle->player;const auto& p=player.motion.state;
     s.context=session.battle->dialogue&&session.battle->dialogue->active?2:1;s.instance=int(session.state.stage);s.ready=player.state.life_state==1;
+    s.respawning=player.state.life_state==0;
     s.x=p.position.x;s.y=p.position.y;s.fast=float(p.normal_speed)/128;s.slow=float(p.focus_speed)/128;
     s.min_x=-184;s.max_x=184;s.min_y=32;s.max_y=432;return s;
 }
@@ -968,6 +970,14 @@ void touch_event(int type,int id,float x,float y){
 #ifdef EAGLER_NATIVE_TOUCH
     if(eagler::touch::SyncControls(gestures))neutralize_live_touch();
 #endif
+    if(type==3){
+#ifdef TH_ENABLE_THPRAC
+        if(practice_pointers.route(1,id,false))browser::ThpracUi::cancel_pointer();
+#endif
+        practice_pointers.cancel(id);
+        gestures.cancel_pointer(id);
+        return;
+    }
     if(unsigned(type)>2||!std::isfinite(x)||!std::isfinite(y))return;
 #ifdef TH_ENABLE_THPRAC
     // Same normalized direct-touch -> native ImGui bridge as TH08/TH10.
@@ -992,13 +1002,22 @@ void cancel_touch(){
 #endif
     gestures.cancel_transient();neutralize_live_touch();
 }
-void poll_input_events(){
+void poll_input_events([[maybe_unused]] bool room_player=false){
 #ifdef TH11_NATIVE_ROOM
     if(eagler::touch::SetGameState(app.session.state.replay||app.netplay.ReadOnly(),false,false,local_result_menu()))cancel_touch();
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
 #ifndef __EMSCRIPTEN__
         if(!eagler::input::IsGameWindowEvent(event))continue;
+#endif
+#ifdef TH11_NATIVE_ROOM
+        // F9 can be mapped to confirm. A waiting player must still choose
+        // explicitly, even if the prompt was already open.
+        if(room_player&&event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&event.key.scancode==SDL_SCANCODE_F9&&
+           !eagler::overlay::RoomChatCapturesKeyboard()&&eagler::overlay::RequestRoomReturnIfWaiting()){
+            eagler::input::Keyboard().CaptureTextKey(event.key.scancode);
+            continue;
+        }
 #endif
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
         if(eagler::overlay::HandleRoomChatEvent(event))continue;
@@ -1020,6 +1039,10 @@ void poll_input_events(){
 #ifdef __EMSCRIPTEN__
         if(event.type==SDL_EVENT_QUIT){EM_ASM({Module.onTouchExit?.();});continue;}
 #endif
+        if(event.type==SDL_EVENT_FINGER_CANCELED&&eagler::touch::Configured()){
+            if(const int id=eagler::touch::CancelFinger(event.tfinger))touch_event(3,id,0,0);
+            continue;
+        }
         if(eagler::touch::ProcessEvent(event,touch_event,cancel_touch))continue;
         if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){cancel_touch();continue;}
         if(eagler::touch::Configured()&&(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP))continue;
@@ -1033,7 +1056,7 @@ void poll_input_events(){
 #endif
         // Canvas gestures belong to SDL; the host bridge handles only gestures
         // originating outside it. Match TH08/TH10's native finger-event path.
-        if(event.type==SDL_EVENT_FINGER_CANCELED){cancel_touch();continue;}
+        if(event.type==SDL_EVENT_FINGER_CANCELED){touch_event(3,int(event.tfinger.fingerID),0,0);continue;}
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)
             touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
                         int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
@@ -1447,7 +1470,8 @@ EMSCRIPTEN_KEEPALIVE void th11_mp_continue_recovery(unsigned epoch){
 #endif
 static bool display_frame(double time){
     using namespace th11::sdl;
-    const double begin=platform_now_ms(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+    const double begin=platform_now_ms();
+    const double delta=eagler::presentation::SampleDisplayElapsed(time,previous_frame)/1000.;
     // Reset before any exact/rollback tick: every internal pump contributes.
     app.audio.begin_pump_profile_frame();
 #ifdef TH11_MULTIPLAYER
@@ -1770,7 +1794,7 @@ bool run_live(std::vector<FrameSample>& samples,const Room* launch,eagler::netpl
                (!local_results&&app.netplay.Transport().PeerDisconnected()))break;
         }
         pacer.Wait();
-        poll_input_events();
+        poll_input_events(host&&!app.room_preview&&!app.netplay.ReadOnly()&&!app.multiplayer_local_results);
         if(closing)break;
         const auto key=desktop_command;
         desktop_command=SDL_SCANCODE_UNKNOWN;
@@ -1892,12 +1916,14 @@ int run(const Room* launch){
 #ifdef __ANDROID__
     app.graphics.backend.display_timing.SetEnabled(!config.uncapped,config.limit);
     const bool ready=lifecycle.Start();
+    if(ready&&eagler::touch::Configured())SDL_SetHint("EAGLER_ANDROID_CANCEL_POINTER","1");
 #else
     fullscreen.Remember(SDL_GL_GetCurrentWindow());
     const bool ready=true;
 #endif
     const bool ok=ready&&(config.replay.empty()?run_live(samples,launch,host.get()):run_replay(samples));
 #ifdef __ANDROID__
+    SDL_ResetHint("EAGLER_ANDROID_CANCEL_POINTER");
     lifecycle.Stop();
     app.graphics.backend.display_timing.SetEnabled(false);
 #endif

@@ -135,6 +135,7 @@ void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, RoomChatLay
         [routes](unsigned seat, std::int64_t id) {
             return routes && routes->SelectRoute(seat,id);
         },
+        [&host](bool requested) { return host.PollAbandon(requested); },
     },std::move(font),layout);
 }
 }

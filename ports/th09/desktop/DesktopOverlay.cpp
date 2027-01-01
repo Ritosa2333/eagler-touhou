@@ -6,6 +6,7 @@
 
 #include <eagler/overlay/AccountPanel.hpp>
 #include <eagler/overlay/ChatHud.hpp>
+#include <eagler/overlay/RoomChat.hpp>
 #include <eagler/overlay/SdlImGuiOverlay.hpp>
 #include "../web/cpp/sdl/RuntimePath.hpp"
 #include "Host.hpp"
@@ -61,7 +62,7 @@ std::string directPort;
 bool directPage = false;
 constexpr std::array<const char*, 4> startupRouteLabels{"自动", "直连 / NAT4", "Swarm", "TURN"};
 unsigned completed = 0, total = 0;
-bool visible = false, recovering = false, escapeAvailable = false;
+bool visible = false, recovering = false, escapeAvailable = false, escapeConfirmsExit = false;
 bool escapeRequest = false, returnRequest = false, cursorWasVisible = false;
 bool cursorOwned = false, routeSwitchAvailable = false, routeSwitchRequest = false;
 bool rendered = false;
@@ -255,9 +256,11 @@ void drawHud() {
     draw->PushClipRect(canvas.min,canvas.max,true);
     drawConnection(*draw,left,bottom,scale);
     drawMatchStats(*draw,left,scale);
-    if (recovering || escapeAvailable)
+    if ((recovering || escapeAvailable) && !(escapeConfirmsExit && eagler::overlay::RoomAbandonPromptOpen())) {
+        const char* shortcut = escapeConfirmsExit ? "按 Esc 查看退出选项" : "按 Esc 返回标题";
         eagler::overlay::DrawHudText(*draw,{left,canvas.min.y + 17 * scale},hudLabelSize * scale,hudWhite,
-            escapeAvailable ? "按 Esc 返回标题" : "正在重新连接对手…");
+            escapeAvailable ? shortcut : "正在重新连接对手…");
+    }
     draw->PopClipRect();
     if (!routeSwitchText.empty()) {
         ImGui::SetNextWindowPos({left,bottom - 10 * scale},ImGuiCond_Always,{0,1});
@@ -550,7 +553,7 @@ void Close() {
     gameChat.clear();
     completed = total = 0;
     phase = RoomPhase::idle;
-    rendered = recovering = escapeAvailable = escapeRequest = returnRequest = false;
+    rendered = recovering = escapeAvailable = escapeConfirmsExit = escapeRequest = returnRequest = false;
 }
 
 bool ShowLobby() {
@@ -723,10 +726,12 @@ void SetRouteSwitch(const char* from, int fromMs, const char* to, int toMs, bool
 
 bool TakeRouteSwitchRequest() { return std::exchange(routeSwitchRequest, false); }
 
-void SetEscapeAvailable(bool next) {
-    if (escapeAvailable == next) return;
+void SetEscapeAvailable(bool next, bool confirmExit) {
+    if (escapeAvailable == next && escapeConfirmsExit == confirmExit) return;
     escapeAvailable = next;
-    if (next && phase != RoomPhase::idle) SDL_Log("Peer unresponsive: Esc can return to title");
+    escapeConfirmsExit = confirmExit;
+    if (next && phase != RoomPhase::idle)
+        SDL_Log("Peer unresponsive: Esc %s",confirmExit ? "opens the exit prompt" : "can return to title");
 }
 
 bool TakeEscapeRequest() { return std::exchange(escapeRequest,false); }

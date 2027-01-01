@@ -1,0 +1,64 @@
+@layer foundation {
+  .room-input-wait {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 100%;
+    padding: 4px 5px 4px 12px;
+    border: 1px solid var(--kit-control-border);
+    border-radius: 10px;
+    background: var(--kit-card);
+    color: var(--kit-foreground);
+    font: 500 14px/1.35 var(--ui-font);
+  }
+  .room-input-wait [role="status"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .room-input-wait svg { flex: none; width: 17px; height: 17px; color: var(--kit-warning); }
+  .room-input-wait[data-state="failed"] svg { color: var(--kit-destructive); }
+  .room-input-wait button { flex: none; min-width: 44px; min-height: 44px; touch-action: manipulation; }
+  #player.room-workspace .room-input-wait { order: -1; flex: none; align-self: center; }
+  /* The short landscape frame is centered at most 80dvh wide. Keep its controls above the footer. */
+  @media (min-aspect-ratio: 3/2) and (min-width: 480px) {
+    #player.room-workspace[data-workspace-short-landscape] .player-stage { position: relative; }
+    #player.room-workspace[data-workspace-short-landscape] .room-input-wait {
+      position: absolute;
+      top: 0;
+      left: 0;
+      max-width: calc(50% - 40dvh - 8px);
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      padding: 6px;
+    }
+  }
+  /* In fullscreen the game owns the top HUD, center prompt and bottom touch controls. */
+  #player:not(.room-workspace) .room-input-wait {
+    position: absolute;
+    z-index: 39;
+    top: calc(50% - min(23dvh, 17.25vw));
+    left: 50%;
+    transform: translate(-50%, -50%);
+    max-width: calc(100% - 2 * max(12px, env(safe-area-inset-left), env(safe-area-inset-right)));
+  }
+  /* Keep the sides free for the touch controls on a short screen. */
+  @media (orientation: landscape) {
+    #player.touch-enabled:not(.room-workspace) .room-input-wait {
+      max-width: calc(100% - 2 * min(26vw, 132px));
+    }
+  }
+  @media (orientation: landscape) and (max-width: 550px) {
+    #player.touch-enabled:not(.room-workspace) .room-input-wait { gap: 8px; padding-left: 8px; }
+    #player.touch-enabled:not(.room-workspace) .room-input-wait svg { display: none; }
+  }
+  /* In tall portrait views use the space above the centered 4:3 frame, below the two toolbar rows. */
+  @media (min-height: calc(75vw + 348px)) {
+    #player:not(.room-workspace) .room-input-wait { top: calc(50% - 37.5vw - 36px); }
+  }
+}

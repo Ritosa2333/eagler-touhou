@@ -69,19 +69,50 @@ template<class Predicate> void wait(Predicate predicate, const char* message) {
     }
 }
 
-void verifyTlsRejection() {
-    auto collector = std::make_shared<Collector>();
-    rtc::WebSocketServer server(serverConfiguration());
+void collectConnections(rtc::WebSocketServer& server, const std::shared_ptr<Collector>& collector) {
     server.onClient([collector](std::shared_ptr<rtc::WebSocket> socket) {
         auto stream = std::make_shared<Stream>();
         stream->socket = std::move(socket);
         std::lock_guard lock(collector->mutex);
         collector->streams.push_back(std::move(stream));
     });
+}
+
+void verifyTlsRejection() {
+    auto collector = std::make_shared<Collector>();
+    rtc::WebSocketServer server(serverConfiguration());
+    collectConnections(server, collector);
     Netplay::NativeRoomSocket socket(serverUrl(server.port()));
     wait([&] { return socket.IsOpen() || socket.IsClosed(); }, "TLS certificate rejection timed out");
     require(socket.IsClosed() && !socket.IsOpen(), "untrusted TLS connection was accepted");
     std::puts("TLS certificate rejected");
+}
+
+void verifyRoomWaitChoice() {
+    Netplay::NativeStagePeerTransport stage("stage-wait-test");
+    // Reuse the same transport for a launcher room and then a direct session.
+    for (const bool launcher : {true, false}) {
+        auto collector = std::make_shared<Collector>();
+        rtc::WebSocketServer server(serverConfiguration());
+        collectConnections(server, collector);
+        const auto url = serverUrl(server.port());
+        require(launcher ? stage.Connect(url.c_str(), 0, 3, false, Netplay::RoomCapabilities::InteractiveRtc())
+                         : stage.Connect(url.c_str(), 0, 3, false), "three-player room rejected");
+        wait([&] {
+            stage.Pump();
+            std::lock_guard lock(collector->mutex);
+            if (collector->streams.empty()) return false;
+            const auto& socket = collector->streams.front()->socket;
+            // The server can hand us the socket before the upgrade has finished.
+            if (!socket->isOpen()) return false;
+            const auto path = socket->path();
+            if (!path) return false;
+            require((path->find("rtcWaitReconnect=1") != std::string::npos) == launcher,
+                    "the wait choice must apply only to the requested room");
+            return true;
+        }, "missing three-player room connection");
+        stage.Close();
+    }
 }
 
 void verifyRouteActivity() {
@@ -375,7 +406,7 @@ int main(int argc, char** argv) {
             tlsKey = argv[3];
             if (!std::strcmp(argv[1], "--tls-reject")) { verifyTlsRejection(); return 0; }
         }
-        verify(false); verify(true); verify(false, false); verifyUnreadClose(); verifyRouteActivity();
+        verify(false); verify(true); verify(false, false); verifyUnreadClose(); verifyRoomWaitChoice(); verifyRouteActivity();
     }
     catch (const std::exception& error) { std::fprintf(stderr, "%s\n", error.what()); return 1; }
 }

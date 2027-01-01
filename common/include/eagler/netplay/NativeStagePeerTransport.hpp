@@ -19,6 +19,10 @@ public:
     ~NativeStagePeerTransport() override;
 
     bool Connect(const char* relay,std::uint8_t seat,std::uint8_t count,bool stageHistory);
+    // A launcher room can offer local wait controls that a direct connection
+    // lacks. This choice belongs to one connection, never the next run.
+    bool Connect(const char* relay,std::uint8_t seat,std::uint8_t count,bool stageHistory,
+                 RoomCapabilities capabilities);
     bool ConnectSpectator(const char* relay,const char* viewer,std::uint8_t count,bool stageHistory);
     void Pump();
     // Report the live player session before pumping its route.

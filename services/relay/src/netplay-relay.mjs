@@ -642,6 +642,10 @@ function lobbyOwnsStart(room, runId, run) {
 }
 
 function maybeDeleteRun(room, runId, run) {
+  if (run.rtcReplacement?.waitingForSignal) {
+    if (ownsWaitingMesh(room, runId, run)) return;
+    failRtcReplacement(run, 'room membership ended');
+  }
   if (run.signalReconnectTimer && !run.ended && !run.releasedPlayers?.size) return;
   if (
     run.spectatorTimeline &&
@@ -1197,8 +1201,30 @@ function acceptTh09PlayerReport(room, run, runId, player, message) {
 
 function recordRtcReplacementSupport(run, player, message) {
   if (!run.rtcReplacementAllowed || message.rtcReplace !== true || run.route) return;
+  // Mesh replacement retires all three links at once. Only opt in
+  // when every seat can wait through the loss of another link.
+  if (run.playerCount === 3 && message.rtcWait !== true) return;
   run.rtcReplacementClients.add(player);
   if (message.rtcWait === true) run.rtcWaitClients.add(player);
+  if (run.playerCount === 3 && message.rtcWaitReconnect === true)
+    (run.rtcReconnectClients ??= new Set()).add(player);
+}
+
+function ownsWaitingMesh(room, runId, run) {
+  return !run.ended && !run.disconnectedPlayers?.size && !run.releasedPlayers?.size &&
+    !run.returnedLobbyClients.size && room.lobby.phase === 'running' &&
+    String(room.lobby.startSerial) === runId && run.lobbyClientIds.every((id, player) =>
+      room.lobby.seats[player]?.clientId === id && roomDirectory.memberIdFor(room.id, id) === run.memberIds.get(id) &&
+      (room.lobbyClients.has(id) || room.lobbyDisconnectTimers.has(id) ||
+       run.signalClients.has(player) || run.clients.has(player)));
+}
+
+function waitForRtcSignal(replacement) {
+  // The original room seats hold the game while signaling is absent.
+  clearTimeout(replacement.timer);
+  replacement.waitingForSignal = replacement.retrying = true;
+  replacement.started = false;
+  replacement.ready.clear();
 }
 
 function failRtcReplacement(run, reason) {
@@ -1213,9 +1239,8 @@ function failRtcReplacement(run, reason) {
   for (const socket of run.signalClients.values()) socket.close(1013, 'RTC replacement failed');
 }
 
-// A lost data path does not end a running interactive game. Wait only
-// while both original seats keep signaling and both negotiated that policy.
-// Keep the failed generation fenced off until the next pair is announced.
+// Retry the data path only with unanimous consent. A separate opt-in lets
+// the original three seats wait for signaling while this generation is retired.
 function retryRtcReplacement(roomId, runId, run, reason) {
   const replacement = run.rtcReplacement;
   if (!replacement || replacement.retrying) return;
@@ -1239,26 +1264,30 @@ function retryRtcReplacement(roomId, runId, run, reason) {
 
 async function replaceRtcTransport(roomId, runId, run) {
   const generation = ++run.rtcGeneration;
-  const wait = run.rtcWaitClients.size === 2;
-  const replacement = {ready:new Set(), started:false, nat4:null, timer:null, wait, retrying:false};
+  const wait = run.rtcWaitClients.size === run.playerCount;
+  const notice = {type:'rtc-replacing', generation, ...(wait && {rtcWait:true}),
+    ...(wait && run.rtcReconnectClients?.size === run.playerCount && {rtcWaitReconnect:true})};
+  const replacement = {ready:new Set(), started:false, nat4:null, timer:null, wait, retrying:false, notice};
   run.rtcReplacement = replacement;
   replacement.timer = setTimeout(() => {
     if (run.rtcReplacement === replacement) retryRtcReplacement(roomId, runId, run, 'timeout');
   }, 15000);
   replacement.timer.unref();
-  broadcastSignal(run, {type:'rtc-replacing', generation, ...(wait && {rtcWait:true})});
+  broadcastSignal(run, notice);
   let grant;
   if (run.swarmDirectPlayer != null) {
     run.swarmGrant = allocateDesktopSwarm(run);
     grant = await run.swarmGrant;
   }
   if (run.rtcReplacement !== replacement || replacement.retrying || run.ended) return;
-  const addresses = [0, 1].map(seat => run.signalClients.get(seat)?.relayAddress);
-  replacement.nat4 = nat4ExchangeFor(run, addresses, (from, signal) => {
+  if (run.playerCount === 2) {
+    const addresses = [0, 1].map(seat => run.signalClients.get(seat)?.relayAddress);
+    replacement.nat4 = nat4ExchangeFor(run, addresses, (from, signal) => {
       if (run.rtcReplacement !== replacement || replacement.retrying) return;
       const target = run.signalClients.get(1 - from);
       if (target) sendSignal(target, {type:'signal', from, generation, ...signal});
-  });
+    });
+  }
   replacement.started = true;
   for (const [seat, socket] of run.signalClients) {
     const seatGrant = seat === run.swarmDirectPlayer ? grant : undefined;
@@ -1269,7 +1298,7 @@ async function replaceRtcTransport(roomId, runId, run) {
 }
 
 function maybeReplaceRtcTransport(roomId, runId, run) {
-  if (!run.rtcReplacementRequested || run.signalClients.size !== 2) return;
+  if (!run.rtcReplacementRequested || run.signalClients.size !== run.playerCount) return;
   run.rtcReplacementRequested = false;
   if (run.ended || run.rtcReplacement || run.disconnectedPlayers?.size || run.releasedPlayers?.size) return;
   if ([...run.signalClients.values()].some(socket => socket.readyState !== WebSocket.OPEN)) {
@@ -1479,7 +1508,8 @@ function startNativeUdp(roomId, runId, room, run) {
 
 function peerIceSettings(roomId, runId, run, seat, target, grant) {
   const relayOnly = run.initialIceRoute === 'swarm' || run.initialIceRoute === 'turn';
-  const observeStun = !relayOnly && run.rtcReplacementAllowed && nat4Observers.length > 0 && !nat4PortSteps.has(target.relayAddress);
+  const observeStun = !relayOnly && run.playerCount === 2 && run.rtcReplacementAllowed &&
+    nat4Observers.length > 0 && !nat4PortSteps.has(target.relayAddress);
   const stun = relayOnly ? [] : observeStun ? nat4Observers : stunUrls;
   const unavailableSwarm = run.initialIceRoute === 'swarm' && !swarmAvailable;
   const directPrimary = run.onDemandTurn && !run.turnMode;
@@ -1518,8 +1548,10 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
   }
   run.playerCount = playerCount;
   const previous = run.signalClients.get(player);
-  if (previous && previous !== socket && previous.readyState === WebSocket.OPEN)
+  if (previous && previous !== socket && previous.readyState === WebSocket.OPEN) {
+    if (run.rtcReplacement?.notice.rtcWaitReconnect) waitForRtcSignal(run.rtcReplacement);
     previous.close(1000, 'signaling reconnected');
+  }
   run.signalClients.set(player, socket);
   const eligibleNativeRoom = isNativeUdpRoom(roomId, run);
   if (!eligibleNativeRoom && run.lobbyClientIds) applyInitialIceChoice(run);
@@ -1588,7 +1620,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
           run.rtcSurveyClients.add(player);
         }
         run.rtcStartup.acknowledge(player, message.serial);
-        if (run.route === 'rtc' && run.rtcReplacementClients.size === 2)
+        if (run.route === 'rtc' && run.rtcReplacementClients.size === run.playerCount)
           broadcastSignal(run, {type:'rtc-replace-capable'});
         return;
       }
@@ -1619,6 +1651,8 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       }
       return;
     }
+    // Closing a native client can echo peer-disconnected on this socket.
+    if (run.abandonedBy !== undefined) return;
     if (run.nativeUdp && run.signalClients.get(player) === socket) {
       const state = run.nativeUdp;
       if (!run.route && message.type === 'native-udp-ready' && (state.phase === 'direct' || state.phase === 'swarm') &&
@@ -1700,7 +1734,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         run.rtcSurveyClients ??= new Set();
         run.rtcSurveyClients.add(player);
       }
-      if (run.rtcReplacementClients.size === 2 && !run.route)
+      if (run.rtcReplacementClients.size === run.playerCount && !run.route)
         broadcastSignal(run, {type:'rtc-replace-capable'});
       if (player === run.swarmDirectPlayer) run.swarmDirectSelected = message.swarmDirect === true;
       run.rtcReady.add(player);
@@ -1708,7 +1742,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       return;
     }
     if (message.type === 'rtc-replace-request' && run.route === 'rtc' && run.signalClients.get(player) === socket &&
-        !run.ended && run.rtcReplacementClients.size === 2 && !run.rtcReplacement &&
+        !run.ended && run.rtcReplacementClients.size === run.playerCount && !run.rtcReplacement &&
         message.generation === run.rtcGeneration && !run.disconnectedPlayers?.size && !run.releasedPlayers?.size) {
       run.rtcReplacementRequested = true;
       maybeReplaceRtcTransport(roomId, runId, run);
@@ -1755,14 +1789,16 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
 
   socket.on('close', code => {
     if (run.signalClients.get(player) === socket) {
-      if (run.rtcReplacement) failRtcReplacement(run, 'signaling closed');
+      const replacement = run.rtcReplacement;
+      if (code === 1006 && replacement?.notice.rtcWaitReconnect) waitForRtcSignal(replacement);
+      else if (replacement) failRtcReplacement(run, 'signaling closed');
       run.nat4?.close();
       run.nativeUdp?.selection?.close();
       run.signalClients.delete(player);
       run.swarmSurvey?.close();
       run.swarmSurvey = null;
       run.rtcReady.delete(player);
-      if (code === 1006 && run.route === 'rtc' && run.rtcReplacementClients.size === 2 &&
+      if (code === 1006 && !replacement && run.route === 'rtc' && run.rtcReplacementClients.size === run.playerCount &&
           !run.ended && !run.signalClients.size && !run.releasedPlayers?.size && !run.disconnectedPlayers?.size) {
         run.signalReconnectTimer = setTimeout(() => {
           run.signalReconnectTimer = null;
@@ -1786,6 +1822,20 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
     maybeDeleteRoom(roomId, room);
   });
   // Install signaling teardown before a legacy Swarm grant can delay admission.
+  if (run.rtcReplacement?.waitingForSignal) {
+    if (!ownsWaitingMesh(room, runId, run)) return failRtcReplacement(run, 'room membership ended');
+    // Catch up a seat which missed the generation change. Never issue a
+    // stale peer list or reuse its partial ready barrier.
+    socket.peersAnnounced = true;
+    sendSignal(socket, run.rtcReplacement.notice);
+    if (run.signalClients.size === playerCount &&
+        [...run.signalClients.values()].every(peer => peer.readyState === WebSocket.OPEN)) {
+      run.rtcReplacement = null;
+      run.rtcReplacementRequested = true;
+      maybeReplaceRtcTransport(roomId, runId, run);
+    }
+    return;
+  }
   if (eligibleNativeRoom) {
     if (run.signalClients.size === playerCount && !run.nativeUdp && !run.route) {
       if ([...run.signalClients.values()].every(peer => peer.nativeUdp))
@@ -1821,7 +1871,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         ...(canSurveyRoutes(run) ? {adaptiveSwarm:true, initialSwarmWorker:run.swarmWorkers?.[seat],
           ...(run.surveyInitialSwarm && {surveyInitialSwarm:true})} : {}),
         ...(grant ? {swarmGrant:grant} : {}),
-        ...(run.rtcReplacementClients.size === 2 ? {rtcReplace:true} : {}),
+        ...(run.rtcReplacementClients.size === run.playerCount ? {rtcReplace:true} : {}),
         ...(roomId.startsWith('th09mp-') && run.memberIds ? {th09MatchReport:true, th09ReplayUpload:!!competitionRounds} : {}),
       });
     }
@@ -1908,6 +1958,7 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
   room.lobby.phase = 'starting';
   room.lobby.startedAt = Date.now();
   room.lobby.startSerial++;
+  delete room.abandonment;
   const run = getRun(room, String(room.lobby.startSerial));
   run.initialInputDelay = room.lobby.inputDelay;
   run.restartFrom = restartFrom;
@@ -1916,7 +1967,9 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
   run.playerCount = room.lobby.playerCount;
   run.nativeUdpSeats = activeSeats.length === 2 && activeSeats.every(seat => seat.nativeRuntime);
   const nativeUdp = isNativeUdpRoom(roomId, run);
-  run.rtcReplacementAllowed = !nativeUdp && activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
+  run.rtcReplacementAllowed = !nativeUdp && (
+    (activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime)) ||
+    (activeSeats.length === 3 && activeSeats.every(seat => seat.nativeRuntime)));
   run.adaptiveTurn = !nativeUdp && run.playerCount === 2 && iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
   run.runtimeGeneration = runtimeGeneration;
   const routes = startupRoutes();
@@ -1977,6 +2030,42 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
   const snapshot = lobbySnapshot(room);
   snapshot.spectatorCount = run.admittedSpectators.size;
   broadcastLobby(room, { type: 'start', serial: room.lobby.startSerial, room: snapshot });
+}
+
+function handleRunAbandon(room, socket, clientId, memberId, seat, message) {
+  const {id, roomInstance, serial} = message;
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(id) ||
+      roomInstance !== room.roomInstance || serial !== room.lobby.startSerial ||
+      seat < 0 || (message.seat !== undefined && message.seat !== seat) ||
+      roomDirectory.memberIdFor(room.id, clientId) !== memberId) return;
+  const run = room.runs.get(String(serial));
+  const roster = room.abandonment ?? run;
+  if (roster?.lobbyClientIds?.[seat] !== clientId || roster.memberIds?.get(clientId) !== memberId ||
+      run?.releasedPlayers?.has(seat)) return;
+  const confirm = seat => sendLobby(socket, {type:'run-abandon-result', id, roomInstance, serial, ok:true, seat});
+  if (room.abandonment) return confirm(room.abandonment.abandonedBy);
+  if (room.lobby.phase !== 'running' || !run || run.ended || run.returnedLobbyClients.has(clientId)) return;
+
+  // Keep just the receipt and original identities until the next start.
+  // The last transport can disappear before a lost receipt is retried.
+  const {lobbyClientIds, runtimeGeneration} = run;
+  const memberIds = new Map(lobbyClientIds.map(id => [id, run.memberIds.get(id)]));
+  room.abandonment = {abandonedBy:seat, lobbyClientIds, memberIds, runtimeGeneration};
+  run.abandonedBy = seat;
+  run.ended = true;
+  confirm(seat);
+  finishRestartVote(room, run, 'cancelled');
+  clearTimeout(run.rtcReplacement?.timer);
+  run.rtcReplacement?.nat4?.close();
+  run.rtcReplacement = null;
+  run.nativeUdp?.selection?.close();
+  for (const [peer, signal] of run.signalClients)
+    if (peer !== seat) sendSignal(signal, {type:'peer-disconnected', from:seat});
+  if (run.route === 'relay')
+    for (const [peer, game] of run.clients)
+      if (peer !== seat) game.close(1001, 'run abandoned');
+  if (!run.spectatorComplete) stopHostSpectatorStream(room.id, String(serial), run, 'run-abandon');
+  broadcastLobby(room);
 }
 
 const restartVoteMs = 20_000;
@@ -2119,6 +2208,7 @@ function lobbySnapshot(room) {
     ...(room.lobby.phase !== 'lobby' && room.runs.get(String(room.lobby.startSerial))?.runtimeGeneration
       ? {runtimeGeneration: room.runs.get(String(room.lobby.startSerial)).runtimeGeneration} : {}),
     startSerial: room.lobby.startSerial,
+    abandonedBy: room.abandonment?.abandonedBy,
     ...(current?.competitionDuel ? {competitionDuelId: current.competitionDuel.id} : {}),
     restartAvailable,
     ...(run?.restartFrom ? {restartFrom: run.restartFrom} : {}),
@@ -2528,7 +2618,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     room: lobbySnapshot(room),
     roomDirectory: {
       version: 1, controlModes: true, runtimeVersions: true, programCheck: true,
-      runReturn: true, restartVote: true, globalRoomCodes: !!code,
+      runReturn: true, runAbandon: true, restartVote: true, globalRoomCodes: !!code,
       recoveryToken: binding?.socket === socket && binding.roomId === roomId &&
         binding.clientId === clientId ? binding.recoveryToken : undefined,
     },
@@ -2870,6 +2960,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     const seat = lobbySeatOf(room, clientId);
     if (message.type === 'restart-request' || message.type === 'restart-vote') {
       handleRestartVote(room, clientId, seat, message);
+      return;
+    }
+    if (message.type === 'run-abandon') {
+      handleRunAbandon(room, socket, clientId, memberId, seat, message);
       return;
     }
     if (message.type === 'run-returned') {
@@ -3726,12 +3820,21 @@ server.on('connection', (socket, request) => {
   }
   const runId = url.searchParams.get('run') || '0';
   const lobbyClient = url.searchParams.get('lobby') || '';
+  const meshSignal = !lobbyClient && !url.searchParams.get('spectator') &&
+    url.searchParams.get('signal') === '1' && url.searchParams.get('players') === '3' &&
+    url.searchParams.get('rtcWaitReconnect') === '1';
+  // A reconnecting native transport can read the message but not the
+  // WebSocket close code. Never reveal the outcome to a rejected member.
+  function rejectRun(reason) {
+    if (meshSignal) sendSignal(socket, {type:'route-error', error:'Room session unavailable'});
+    socket.close(1008, reason);
+  }
   // Check before redirects, handoffs, seat recovery or implicit creation.
   // Fresh invitations resolve by code. Recovery is bound to one room lifetime.
   const expectedRoom = url.searchParams.get('roomInstance');
   if (expectedRoom !== null && rooms.get(roomCodes.get(roomCode) ?? roomId)?.roomInstance !== expectedRoom) {
     if (lobbyClient) rejectUnavailableRoom(socket, 'join');
-    else socket.close(1008, 'room unavailable');
+    else rejectRun('room unavailable');
     return;
   }
   if (/^[A-Za-z0-9_-]{1,64}$/.test(roomId) && /^[A-Za-z0-9_-]{8,64}$/.test(lobbyClient)) {
@@ -3771,13 +3874,17 @@ server.on('connection', (socket, request) => {
     return;
   }
   if (roomCodes.has(roomCode) && roomCodes.get(roomCode) !== roomId) {
-    socket.close(1008, 'room product changed');
+    rejectRun('room product changed');
     return;
   }
   const existingRoom = rooms.get(roomId);
-  const existingRun = existingRoom?.runs.get(runId);
+  const existingRun = existingRoom?.runs.get(runId) ??
+    (existingRoom && String(existingRoom.lobby.startSerial) === runId ? existingRoom.abandonment : null);
+  if (meshSignal && (!existingRun?.memberIds || String(existingRoom.lobby.startSerial) !== runId ||
+      (existingRun.abandonedBy === undefined && (existingRun.ended || existingRoom.lobby.phase === 'lobby'))))
+    return rejectRun('run unavailable');
   if (existingRun?.runtimeGeneration && url.searchParams.get('runtimeGeneration') !== existingRun.runtimeGeneration) {
-    socket.close(1008, 'runtime version mismatch');
+    rejectRun('runtime version mismatch');
     return;
   }
   // A spectator who stayed in the lobby can join after the initial grace
@@ -3800,9 +3907,11 @@ server.on('connection', (socket, request) => {
       !memberId ||
       !clientId ||
       existingRun?.memberIds?.get(clientId) !== memberId ||
-      roomDirectory.memberIdFor(roomId, clientId) !== memberId
+      roomDirectory.memberIdFor(roomId, clientId) !== memberId ||
+      (meshSignal && (existingRoom.lobby.seats[Number(url.searchParams.get('player'))]?.clientId !== clientId ||
+        existingRun.returnedLobbyClients?.has(clientId)))
     ) {
-      socket.close(1008, 'run membership required');
+      rejectRun('run membership required');
       return;
     }
   }
@@ -3841,6 +3950,15 @@ server.on('connection', (socket, request) => {
     return;
   }
 
+  // A missing peer can reconnect even after the final transport was retired.
+  // Repeat the terminal signal without reopening the route or gameplay.
+  if (existingRun?.abandonedBy !== undefined) {
+    if (signaling && player !== existingRun.abandonedBy && !existingRun.releasedPlayers?.has(player) &&
+        playerCount === existingRun.lobbyClientIds.length)
+      sendSignal(socket, {type:'peer-disconnected', from:existingRun.abandonedBy});
+    socket.close(1008, 'run already ended');
+    return;
+  }
   if (signaling) {
     socket.nativeUdp = url.searchParams.get('nativeUdp') === '1';
     socket.udpSwitch = url.searchParams.get('udpSwitch') === '1';
@@ -3932,6 +4050,7 @@ server.on('connection', (socket, request) => {
       socket.close(1003, 'binary frames only');
       return;
     }
+    if (run.abandonedBy !== undefined) return;
     const incoming = data;
     if (incoming.length >= 2 && incoming[0] === 0xe8) {
       if (

@@ -53,7 +53,7 @@ class Session {
 public:
     explicit Session(Netplay::PeerTransport& transport) : channel_(transport) {}
     bool Begin(const RoomRules& rules,const std::array<std::uint32_t,2>& id,unsigned abi,
-               unsigned mode,unsigned delay,std::uint64_t now) {
+               unsigned mode,unsigned delay,std::uint64_t now,bool handoff=false) {
         const unsigned title=rules.title;
         // The mixed-room browser reactor supports the first three cores.
         // The native DOSBox-X machine has a separate execution identity.
@@ -84,9 +84,15 @@ public:
         config.directionButtons=title==2?15:3;
         config.maxDirectionPredictionFrames=title==1?6:title==2?2:16;
         const Netplay::SessionConfig session{config.sessionId,rules.seed,abi,title,config.playerCount,config.localPlayer};
-        return gate_.Reset(session) && core_.Reset(config) && channel_.BeginSession(session,now);
+        Netplay::SessionChannelConfig policy;
+        policy.pendingRoomHandoff=handoff;
+        return gate_.Reset(session) && core_.Reset(config) && channel_.BeginSession(session,now,policy);
     }
     void Clear() { channel_.Clear(); }
+    bool EnableRoomWaiting(const std::array<std::uint32_t,2>& id) {
+        return channel_.EnableRoomWaiting(core_,id[0]|(std::uint64_t(id[1])<<32));
+    }
+    bool Waiting() const { return channel_.WaitingForConfirmedInput(); }
     bool Pump(std::uint64_t now) { return channel_.Pump(gate_,core_,now,Ready()); }
     unsigned Error() const { return unsigned(channel_.Error()); }
     bool Ready() const { return gate_.CanStart(); }

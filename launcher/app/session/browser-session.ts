@@ -1,8 +1,9 @@
 import {inputSuffix} from '../models/game-profile';
+import {runtimeMatch} from '../../src/contracts/runtime-protocol.mts';
 import type {LauncherWindow} from '../../src/launcher/app-types.mts';
 import {COMPETITIONS} from '../../../common/contracts/competition.mjs';
 import {competitionApi} from '../models/competitive-games';
-import {collectLocalSaveFiles, localSaveTargets, readLocalSaveFiles, readLocalManagedFiles, th10LegacyScore} from '../services/local-save-storage';
+import {collectLocalSaveFiles, localSaveTargets, readLocalSaveFiles, readLocalManagedFiles, saveDirectoryLanguage, th10LegacyScore, type LocalSaveReader} from '../services/local-save-storage';
 import {accountsEnabled} from '../release-features';
 import type {CloudSaveSync} from '../services/cloud-save-sync';
 import {createRelayEntryRouting} from '../../src/launcher/relay-entry-routing.mts';
@@ -59,7 +60,7 @@ import type {RoomLaunchContext, RoomOperationContext, RoomPreparationProgress} f
 import {isGameDataAcquisitionFailure} from '../services/game-data-acquisition';
 import {allowsTemporarySolo, coordinatesLocalSave, RuntimeSaveBusyError} from '../services/runtime-save';
 import {acquireProductSaveLock, type ProductLock} from '../services/save-lock';
-import {createRuntimeService, RuntimeSessionSupersededError, RuntimeWaitTimeoutError, type RuntimeService, type RuntimeSnapshot} from '../services/runtime';
+import {createRuntimeService, RuntimeSessionSupersededError, RuntimeWaitTimeoutError, type RuntimeRoomReturnContext, type RuntimeService, type RuntimeSnapshot} from '../services/runtime';
 import {configureGameDisplay} from '../services/player-input';
 import {bindPixelPerfectDisplay, setPixelPerfectDisplay} from '../services/pixel-perfect-display';
 import {createExternalMidiPort} from '../services/external-midi';
@@ -176,11 +177,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   let appliedHost: SiteManifest | null = null;
   let runtime: RuntimeService | null = null, frame: HTMLIFrameElement | null = null;
   let runtimeRoom: {roomEpoch:number; runtimeEpoch:number; serial:number} | null = null;
-  function restoreRuntimeRoom(graceful: boolean, runtimeEpoch?: number) {
+  function restoreRuntimeRoom(graceful: boolean, runtimeEpoch?: number, lobbySerial?: number) {
     const binding = runtimeRoom, service = roomSession?.service;
     if (!binding || runtimeEpoch !== undefined && binding.runtimeEpoch !== runtimeEpoch) return;
     runtimeRoom = null;
-    if (service?.getSnapshot().epoch === binding.roomEpoch) return service.restoreRoomOwner(binding.serial, graceful);
+    if (service?.getSnapshot().epoch === binding.roomEpoch) return service.restoreRoomOwner(lobbySerial ?? binding.serial, graceful);
   }
   let recoveryInstallation: {request: GameDownload; complete(): void} | null = null;
   let cloudSync:CloudSaveSync|null=null;
@@ -261,6 +262,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   let roomLeaveTask: Promise<void> | null = null;
   let departingRoomCode: string | null = null;
   let returningForRestart = false;
+  // The data channel can close before or after Relay confirms a team exit.
+  // Retained documents reuse their epoch, so track the exact launch instead.
+  const peerCloseToasts = new WeakMap<RuntimeRoomReturnContext, number | 'ended'>();
+  function confirmTeamExit(run: RuntimeRoomReturnContext) {
+    const revision = peerCloseToasts.get(run);
+    peerCloseToasts.set(run, 'ended');
+    if (revision === feedback.getSnapshot().toastRevision) feedback.dismiss();
+  }
   let replayRoomEpoch: number | null = null;
   function retireChangedSettings() {
     const owner = runtime, current = owner?.getSnapshot();
@@ -284,7 +293,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     runtime?.setAudioLevels(options.bgmVolume / 100, options.sfxVolume / 100, roomMusicAudible);
     midi?.setMusicGain(musicGain);
   }
-  const settings = createGameSettingsModel({storage, onChange: change => {
+  // The localStorage getter itself can throw. Keep that distinct from a
+  // deliberately in-memory model and retry access on the next edit.
+  const gameStorage = storage ?? {
+    getItem: (key: string) => window.localStorage.getItem(key),
+    setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
+    removeItem: (key: string) => window.localStorage.removeItem(key),
+  };
+  const settings = createGameSettingsModel({storage: gameStorage, onVolumeSaveFailed: () => feedback.toast(t('settings.profileSaveFailed')), onChange: change => {
     applyGameAudio(change.current);
     if(change.current.gameId==='th03'&&change.previous?.options.th03ReducedFlash!==change.current.options.th03ReducedFlash&&runtime?.getSnapshot().game==='th03'&&runtime.getSnapshot().ready){
       void runtime.send('display-options',{reducedFlash:change.current.options.th03ReducedFlash}).catch(reportError);
@@ -450,7 +466,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       const tracker = createNetworkActivityTracker({fetchImpl: fetchResource, onChange: onNetwork});
       await installation.download(job,options,(input,init)=>tracker.resourceFetch(input,init,packageNetworkMetadata(game,input,baseUrl,t)));
       if (job.music!==undefined || job.languages!==undefined) {
-        const target=settings.getSnapshot()?.gameId===game?settings:createGameSettingsModel({storage});
+        const target=settings.getSnapshot()?.gameId===game?settings:createGameSettingsModel({storage:gameStorage});
         const context=settingsContext(game,snapshot.locale);
         if (target===settings) target.refreshContext(context); else target.hydrate(context);
         if (target.getGameVersion(game)===job.version) {
@@ -519,7 +535,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if (current?.context.productId === product) return current;
     // File operations keep their captured product without rehydrating another
     // visible product's shared settings or overwriting current edits.
-    const capture = createGameSettingsModel({storage}); capture.hydrate(settingsContext(product, snapshot.locale));
+    const capture = createGameSettingsModel({storage:gameStorage}); capture.hydrate(settingsContext(product, snapshot.locale));
     return capture.getSnapshot()!;
   }
   function captureFilePresentation(playerIntent = playerIntentRevision) {
@@ -541,7 +557,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     const owner = requiredRuntime(), before = owner.getSnapshot();
     if (before.temporarySave && before.launched && options.retireRunning)
       throw new RuntimeSaveBusyError(t('room.saveInUse'));
-    if (before.ready && before.game === game && before.runtimeVariant === variant && !(options.retireRunning && before.launched)) return;
+    const fileSettings = capturedSettings(product);
+    if (before.ready && before.game === game && before.runtimeVariant === variant && !(options.retireRunning && before.launched)) {
+      if (before.saveLanguage === saveDirectoryLanguage(product, fileSettings.language)) return;
+      if (before.launched) throw new RuntimeSessionSupersededError();
+    }
     if (before.epoch !== null && !await owner.close({decide: closeDecision})) throw new RuntimeSessionSupersededError();
     assertCurrent();
     const controller = new AbortController();
@@ -553,7 +573,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     };
     const requireIdle = () => {if (owner.getSnapshot().epoch !== null) throw new RuntimeSessionSupersededError();};
     try {
-      const plan = await prepareFilePlan({productId: product, settings: capturedSettings(product), acquisition, baseUrl, translate: t,
+      const plan = await prepareFilePlan({productId: product, settings: fileSettings, acquisition, baseUrl, translate: t,
         signal: linked.signal, onAcquisitionActivity: active => {
           if (active) {requireIdle(); fileDownload = {controller, ownsPresentation}; if (ownsPresentation()) transfer.setCancellation(t('package.cancelDownload'));}
           else if (fileDownload?.controller === controller) {fileDownload = null; if (ownsCurrentEpoch() && ownsPresentation()) transfer.setCancellation(blockingDownload?.label ?? null);}
@@ -624,6 +644,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   async function requestRuntimeClose({nativeExit = false, leaveRoom = false, handoff = false, roomTransition = false, keepReplayWorkspace = false}: {nativeExit?: boolean; leaveRoom?: boolean; handoff?: boolean; roomTransition?: boolean; keepReplayWorkspace?: boolean} = {}): Promise<boolean> {
     const owner = requiredRuntime();
     const currentRoom = roomSession?.service.getSnapshot();
+    // A stalled game can outlive the lobby connection. Do not issue a local
+    // return, discard the player or advance history until Relay confirms it.
+    const decision = !nativeExit && currentRoom?.inputWait && roomSession?.service.confirmInputWaitExit();
+    if (decision) {
+      const run = owner.getCurrentRoomRun();
+      if (!await decision || disposed || runtime !== owner || !run || owner.getCurrentRoomRun() !== run) return false;
+      confirmTeamExit(run);
+    }
     // A failed native engine can reject room-return while its filesystem still
     // answers sync. Retire it through the ordinary save/close decision below.
     const currentRuntime = owner.getSnapshot();
@@ -632,7 +660,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         (!snapshot.th09NetworkOverlayOpen || owner.getSnapshot().runtimeVariant === 'multiplayer' && owner.getSnapshot().roomReturnSupported)) {
       try {
         if (currentRuntime.launched) await owner.returnToRoom({
-          leaveRun: currentRoom.seat != null && currentRoom.room.phase !== 'lobby' && !snapshot.th09NetworkOverlayOpen,
+          leaveRun: !decision && currentRoom.seat != null && currentRoom.room.phase !== 'lobby' && !snapshot.th09NetworkOverlayOpen,
         });
       }
       catch (error) {reportError(error); return false;}
@@ -911,25 +939,34 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         const parent = element.parentNode, next = element.nextSibling;
         if (element.isConnected && parent) {element.remove(); parent.insertBefore(element, next);}
       },
+      deferRoomMenu(run) {
+        const wait = roomSession?.service.getSnapshot().inputWait;
+        return (wait === 'sending' || wait === 'failed') && runtime?.getCurrentRoomRun() === run;
+      },
       onEvent: (message, context) => {const ownsPresentation = (!context.fileOnly || fileRuntimePresentation?.() !== false) &&
         !(message.event === 'first-frame' && runtime?.getSnapshot().roomInputPending);
       if (ownsPresentation) transfer.runtimeEvent(message); if (ownsPresentation && message.event === 'ready') {nativeFailure=null;gameData.finish();}
       if (ownsPresentation && message.event === 'first-frame' && runtime?.getSnapshot().firstFrame) {reportGameLoaded(); transfer.launchAcknowledged();}
       if (message.event === 'network-request') titleNetwork.open();
+      if (!context.fileOnly && message.event === 'runtime-info' && message.netplayInputWaiting !== undefined)
+        roomSession?.service.receiveInputWait(message.launchSerial, message.netplayInputWaiting);
       if (message.event === 'runtime-info' && message.netplayTiming) {calibration.record(message.netplayTiming, runtime!.getSnapshot().epoch ?? 0); roomSession?.service.acceptMeasuredTiming(message.netplayTiming);}
       if (!context.fileOnly && message.event === 'runtime-info' && message.netplayRestartRequested === true) {
         const url = runtime?.getLauncherControlContext()?.options?.netplayUrl;
         if (url) roomSession?.service.requestRestart(undefined, Number(new URL(url, baseUrl).searchParams.get('run')));
       }
-      if (message.event === 'runtime-info' && (message.match || message.th09Match || message.th03Match || message.th075Match))
-        roomSession?.service.acceptMatch(message.match || message.th09Match || message.th03Match || message.th075Match);
-      if (message.event === 'notice' && typeof message.message === 'string' && message.message) feedback.toast(message.message);
+      const match = message.event === 'runtime-info' && runtimeMatch(message);
+      if (match) roomSession?.service.acceptMatch(match);
+      if (message.event === 'notice' && typeof message.message === 'string' && message.message) {
+        const run = message.netplayDisconnected === true ? runtime?.getCurrentRoomRun() : null;
+        const peer = run && !run.spectator && context.epoch === run.epoch && message.launchSerial === run.launchSerial ? run : null;
+        if (!peer || peerCloseToasts.get(peer) !== 'ended') {
+          feedback.toast(message.message);
+          if (peer) peerCloseToasts.set(peer, feedback.getSnapshot().toastRevision);
+        }
+      }
       if (message.event === 'room-menu' && !returningForRestart && runtime?.getSnapshot().roomPreview && !runtime.getSnapshot().launched) {
-        void restoreRuntimeRoom(true, context.epoch);
-        void nativeTouch.exitPlayerFullscreen().catch(reportError);
-        activeSettings = null; transfer.hide(); startupError.close();
-        publish({playerOpen:false,touchHelpOpen:false,startupError:null,roomLaunchStage:null,spectatorViewer:false});
-        requiredNavigation().completeRuntimeClose({titleOverlayWasOpen:false});
+        showReturnedRoom(context.epoch);
       }
       if (ownsPresentation && message.event === 'error') {
         const reason=errorText(message.error || t('runtime.startFailed'));
@@ -1168,7 +1205,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       },
       finish({hideTransfer = false}: {hideTransfer?: boolean} = {}) {linked.dispose(); if (launchAbort === controller) {if (hideTransfer) transfer.hide(); launchAbort = null; updateAbort = null; optionalAbort = null; updating = false; downloadingMusic = false; downloadingPackage = false; downloadingLanguage = false; transfer.setCancellation(null); publish({});}}};
   }
-  async function configuredLaunch(product: ProductId, intent: {skipOptional?: boolean; multiplayer?: MultiplayerPreparation; replayPath?: string; replayWorkspace?: boolean; signal?: AbortSignal; awaitFirstFrame?: boolean; waitForRoomPath?(current: () => boolean): Promise<void>; throwErrors?: boolean; beforeStart?():Promise<'continue'|'reload'|'cancel'>; onStarted?(epoch: number): void} = {}) {
+  async function configuredLaunch(product: ProductId, intent: {skipOptional?: boolean; multiplayer?: MultiplayerPreparation; replayPath?: string; replayWorkspace?: boolean; signal?: AbortSignal; awaitFirstFrame?: boolean; waitOnInputLoss?: boolean; waitForRoomPath?(current: () => boolean): Promise<void>; throwErrors?: boolean; beforeStart?():Promise<'continue'|'reload'|'cancel'>; onStarted?(epoch: number): void} = {}) {
     const operation = preparationIntent(product, intent.multiplayer, intent.signal, intent.replayPath), {owner, clickSettings, controller} = operation;
     if (intent.skipOptional) operation.skipOptionalDownloads();
     try {
@@ -1237,7 +1274,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         void prepared.startBackground().catch(error => {if (!disposed && owner.getSnapshot().epoch === current.epoch) reportError(error);});
       };
       const unsubscribe = owner.subscribe(onAcknowledged);
-      try {await owner.launch({awaitFirstFrame: intent.awaitFirstFrame, waitForRoomPath: intent.waitForRoomPath}); onAcknowledged();} finally {unsubscribe();}
+      try {await owner.launch({awaitFirstFrame: intent.awaitFirstFrame, waitForRoomPath: intent.waitForRoomPath,
+        waitOnInputLoss: intent.waitOnInputLoss}); onAcknowledged();} finally {unsubscribe();}
     } catch (error) {
       if (error instanceof RuntimeSessionSupersededError || controller.signal.reason instanceof RuntimeSessionSupersededError || intent.signal?.aborted) return;
       const attempt = singleLaunch;
@@ -1270,6 +1308,13 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     }
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
   }
+  function showReturnedRoom(runtimeEpoch: number, lobbySerial?: number) {
+    void restoreRuntimeRoom(true, runtimeEpoch, lobbySerial);
+    void nativeTouch.exitPlayerFullscreen().catch(reportError);
+    activeSettings = null; transfer.hide(); startupError.close();
+    publish({playerOpen:false,touchHelpOpen:false,startupError:null,roomLaunchStage:null,spectatorViewer:false});
+    requiredNavigation().completeRuntimeClose({titleOverlayWasOpen:false});
+  }
   async function launchRoom(context: RoomLaunchContext) {
     const fromTitle = snapshot.th09NetworkOverlayOpen;
     if (fromTitle && requiredRuntime().getSnapshot().runtimeVariant === 'normal') {
@@ -1281,13 +1326,25 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if (!fromTitle) {
       await roomPreloadTask;
       if (roomLeaveTask || !context.isCurrent()) throw new RuntimeSessionSupersededError();
-      const retained = requiredRuntime().getSnapshot();
+      const owner = requiredRuntime(), retained = owner.getSnapshot();
       coldRestart = context.restarting === true && !retained.roomReturnSupported;
       if (retained.launched && retained.roomReturnSupported && retained.game === gameIdForProduct(context.product) && retained.runtimeVariant === 'multiplayer') {
         returningForRestart = context.restarting === true;
-        try { await requiredRuntime().returnToRoom(); }
+        try { await owner.returnToRoom(); }
         finally { returningForRestart = false; }
-        if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
+        if (!context.isCurrent()) {
+          // A peer can fail to reload the agreed program while we are still
+          // saving the previous run. Relay has already returned this new serial
+          // to the lobby, so hand its socket and the retained menu back together.
+          const state = roomSession?.service.getSnapshot(), menu = owner.getSnapshot();
+          if (context.restarting && !disposed && !roomLeaveTask && snapshot.playerOpen && runtime === owner &&
+              menu.epoch !== null && menu.epoch === retained.epoch && menu.roomPreview && !menu.launched &&
+              state?.epoch === context.epoch && state.startSerial === context.snapshot.startSerial &&
+              state.room?.phase === 'lobby' && state.room.roomInstance === context.snapshot.room?.roomInstance &&
+              state.seat !== null && state.seat === context.snapshot.seat && state.localClientId === context.snapshot.localClientId)
+            showReturnedRoom(menu.epoch, state.startSerial);
+          throw new RuntimeSessionSupersededError();
+        }
       }
       const current = requiredRuntime().getSnapshot(), preloaded = roomPreload;
       const retainedTitle = current.roomPreview && current.game === gameIdForProduct(context.product) && current.runtimeVariant === 'multiplayer';
@@ -1353,11 +1410,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       // The launcher language can also change while the title stays mounted.
       await owner.configurePreparedRoom(current.epoch, {...roomOptions, ...roomReplayOptions(context.product, snapshot.locale)});
       if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
-      await owner.launch({waitForRoomPath});
+      await owner.launch({waitForRoomPath, waitOnInputLoss:context.waitOnInputLoss});
       if (preloaded?.epoch === current.epoch) void preloaded.prepared.startBackground().catch(reportError);
     } else if (fromTitle || coldRestart) await configuredLaunch(context.product, {
       signal: context.signal, multiplayer: {kind: 'room', options: context.runtimeOptions, agreedGeneration: context.agreedGeneration},
-      waitForRoomPath, throwErrors: true,
+      waitForRoomPath, waitOnInputLoss:context.waitOnInputLoss, throwErrors: true,
     });
     else throw new Error(t('room.resourcesUnavailable'));
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
@@ -1686,7 +1743,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
             void cloudSyncReady.then(() => {
               const current = owner.getSnapshot();
               if (!disposed && !signal.aborted && current.launched && current.epoch === epoch)
-                cloudSync?.started(product);
+                cloudSync?.started(product, current.saveLanguage);
             });
           },
         });
@@ -1859,7 +1916,15 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       roomMusicAudible = audible;
       applyGameAudio(settings.getSnapshot());
     },
-    settings: () => ({touchEnabled: settings.getSnapshot()?.options.touchEnabled === true, touchMovementMode: settings.getSnapshot()?.options.touchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode, ...(settings.getSnapshot()?.context.productId === 'th09mp' ? {replayAutoSave: settings.getSnapshot()?.replayAutoSave} : {}), mobileDevice: mobile, iceServers: [{urls: ['stun:stun.cloudflare.com:3478']}]}),
+    settings: () => {
+      const current = settings.getSnapshot();
+      return {
+        touchEnabled: current?.options.touchEnabled === true,
+        touchMovementMode: current?.options.touchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode,
+        replayAutoSave: current?.context.productId === roomSession?.service.getSnapshot().product ? current?.replayAutoSave : undefined,
+        mobileDevice: mobile, iceServers: [{urls: ['stun:stun.cloudflare.com:3478']}],
+      };
+    },
     setMovementMode: mode => settings.setOption('touchMovementMode', mode), decisions, translate: t, notify: feedback.toast,
     prepareResources(context, report) {
       if (context.checkingRestart) return roomPreparation.prepare(context, report).then(result => result?.agreement);
@@ -1968,6 +2033,28 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     beginManualImport: recoverRoomInstallation,
     beforePreparationRetry() {const attempt = gameData.getSnapshot().attempt; if (attempt?.manual && attempt.continuation?.kind === 'install-only') gameData.clear();},
     launch: launchRoom, checkGame: checkRoom, beforeRoleChange: prepareRoomRoleChange,
+    onTeamExit(run) {
+      const owner = runtime, room = roomSession?.service.getSnapshot();
+      if (!owner || !room || !snapshot.playerOpen || owner.getCurrentRoomRun() !== run) return;
+      confirmTeamExit(run);
+      if (!owner.getSnapshot().roomReturnSupported) {
+        void requestRuntimeClose().then(closed => {
+          const current = roomSession?.service.getSnapshot();
+          if (closed && !disposed && runtime === owner && !snapshot.playerOpen &&
+              current?.epoch === room.epoch && current.startSerial === room.startSerial)
+            requiredNavigation().completeRuntimeClose({titleOverlayWasOpen:false});
+        }).catch(reportError);
+        return;
+      }
+      // The gameplay stream may have closed first. Its failure alone is not
+      // a team decision, and the retained menu can still answer this command.
+      void owner.returnToRoom().then(() => {
+        const after = owner.getSnapshot(), current = roomSession?.service.getSnapshot();
+        if (!disposed && snapshot.playerOpen && runtime === owner && after.epoch === run.epoch &&
+            after.roomPreview && !after.launched && current?.epoch === room.epoch && current.startSerial === room.startSerial)
+          showReturnedRoom(run.epoch, room.startSerial);
+      }).catch(reportError);
+    },
     canReuseRuntime: () => !roomLeaveTask && (titleNetwork.getSnapshot().open || runtime?.getSnapshot().roomReturnSupported === true && runtime.getSnapshot().runtimeVariant === 'multiplayer'), operationFailed: roomOperationFailed, isLaunched: () => !!roomLeaveTask || runtime?.getSnapshot().launched === true,
     routes: {restore: input => requiredNavigation().restoreRoomRoute(input), enter: input => {requiredNavigation().enterRoomRoute(input); feedback.translatedStatus(() => t(input.created ? 'status.roomCreated' : 'status.roomJoined', {code: input.code}));},
       switchProduct: input => {
@@ -2044,9 +2131,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     return initializationPromise;
   }
   const saveLanguage = (product: ProductId) =>
-    (product === 'th10' || product === 'th10mp') && activeSettings?.context.productId === product
+    activeSettings?.context.productId === product && (snapshot.playerOpen || singleLaunch?.product === product)
       ? activeSettings.language : capturedSettings(product).language;
-  const readLocalSaves=(product:ProductId,names:readonly string[])=>collectLocalSaveFiles({product,names,language:saveLanguage(product),indexedDB:window.indexedDB,runtime});
+  const cloudSaveLanguage = (product: ProductId) => saveDirectoryLanguage(product, saveLanguage(product));
+  // A background upload may belong to a different directory from the one
+  // currently mounted for file management. Read its committed files directly.
+  const readLocalSaves: LocalSaveReader = (product, names, queuedLanguage) => queuedLanguage
+    ? readLocalSaveFiles(product, names, queuedLanguage, window.indexedDB)
+    : collectLocalSaveFiles({product, names, language: saveLanguage(product), indexedDB: window.indexedDB, runtime});
   async function decideStart(kind: 'other-device' | 'tab-unavailable', signal: AbortSignal) {
     const remote = kind === 'other-device';
     return await decisions.askDecision({
@@ -2061,6 +2153,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   const cloudSyncReady=accountsEnabled&&storage ? import('../services/cloud-save-sync').then(({createCloudSaveSync})=>{
     if(disposed)return;
     cloudSync=createCloudSaveSync({storage:storage!,read:readLocalSaves,isRunning:()=>!!runtime?.getSnapshot().launched||!!launchPending||!!roomSession?.service.getSnapshot().room,isPlaying:()=>!!runtime?.getSnapshot().launched,notify:key=>feedback.toast(t(key)),
+      download: ports.download,
+      saveLanguage: cloudSaveLanguage,
       readForLaunch:(product,names)=>readLocalSaveFiles(product,names,saveLanguage(product),window.indexedDB),
       decideStart,
       playerLock: product => localPlay?.product === product ? localPlay.lease : null,
@@ -2080,10 +2174,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         return runtime.close({discardUnsaved: true});
       },
       async restore(product,snapshot,signal,allowedFiles,preparing=false,beforeWrite){
-        const language = product === 'th10' ? saveLanguage(product) : null;
+        const language = cloudSaveLanguage(product);
         const {readCloudSaveArchive,writeCloudSaveArchive}=await import('../services/cloud-save-restore');
         let archive=await readCloudSaveArchive(snapshot,signal,allowedFiles);
-        if (language !== null) {
+        if (product === 'th10' && language !== undefined) {
           // Verify the original archive before mapping its labels. The writer
           // also removes absent files, so never give it the legacy c path.
           const targets = localSaveTargets(product, allowedFiles, language);
@@ -2097,16 +2191,16 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           allowedFiles = targets.map(({path}) => path);
         }
         await beforeWrite?.();
-        const changedLanguage = () => language !== null && language !== saveLanguage(product);
+        const changedLanguage = () => language !== cloudSaveLanguage(product);
         if (runtime?.getSnapshot().launched || !preparing&&launchPending || signal.aborted || changedLanguage()) throw new RuntimeSessionSupersededError();
         await prepareFiles(product,{signal});
         const owner = requiredRuntime(), epoch = owner.getSnapshot().epoch;
         if (epoch === null) throw new RuntimeSessionSupersededError();
         let writing: Promise<void> | undefined;
         try {
-          if (signal.aborted || changedLanguage()) throw new DOMException('Cancelled','AbortError');
+          if (signal.aborted || changedLanguage() || owner.getSnapshot().saveLanguage !== language) throw new DOMException('Cancelled','AbortError');
           await owner.withFileSession(gameIdForProduct(product), access => {
-            if (changedLanguage()) throw new RuntimeSessionSupersededError();
+            if (changedLanguage() || owner.getSnapshot().saveLanguage !== language) throw new RuntimeSessionSupersededError();
             writing = writeCloudSaveArchive(access, archive, signal, allowedFiles);
             return writing;
           }, {runtimeVariant:'normal', epoch});
@@ -2119,13 +2213,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           if (temporaryFiles.get(product) === epoch) await releasePrepared(product, epoch);
         }
       },
-      async decide(kind,product,signal,comparison,context){
+      async decide(kind,product,signal,comparison,context,reviewLanguage){
         if(signal?.aborted)return 'cancel';
         const table=comparison?(await import('../services/cloud-save-comparison')).saveComparisonCards(comparison,snapshot.locale,t):undefined;
         if(signal?.aborted)return 'cancel';
         const conflict = kind === 'conflict' && (context === 'launch' || comparison?.relation === 'diverged' || comparison?.relation === 'unknown');
         const choice=await decisions.askDecision({variant:'save-comparison',title:t(conflict?'cloudSave.versionConflict':'cloudSave.chooseVersion'),
-          message:kind==='claim'?t('cloudSave.claimLocal'):undefined,
+          message:reviewLanguage ? t('cloudSave.reviewLanguage', {language: t(reviewLanguage === 'ja' ? 'gameLanguage.ja' : 'gameLanguage.zhHans')}) :
+            kind==='claim'?t('cloudSave.claimLocal'):undefined,
           comparison:table,
           confirmText:t(kind==='claim'?'cloudSave.replaceCloud':context==='launch'?'cloudSave.startCloud':'cloudSave.replaceBrowser'),
           ...(kind==='conflict'?{secondaryText:t(context==='launch'?'cloudSave.startBrowserSync':'cloudSave.replaceCloud')}:{}),

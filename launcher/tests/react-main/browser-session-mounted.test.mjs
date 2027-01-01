@@ -89,6 +89,7 @@ before(async () => {
     export {acquireProductSaveLock} from './app/services/save-lock';
     export {reserveSaveWriter, runtimeSaveKey} from './app/services/runtime-save';
     export {gamePreferenceStorageKey, languagePreferenceStorageKey, sharedTouchPreferenceStorageKey} from './src/launcher/game-preferences.mts';
+    export {multiplayerReplayAutoSaveStorageKey} from './src/launcher/multiplayer-preferences.mts';
     export {createGameSettingsModel} from './app/models/game-settings.ts';
     export {touchLayoutStorageKey} from './src/launcher/touch-layout-model.mts';
     export {RUNTIME_EPOCH_QUERY_PARAMETER} from './src/contracts/runtime-protocol.mts';
@@ -256,7 +257,8 @@ function createNativeEndpoint(frame) {
   native.emit = (event, extra = {}) => {
     const message = new env.window.Event('message');
     Object.defineProperties(message, {origin: {value: env.window.location.origin}, source: {value: native}, data: {value: {...native.envelope, event,
-      ...(event === 'ready' ? {roomReturn:true, ...(owner.nativeRoomPreview ? {roomPreview:true} : {})}
+      ...(event === 'ready' ? {...(owner.nativeRoomPreview === 'preview-only' ? {} : {roomReturn:true}),
+        ...(owner.nativeRoomPreview ? {roomPreview:true} : {})}
         : event === 'first-frame' ? {launchSerial:native.launchSerial} : {}), ...extra}}});
     env.window.dispatchEvent(message);
   };
@@ -320,8 +322,12 @@ async function mountBrowser({initial = '/?game=th06&keep=a%20b', autoReady = tru
   storage.values.set('eagler-touch-help-seen-v8', '1');
   storage.values.set(api.gamePreferenceStorageKey('th06'), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
   seedStorage(storage, sessionStorage);
-  storage.blocked = blockStorage;
-  Object.defineProperty(env.window, 'localStorage', {configurable: true, value: storage}); expose('localStorage', storage);
+  storage.blocked = !!blockStorage;
+  Object.defineProperty(env.window, 'localStorage', {configurable: true, get() {
+    if (blockStorage === 'access' && storage.blocked) throw new DOMException('Storage disabled', 'SecurityError');
+    return storage;
+  }});
+  expose('localStorage', storage);
   Object.defineProperty(env.window, 'sessionStorage', {configurable: true, value: sessionStorage}); expose('sessionStorage', sessionStorage);
   const idb = new IDBFactory(); expose('IDBKeyRange', IDBKeyRange); Object.defineProperty(env.window, 'IDBKeyRange', {configurable: true, value: IDBKeyRange}); Object.defineProperty(env.window, 'indexedDB', {configurable: true, value: idb}); expose('indexedDB', idb);
   for (const game of seedPackages) {
@@ -1098,9 +1104,47 @@ for (const choice of ['ogg-full', 'none']) test(`TH128 startup consults installe
   } finally {delete env.window.AudioContext;}
 });
 
+for (const local of [true, false]) test(`actual BrowserLauncher: volume can be retried when access to localStorage itself was denied (local=${local})`, async () => {
+  const localKey = api.gamePreferenceStorageKey('th06'), globalKey = api.gamePreferenceStorageKey('global');
+  const original = {music: 'none', options: {bgmVolume: 12, sfxVolume: 31, touchEnabled: false}};
+  const global = {options: {bgmVolume: 74, sfxVolume: 66, pixelPerfectEnabled: true}};
+  const f = await mountBrowser({initial: '/en.html', actualHistory: true, blockStorage: 'access',
+    seedStorage(storage) {
+      if (local) storage.values.set(localKey, JSON.stringify(original));
+      else storage.values.delete(localKey);
+      storage.values.set(globalKey, JSON.stringify(global));
+    }});
+  const session = api.getTestSession();
+  await until(() => node('#firstUseNoticeDialog').open, 'no saved first-use notice');
+  await click('#firstUseNoticeClose');
+  await click('.book-game-link[data-game=th06]');
+  await click('#gameSettingsOpen');
+  await openGameSettingsGroup('audioOptions');
+  const change = async () => {
+    await React.act(async () => session.settings.previewOption('bgmVolume', 49));
+    assert.equal(node('.game-audio-control output').textContent, '49%');
+    await React.act(async () => session.settings.commitPreview('bgmVolume'));
+  };
+  await change();
+  assert.equal(node('.game-audio-control output').textContent, '100%');
+  assert.equal(node('#toastText').textContent, api.translate(session.getSnapshot().locale, 'settings.profileSaveFailed'));
+  f.storage.blocked = false;
+  const before = new Map(f.storage.values);
+  await change();
+  assert.equal(node('.game-audio-control output').textContent, '49%');
+  const target = local ? original : global;
+  before.set(local ? localKey : globalKey, JSON.stringify({...target, options: {...target.options, bgmVolume: 49}}));
+  assert.deepEqual(f.storage.values, before, 'retry writes only the selected volume in the original profile');
+  assert.equal(session.settings.getSnapshot().useGlobalSettings, !local);
+  const reopened = api.createGameSettingsModel({storage: f.storage});
+  reopened.hydrate(session.settings.getSnapshot().context);
+  assert.equal(reopened.getSnapshot().options.bgmVolume, 49);
+  assert.equal(reopened.getSnapshot().options.sfxVolume, target.options.sfxVolume);
+});
+
 test('actual BrowserLauncher: game audio and touch callbacks save only confirmed changes', async () => {
-  const key = api.gamePreferenceStorageKey('th06');
-  const f = await mountBrowser({autoReady:false, seedPackages:['th06'], seedStorage(storage) {
+  const key = api.gamePreferenceStorageKey('th11');
+  const f = await mountBrowser({initial:'/?game=th11', host:installedHost(['th11']), autoReady:false, seedPackages:['th11'], seedStorage(storage) {
     storage.values.set(key, JSON.stringify({music:'none', options:{touchEnabled:true, thpracEnabled:false}}));
   }});
   await start();
@@ -1118,6 +1162,21 @@ test('actual BrowserLauncher: game audio and touch callbacks save only confirmed
     return [bgmVolume, sfxVolume];
   };
   const fire = session.touchFireState.getEnabled();
+  f.storage.blocked = true;
+  await React.act(async () => mod.onGameVolume(12, 31));
+  assert.deepEqual(levels.at(-1), [100, 100]);
+  assert.deepEqual(saved(), [100, 100]);
+  const failed = api.translate(session.getSnapshot().locale, 'settings.profileSaveFailed');
+  assert.equal(node('#toast').classList.contains('show'), true);
+  assert.equal(node('#toastText').textContent, failed);
+  await React.act(async () => mod.onTouchPreferences(49, 100));
+  await React.act(async () => mod.onTouchPreferences(49, 100, fire));
+  assert.deepEqual(levels.at(-1), [100, 100]);
+  f.storage.blocked = false;
+  await React.act(async () => mod.onTouchPreferences(49, 100));
+  await React.act(async () => mod.onTouchPreferences(49, 100, fire));
+  assert.deepEqual(saved(), [49, 100]);
+  await React.act(async () => mod.onGameVolume(100, 100));
   const otherPage = api.createGameSettingsModel({storage: f.storage});
   otherPage.hydrate(session.settings.getSnapshot().context);
   await React.act(async () => mod.onTouchPreferences(38, 100));
@@ -1341,8 +1400,9 @@ for (const intact of [true,false]) test(`actual BrowserLauncher: cloud restore d
     };
     const startAt=f.outbound.length;
     await click('#decisionConfirm');
-    const expected=intact?'cloudSave.restoreFailed':'cloudSave.restoreUnverified';
-    await until(()=>session.cloudSync.getSnapshot()?.error===expected,'the actual restore reports its recovery state');
+    const expected=intact?'cloudSave.restoreFailed':'cloudSave.restoreIncomplete';
+    await until(()=>session.cloudSync.getSnapshot()?.error,'the actual restore reports its recovery state');
+    assert.equal(session.cloudSync.getSnapshot().error,expected);
     await until(()=>intact?session.getRuntime().getSnapshot().launched:!playerOpen(),'the launch follows the recovery result');
     const commands=f.outbound.slice(startAt);
     assert.deepEqual(commands.filter(m=>m.command==='write').map(m=>[m.path,m.bytes]),
@@ -1354,9 +1414,29 @@ for (const intact of [true,false]) test(`actual BrowserLauncher: cloud restore d
     assert.equal(commands[synced+1]?.path,'score.dat');
     assert.equal(commands.some(m=>m.command==='launch'),intact);
     assert.deepEqual(requests,[]);
-    if (!intact) {
+    assert.equal(f.downloads.length,0);
+    if (intact) assert.equal(session.cloudSync.getRecoveries().length,0);
+    else {
       assert.equal(commands.filter(m=>m.command==='sync').length,1,'closing must not sync unverified bytes again');
       assert.equal(node('#toastText').textContent,api.translate(session.getSnapshot().locale,expected));
+      await until(()=>env.document.querySelector('.cloud-save-recovery button[data-original]'),'recovery offers the pre-write files');
+      const description=node('.cloud-save-recovery').getAttribute('aria-describedby');
+      assert.equal(env.document.getElementById(description)?.textContent,
+        api.translate(session.getSnapshot().locale,'cloudSave.saveBeforeClosing'));
+      await click('.cloud-save-recovery button[data-original]');
+      await until(()=>f.downloads.length===1,'download requested');
+      assert.equal(f.downloads[0].name,'th06-original-1.zip');
+      const zip=unzipSync(new Uint8Array(await resolveObjectURL(f.downloads[0].url).arrayBuffer()));
+      assert.deepEqual(Object.keys(zip),comparisonFiles.map(([name])=>name));
+      for(const [name,bytes] of comparisonFiles) assert.deepEqual([...zip[name]],bytes);
+      const [{id}]=session.cloudSync.getRecoveries();
+      await React.act(async()=>{
+        const pending=session.cloudSync.downloadRecovery(id);
+        api.testAccountSession.confirmRecipient('alice',{user:{username:'bob',name:'Bob'}});
+        await pending;
+      });
+      assert.equal(f.downloads.length,1,'a pending ZIP cannot cross accounts');
+      assert.deepEqual(requests,[]);
     }
   }));
 
@@ -1375,6 +1455,54 @@ test('actual BrowserLauncher: a lost file session cannot report a verified cloud
     await tick();
     assert.deepEqual(f.outbound.slice(count).filter(m=>['write','sync','launch'].includes(m.command)),[]);
     assert.equal(session.cloudSync.getSnapshot()?.error,'cloudSave.restoreUnverified');
+    assert.deepEqual(requests,[]);
+  }));
+
+test('actual BrowserLauncher: manual restore keeps the local original for retry only on this page and account', () =>
+  withSaveComparison('management', async requests => {
+    const f=mounted, session=api.getTestSession(), original=[4,5,6];
+    f.writeMode='fail';
+    const respond=f.native.respond;
+    let writes=0;
+    f.native.respond=(message,response)=>{
+      if (message.command==='write') writes++;
+      if (message.command==='read') {
+        response=message.path!=='score.dat'?{ok:false,errno:44,error:'Absent'}
+          :writes?{ok:false,error:'Local storage unavailable'}:{bytes:[...original]};
+      }
+      respond(message,response);
+    };
+    await click('.cloud-save-actions button');
+    await until(()=>env.document.querySelector('#decisionDialog .decision-version details'),'manual comparison');
+    await click('#decisionConfirm');
+    const download='.cloud-save-recovery button[data-original]';
+    await until(()=>env.document.querySelector(download),'manual recovery opens');
+    assert.equal(writes,2);
+    assert.equal(session.cloudSync.getSnapshot().error,'cloudSave.restoreUnverified');
+    assert.equal(f.downloads.length,0);
+    const anchor=env.window.HTMLAnchorElement.prototype;
+    const save=anchor.click;
+    let failedUrl;
+    try {
+      anchor.click=function(){failedUrl=this.href;throw Error('Download unavailable');};
+      await click(download);
+      await until(()=>env.document.querySelector('.cloud-save-recovery [role="alert"]'),'the download can be retried');
+    } finally {anchor.click=save;}
+    assert.ok(failedUrl);
+    assert.equal(resolveObjectURL(failedUrl),undefined);
+    await click('.cloud-save-recovery .ui-kit-dialog-close');
+    await click('.cloud-save-reopen');
+    await click(download);
+    assert.equal(f.downloads.length,1);
+    assert.equal(f.downloads[0].name,'score.dat');
+    assert.deepEqual([...new Uint8Array(await resolveObjectURL(f.downloads[0].url).arrayBuffer())],original);
+    const old=node(download), [{id}]=session.cloudSync.getRecoveries();
+    await React.act(async()=>api.testAccountSession.confirmRecipient('alice',{user:{username:'bob',name:'Bob'}}));
+    assert.deepEqual(session.cloudSync.getRecoveries(),[]);
+    old.click();
+    await session.cloudSync.downloadRecovery(id);
+    assert.equal(f.downloads.length,1);
+    assert.equal(env.document.querySelector('.cloud-save-reopen'),null);
     assert.deepEqual(requests,[]);
   }));
 
@@ -5527,6 +5655,58 @@ for (const action of ['leave', 'back']) test('a waiting site update cannot reope
   assert.equal(new URL(reloads[0]).searchParams.has('j'), false);
 });
 
+for (const destination of ['lobby', 'new game']) test('TH10 finishes a delayed room return after a failed restart (' + destination + ')', async () => {
+  const fixture = mountedRoomFixture('th10', true);
+  const f = await mountSyncedRoom({initial: '/en.html?game=th10mp&mpRoom=1234', ...fixture, nativeRoomPreview: true,
+    seedStorage(storage) {
+      storage.values.set(api.gamePreferenceStorageKey('th10mp'), JSON.stringify({music: 'none', options: {thpracEnabled: false}}));
+    }});
+  const session = api.getTestSession(), service = session.room.service;
+  const socket = f.sockets[0], clientId = new URL(socket.url).searchParams.get('lobby');
+  const room = {code: '1234', roomInstance: 'instance_1234', playerCount: 2, difficulty: 1,
+    phase: 'running', startSerial: 1, runtimeGeneration: fixture.runtimeGeneration, inputDelay: 0, predictionLimit: 8,
+    seats: [{clientId, name: 'A', loadout: 0, ready: true}, {clientId: 'peer12345', name: 'B', loadout: 1, ready: true}], spectators: []};
+  await until(() => service.getSnapshot().preparation?.status === 'ready', 'prepared room', 15_000);
+  await React.act(async () => socket.message({type: 'start', serial: 1, room}));
+  await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().launched, 'music');
+  if (node('#decisionDialog').open) await click('#decisionConfirm');
+  await until(() => session.getRuntime().getSnapshot().launched, 'first game launched');
+  const {firstFrame} = connectRoomRuntime(f.native, 'th10', fixture, 'player');
+  await React.act(async () => f.native.emit('first-frame', firstFrame));
+  await until(() => !service.getSnapshot().launchBusy, 'first game connected');
+  const epoch = session.getRuntime().getSnapshot().epoch;
+  assert.equal(f.fullscreen, node('#player'));
+  f.syncMode = 'hold';
+  const next = {...room, phase: 'starting', startSerial: 2, restartFrom: 1};
+  await React.act(async () => socket.message({type: 'start', serial: 2, room: next}));
+  await until(() => f.pendingSync.length === 1, 'returning the first game waits for saving');
+  const lobby = {...room, startSerial: 2, phase: 'lobby', runtimeGeneration: undefined,
+    seats: room.seats.map(seat => ({...seat, ready: false}))};
+  await React.act(async () => socket.message({type: 'state', room: lobby}));
+  if (destination === 'new game') await React.act(async () => socket.message({type: 'start', serial: 3, room: {...room, startSerial: 3}}));
+  f.syncMode = 'auto';
+  await React.act(async () => f.native.respond(f.pendingSync.shift()));
+  if (destination === 'new game') {
+    await until(() => commands().filter(command => command === 'launch').length === 2, 'the newer start owns the player');
+    assert.equal(new URL(f.native.options.netplayUrl).searchParams.get('run'), '3');
+    assert.equal(f.fullscreen, node('#player'));
+    assert.equal(session.getSnapshot().playerOpen, true);
+    await React.act(async () => f.native.emit('first-frame', firstFrame));
+    await until(() => !service.getSnapshot().launchBusy, 'the newer game connected');
+    return;
+  }
+  await until(() => !service.getSnapshot().launchBusy, 'superseded handoff finished');
+  assert.equal(session.getRuntime().getSnapshot().epoch, epoch);
+  assert.equal(session.getRuntime().getSnapshot().roomPreview, true);
+  assert.equal(service.getSnapshot().startSerial, 2);
+  assert.equal(service.getSnapshot().room.phase, 'lobby');
+  assert.equal(commands().filter(command => command === 'launch').length, 1);
+  assert.equal(session.getSnapshot().playerOpen, false, 'the old fullscreen player must release the room');
+  assert.equal(f.fullscreen, null);
+  await click('#mpReady');
+  await until(() => socket.sent.some(m => m.type === 'set-ready' && m.ready), 'can prepare the same seat again');
+});
+
 for (const nextCode of [null, '8937', '7654']) {
   test(`TH10 Leave beats the pending return to the old room (${nextCode ?? 'stay in lobby'})`, async t => {
     const game = 'th10', product = 'th10mp', fixture = mountedRoomFixture(game);
@@ -5755,6 +5935,69 @@ test('room title menu offers published PC-98 multiplayer and sends its switch re
   await requestRoomTitleSwitch(socket, 'th03mp');
 });
 
+for (const abandoned of [false, true])
+test(`actual BrowserLauncher: TH128 spectator reconnects after every player returned (${abandoned ? 'team exit' : 'normal finish'})`, async () => {
+  const fixture = mountedRoomFixture('th128');
+  const invite = api.encodeRoomInvite({g:'th128mp', r:'1234', f:true, a:'join', s:true});
+  const f = await mountBrowser({initial:'/?j=' + invite, ...fixture, socketBoundary:true, seedStorage(storage) {
+    storage.values.set(api.gamePreferenceStorageKey('th128mp'), JSON.stringify({music:'none'}));
+  }});
+  await until(() => f.sockets.length > 0, 'room socket');
+  const session = api.getTestSession(), service = session.room.service, socket = f.sockets[0];
+  const local = new URL(socket.url).searchParams.get('lobby');
+  const roomDirectory = {...fixture.roomDirectory, runReturn:true, runAbandon:true};
+  const room = {roomInstance:'instance_1234', runtimeGeneration:fixture.runtimeGeneration, code:'1234',
+    playerCount:3, difficulty:1, phase:'running', inputDelay:0, predictionLimit:2, adonisMode:0,
+    startSerial:4, spectatorTimeline:true, spectators:[{clientId:local, name:'Viewer'}],
+    seats:['A', 'B', 'C'].map(name => ({clientId:'player_' + name, name, loadout:0, ready:true}))};
+  await React.act(async () => {
+    socket.open();
+    socket.message({type:'state', roomDirectory, room});
+    socket.message({type:'spectator-start', serial:room.startSerial, room});
+  });
+  await until(() => commands().includes('launch'), 'spectator launch', 15_000);
+  const {firstFrame} = connectRoomRuntime(f.native, 'th128', fixture, 'spectator');
+  await React.act(async () => {
+    f.native.emit('runtime-info', {spectatorPlayback:{version:1, run:'run_4', revision:1,
+      min:0, position:30, received:1200, edge:1190, target:30, paused:true, seeking:false, following:false, ended:false, nodes:[]}});
+    f.native.emit('first-frame', firstFrame);
+  });
+  await until(() => session.getSnapshot().roomLaunchStage === null, 'spectator picture');
+  const runtime = session.getRuntime(), run = runtime.getCurrentRoomRun();
+  const returns = () => f.outbound.filter(m => m.command === 'return-room');
+  assert.equal(run.spectator, true);
+  assert.notEqual(run.launchSerial, room.startSerial);
+  await React.act(async () => {
+    socket.close(1006);
+    if (abandoned) f.native.emit('error', {error:'TH128 spectator link closed (1011)'});
+    service.reconnect();
+  });
+  assert.equal(returns().length, 0);
+  assert.equal(runtime.getCurrentRoomRun(), run);
+  // The first admission can precede the renewed spectator subscription.
+  const next = f.sockets.at(-1);
+  assert.notEqual(next, socket);
+  const lobby = {...room, phase:'lobby', runtimeGeneration:undefined, spectators:[],
+    seats:room.seats.map(s => ({...s, ready:false})), ...(abandoned && {abandonedBy:2})};
+  await React.act(async () => {
+    next.open();
+    next.message({type:'state', roomDirectory, room:lobby});
+  });
+  assert.equal(returns().length, abandoned ? 1 : 0, 'the first roster already identifies the finished run');
+  await React.act(async () => next.message({type:'state', room:{...lobby, spectators:room.spectators}}));
+  assert.equal(service.getSnapshot().room.phase, 'lobby');
+  if (!abandoned) {
+    assert.equal(runtime.getCurrentRoomRun(), run, 'the viewer may finish the earlier playback');
+    assert.equal(returns().length, 0);
+    return;
+  }
+  await until(() => !runtime.getSnapshot().launched, 'confirmed remote exit');
+  assert.equal(runtime.getCurrentRoomRun(), null);
+  assert.equal(returns().length, 1);
+  assert.equal(returns()[0].leaveRun, undefined);
+  assert.equal(next.sent.some(m => m.type === 'run-abandon' || m.type === 'run-returned'), false);
+});
+
 test('actual BrowserLauncher: spectator toolbar exits playback into the existing room', async () => {
   const invite = api.encodeRoomInvite({g: 'th09mp', r: '1234', f: true, a: 'join', s: true});
   const host = subsetHost(['th09']); host.shared.netplayRelay = 'wss://relay.invalid/socket';
@@ -5764,7 +6007,11 @@ test('actual BrowserLauncher: spectator toolbar exits playback into the existing
   const room = {code: '1234', playerCount: 2, difficulty: 1, phase: 'playing', inputDelay: 0, predictionLimit: 8,
     startSerial: 4, spectatorTimeline: true, seats: [{clientId: 'host', name: 'A', loadout: 0, ready: true}, {clientId: 'peer', name: 'B', loadout: 1, ready: true}], spectators: []};
   await React.act(async () => {socket.open(); socket.message({type: 'state', room}); socket.message({type: 'spectator-start', serial: 4, room});});
-  await until(() => commands().includes('launch'), 'spectator Runtime launched');
+  const service = api.getTestSession().room.service;
+  await until(() => commands().includes('launch'), 'spectator Runtime launched', 15_000);
+  const {firstFrame} = connectRoomRuntime(f.native, 'th09', {host}, 'spectator');
+  await React.act(async () => f.native.emit('first-frame', firstFrame));
+  await until(() => !service.getSnapshot().launchBusy, 'spectator connected');
   assert.equal(f.outbound.findLast(message => message.command === 'configure').options.netplaySpectator, true);
   assert.ok(node('#playbackExit'), 'native spectator controls expose their playback exit');
   assert.equal(node('#player').classList.contains('room-workspace'), true, 'spectating starts inside the actual room player');
@@ -5776,6 +6023,20 @@ test('actual BrowserLauncher: spectator toolbar exits playback into the existing
   assert.equal(node('#player').classList.contains('room-workspace'), true);
   assert.equal(node('#mpRoomCode').textContent, '1234');
   assert.equal(socket.closes.length, 0, 'room membership survives playback exit');
+  assert.equal(env.document.querySelector('#playbackExit'), null);
+  await React.act(async () => {
+    socket.close(1006);
+    service.reconnect();
+    const next = f.sockets.at(-1);
+    assert.notEqual(next, socket);
+    next.open();
+    next.message({type: 'state', room});
+    assert.ok(next.sent.some(message => message.type === 'spectate'));
+    next.message({type: 'spectator-start', serial: 4, room});
+  });
+  assert.equal(service.getSnapshot().launchBusy, false, 'reclaiming the spectator seat must not restart playback');
+  assert.equal(service.getSnapshot().spectatorRequested, true);
+  assert.equal(commands().filter(command => command === 'launch').length, 1);
   assert.equal(env.document.querySelector('#playbackExit'), null);
 });
 
@@ -6267,6 +6528,41 @@ for(const presented of [true,false])test(`room ready requires native game menu p
  assert.equal(session.getRuntime().getSnapshot().roomPreview===true,presented);
  if(presented)assert.equal(node('#playerStatus').textContent,'Ready');
  else assert.notEqual(node('#mpRoomResourceLabel').textContent,'Game loaded');
+});
+
+test('a prepared TH09 room shows reconnection until the new roster restores Ready', async () => {
+  const f = await mountSyncedRoom({initial: '/?game=th09mp&mpRoom=1234', ...mountedRoomFixture('th09'), autoReady: false});
+  const session = api.getTestSession(), socket = f.sockets[0];
+  const clientId = new URL(socket.url).searchParams.get('lobby');
+  const room = {code: '1234', playerCount: 2, difficulty: 1, phase: 'lobby', startSerial: 0,
+    seats: [{clientId, name: 'A', loadout: 0}, null], spectators: []};
+  await React.act(async () => socket.message({type: 'state', room}));
+  await until(() => !!f.native?.envelope, 'native program loading', 15_000);
+  await React.act(async () => f.native.emit('ready', {roomPreview: true}));
+  await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().roomPreview, 'preview music choice');
+  if (node('#decisionDialog').open) await click('#decisionConfirm');
+  await until(() => session.getRuntime().getSnapshot().roomPreview && !node('#mpReady').disabled,
+    'loaded title and confirmed seat', 15_000);
+  const frame = node('#gameFrame'), status = node('.room-workspace-preparation');
+  const text = key => api.translate(session.getSnapshot().locale, key);
+  assert.equal(status.hidden, true);
+
+  await React.act(async () => socket.close(1006));
+  assert.equal(node('#mpReady').disabled, true);
+  assert.equal(status.hidden, false);
+  assert.ok(node('#mpRoomConnection').textContent.includes(text('multiplayer.reconnecting')));
+  await until(() => f.sockets.length === 2, 'automatic lobby retry', 15_000);
+  const next = f.sockets[1];
+  await React.act(async () => next.open());
+  assert.equal(node('#mpReady').disabled, true);
+  assert.equal(status.hidden, false);
+  assert.equal(node('#mpRoomConnection').textContent, text('multiplayer.syncingMembers'));
+  await React.act(async () => next.message({type: 'state', room}));
+  assert.equal(status.hidden, true);
+  assert.equal(node('#gameFrame'), frame);
+  assert.equal(node('#mpReady').disabled, false);
+  await click('#mpReady');
+  await until(() => next.sent.some(m => m.type === 'set-ready' && m.ready), 'Ready after reconnection');
 });
 
 test('creating a room keeps loading visible until the initial roster sync even when resources are ready',async()=>{
@@ -6790,7 +7086,10 @@ for(const game of spectatorGames)for(const action of ['leave spectator','take se
  assert.equal(session.getRuntime().getSnapshot().epoch,epoch);assert.equal(f.native.document,nativeDocument);assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);
 });
 
-for(const failure of ['first frame','gameplay path','early gameplay path','native error during path'])test(`actual BrowserLauncher: room ${failure} failure preserves the acknowledged native game`,async()=>{
+for (const [failure, locale] of [
+  ['first frame', 'zh-CN'], ['first frame', 'en'], ['first frame', 'ja'],
+  ['gameplay path'], ['early gameplay path'], ['native error during path'],
+]) test(`actual BrowserLauncher: room ${failure} failure preserves the acknowledged native game${locale ? ' in ' + locale : ''}`,async()=>{
  const timers=capturePreparationTimers();
  try{
   const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
@@ -6798,6 +7097,7 @@ for(const failure of ['first frame','gameplay path','early gameplay path','nativ
    storage.values.set(api.gamePreferenceStorageKey('th09mp'),JSON.stringify({music:'none',options:{thpracEnabled:false}}));
   }});
   const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','room native menu prepared',15_000);
+  if (locale) await React.act(async () => session.setLocale(locale));
   const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
   const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:0,predictionLimit:8,startSerial:2,
    seats:[{clientId:localId,name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:1,ready:true}],spectators:[]};
@@ -6821,6 +7121,13 @@ for(const failure of ['first frame','gameplay path','early gameplay path','nativ
   });
   await until(()=>session.startupError.getSnapshot().open,'room reports the failed wait');
   const reason=node('#playerStatus').textContent;
+  if (failure === 'first frame') {
+    const message = api.translate(locale, 'runtime.firstFrameLate');
+    assert.equal(node('#startupError').hidden, false);
+    assert.ok(node('#startupErrorText').textContent.includes(message));
+    assert.equal(reason, message);
+    assert.doesNotMatch(message, /\d+\s*(?:秒|seconds?)/i, 'the same message covers different waits and unconfirmed presentations');
+  }
   if(failure==='native error during path')assert.equal(reason,'fixture renderer stopped');
   if(failure==='early gameplay path')assert.equal(reason,'fixture gameplay path failed');
   await React.act(async()=>f.native.emit('first-frame'));
@@ -6832,6 +7139,273 @@ for(const failure of ['first frame','gameplay path','early gameplay path','nativ
   assert.equal(f.fullscreen,null);assert.equal(node('#player').classList.contains('room-workspace'),true);
   assert.equal(session.getSnapshot().roomLaunchStage,null);assert.equal(f.outbound.some(m=>m.command==='return-room'),false);
  }finally{timers.restore();}
+});
+
+for (const global of [true, false]) for (const enabled of [false, true])
+test(`actual BrowserLauncher: TH19 launches with ${global ? 'global' : 'game'} replay auto-save ${enabled ? 'on' : 'off'}`, async () => {
+  const game = 'th19', product = 'th19mp';
+  const active = api.multiplayerReplayAutoSaveStorageKey(global ? 'global' : product);
+  const other = api.multiplayerReplayAutoSaveStorageKey(global ? product : 'global');
+  const f = await mountSyncedRoom({initial:'/?game=th19mp&mpRoom=1234', ...mountedRoomFixture(game),
+    nativeRoomPreview:true, seedStorage(storage) {
+      storage.values.set('eagler-touhou-use-global-v1-th19', global ? '1' : '0');
+      storage.values.set(api.gamePreferenceStorageKey(global ? 'global' : game), JSON.stringify({music:'none'}));
+      storage.values.set(active, enabled ? '1' : '0');
+      storage.values.set(other, enabled ? '0' : '1');
+    }});
+  const session = api.getTestSession();
+  await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'room title prepared', 15_000);
+  assert.equal(session.settings.getSnapshot().replayAutoSave, enabled);
+  const socket = f.sockets[0], localId = new URL(socket.url).searchParams.get('lobby');
+  const room = {code:'1234', playerCount:2, difficulty:1, phase:'running', inputDelay:0, adonisMode:0,
+    predictionLimit:multiplayerInputTimingPolicy(PRODUCT_GAMES.th19.multiplayer).predictionLimit, startSerial:2,
+    seats:[{clientId:localId, name:'A', loadout:0, ready:true}, {clientId:'guest12345', name:'B', loadout:0, ready:true}], spectators:[]};
+  await React.act(async () => socket.message({type:'start', serial:2, room}));
+  await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().launched, 'room music choice');
+  if (node('#decisionDialog').open) await click('#decisionConfirm');
+  await until(() => session.getRuntime().getSnapshot().launched, 'game launched', 15_000);
+  assert.equal(f.native.options.netplayReplayAutoSave, enabled);
+  assert.equal(f.storage.getItem(other), enabled ? '0' : '1');
+});
+
+for (const [game, earlyLobby, mixed] of [
+  ['th06'], ['th07'], ['th128'], ['th19'], ['th19', true],
+  ['th01'], ['th02'], ['th03'], ['th04'],
+  ...['th01', 'th02', 'th03'].map(game => [game, false, true]),
+])
+test(`actual BrowserLauncher: ${game} input wait ends only this run after an explicit team decision${earlyLobby ? ' with early lobby' : ''}${mixed ? ' in a mixed room' : ''}`, async () => {
+  const previewOnly = /^th0[1-4]$/.test(game);
+  const product = game + 'mp', fixture = mountedRoomFixture(game, previewOnly || game === 'th128');
+  const f = await mountSyncedRoom({initial:'/?game=' + product + '&mpRoom=1234', ...fixture,
+    nativeRoomPreview:previewOnly ? 'preview-only' : true, seedStorage(storage) {
+    storage.values.set(api.gamePreferenceStorageKey(product), JSON.stringify({music:'none'}));
+  }});
+  const session = api.getTestSession(), service = session.room.service;
+  await until(() => service.getSnapshot().preparation?.status === 'ready', 'room title prepared', 15_000);
+  const socket = f.sockets[0], localId = new URL(socket.url).searchParams.get('lobby');
+  const timing = multiplayerInputTimingPolicy(PRODUCT_GAMES[game].multiplayer);
+  const room = {roomInstance:'instance_1234', runtimeGeneration:fixture.runtimeGeneration, code:'1234',
+    playerCount:2, difficulty:1, phase:'running', inputDelay:0, adonisMode:timing.rollback ? 0 : 1,
+    inputDelayAuto:false, predictionLimit:timing.predictionLimit, startSerial:2,
+    seats:[{clientId:localId, name:'A', loadout:0, ready:true}, {clientId:'guest12345', name:'B', loadout:0, ready:true}], spectators:[]};
+  if (mixed) {
+    room.seats[1].nativeRuntime = true;
+    for (const seat of room.seats) seat.runtimeGeneration = fixture.runtimeGeneration;
+  }
+  const state = {type:'state', roomHandoff:1, roomDirectory:{...fixture.roomDirectory, runReturn:true, runAbandon:true}, room};
+  await React.act(async () => {socket.message(state); socket.message({type:'start', serial:2, room});});
+  const dialog = () => node('#decisionDialog').open;
+  await until(() => dialog() || session.getRuntime().getSnapshot().launched, 'room music choice');
+  if (dialog()) await click('#decisionConfirm');
+  await until(() => session.getRuntime().getSnapshot().launched, 'room launched', 15_000);
+  f.native.WebSocket = env.window.WebSocket;
+  const launch = f.outbound.findLast(row => row.command === 'launch');
+  assert.equal(service.getSnapshot().room.seats[1]?.clientId, 'guest12345');
+  assert.equal(!!session.getRuntime().getSnapshot().roomReturnSupported, !previewOnly);
+  assert.equal(launch.netplayWaitOnInputLoss, previewOnly || game === 'th19' ? true : undefined);
+  assert.equal(new URL(f.native.options.netplayUrl).searchParams.get('pc98Native'), mixed ? '1' : null);
+  assert.ok(Number.isSafeInteger(launch.launchSerial) && launch.launchSerial > 0);
+  assert.notEqual(launch.launchSerial, room.startSerial);
+  const {firstFrame} = connectRoomRuntime(f.native, game, fixture, 'player');
+  await React.act(async () => f.native.emit('first-frame', firstFrame));
+  await until(() => session.getSnapshot().roomLaunchStage === null, 'gameplay path settled');
+  const ownsSocket = PRODUCT_GAMES[game].multiplayer.gameOwnsRoomSocket;
+  const offer = owner => ({type:'room-handoff-ready', owner, serial:2, ticket:'a'.repeat(43), expiresAt:Date.now() + 5000});
+  const accept = owner => ({type:'room-handoff-result', owner, serial:2, ok:true});
+  let engine = socket;
+  if (ownsSocket) {
+    await until(() => socket.sent.some(m => m.type === 'prepare-room-handoff'), 'requested game socket');
+    await React.act(async () => {
+      socket.message(offer('game'));
+      engine = f.sockets.at(-1);
+      engine.open(); engine.message(state); engine.message(accept('game'));
+      socket.close(4008, 'room handed off');
+    });
+  }
+  const notify = (waiting, serial) => React.act(async () =>
+    f.native.emit('runtime-info', {launchSerial:serial, netplayInputWaiting:waiting}));
+  const banner = () => env.document.querySelector('.room-input-wait');
+  const abandon = () => engine.sent.filter(row => row.type === 'run-abandon');
+  const commands = () => f.outbound.filter(m => m.command === 'return-room');
+  const lobby = {...state, room:{...room, phase:'lobby', seats:room.seats.map(s => ({...s, ready:false}))}};
+  const before = commands().length;
+  await notify(true);
+  await notify(true, launch.launchSerial - 1);
+  assert.equal(banner(), null);
+  await notify(true, launch.launchSerial);
+  await until(banner, 'show the input wait in the expanded player');
+  await click('.room-input-wait button');
+  await until(dialog, 'team exit warning');
+  assert.equal(env.document.activeElement, node('#decisionCancel'));
+  await React.act(async () => dialog() && node('#decisionDialog').dispatchEvent(
+    new env.window.KeyboardEvent('keydown', {key:'Enter', repeat:true, bubbles:true, cancelable:true})));
+  assert(dialog());
+  assert.deepEqual(abandon(), []);
+  await notify(false, launch.launchSerial - 1);
+  assert(dialog());
+  await notify(false, launch.launchSerial);
+  await until(() => !dialog() && !banner(), 'recovery dismisses a pending decision');
+  if (f.fullscreen) await React.act(async () => env.document.exitFullscreen());
+  else if (session.getSnapshot().roomPlayerExpanded) await React.act(async () => session.togglePlayerFullscreen());
+  await until(() => node('#player').classList.contains('room-workspace'), 'embedded room');
+  await notify(true, launch.launchSerial);
+  await click('.game-settings-toggle'); await click('.game-settings-exit');
+  await until(dialog, 'room settings also require a decision');
+  await click('#decisionCancel');
+  await until(() => !dialog() && banner(), 'stay in the game');
+  assert.equal(commands().length, before);
+  assert.deepEqual(abandon(), []);
+  if (previewOnly) f.syncMode = 'hold';
+  if (game === 'th07' || game === 'th01') {
+    await React.act(async () => engine.message({...state, room:{...room, abandonedBy:1}}));
+  } else {
+    await click('.room-input-wait button');
+    await until(dialog, 'repeat team exit warning');
+    await click('#decisionConfirm');
+    await until(() => abandon().length > 0, 'deliver the decision');
+    const [message] = abandon();
+    assert.equal(message.serial, room.startSerial);
+    assert.equal(message.roomInstance, room.roomInstance);
+    assert.equal(commands().length, before);
+    if (game === 'th19') {
+      // The other player can see abandonedBy and close RTC while the first
+      // receipt for our decision is lost. The engine then presents its menu.
+      await React.act(async () => engine.message({...state, room:{...room, abandonedBy:0}}));
+      await notify(false, launch.launchSerial);
+      await React.act(async () => f.native.emit('notice', {
+        message:'对手的数据通道已关闭', netplayDisconnected:true, launchSerial:launch.launchSerial,
+      }));
+      assert.equal(node('#toastText').textContent, '对手的数据通道已关闭');
+      assert(node('#toast').classList.contains('show'), 'the local seat still has no receipt');
+      await React.act(async () => f.native.emit('room-menu', {launchSerial:launch.launchSerial}));
+      if (earlyLobby) await React.act(async () => engine.message({...lobby, room:{...lobby.room, abandonedBy:0}}));
+      assert.equal(service.getSnapshot().inputWait, 'sending');
+      assert.equal(banner()?.dataset.state, 'sending');
+      assert.equal(banner().querySelector('button').disabled, true);
+      assert.equal(session.getRuntime().getCurrentRoomRun()?.launchSerial, launch.launchSerial);
+      assert.equal(engine.sent.some(m => m.type === 'run-returned'), false);
+      await until(() => abandon().length >= 2, 'retry after the engine presented its menu');
+      assert.deepEqual(abandon()[1], message);
+      if (earlyLobby) {
+        await until(() => banner()?.dataset.state === 'failed', 'offer a retry after lost receipts', 15_000);
+        assert.equal(abandon().length, 10);
+        await click('.room-input-wait button');
+        await until(dialog, 'retry still requires an explicit team decision');
+        await click('#decisionConfirm');
+        await until(() => abandon().length > 10, 'send the new decision');
+        assert.notEqual(abandon()[10].id, message.id);
+        await React.act(async () => engine.message({...message, type:'run-abandon-result', ok:true, seat:0}));
+        assert.equal(banner()?.dataset.state, 'sending', 'the previous receipt cannot accept a new request');
+        await React.act(async () => f.native.emit('notice', {message:'对局录像已保存'}));
+      } else {
+        assert(node('#toast').classList.contains('show'), 'an unanswered retry keeps the disconnect visible');
+      }
+    }
+    await React.act(async () => engine.message({...abandon().at(-1), type:'run-abandon-result', ok:true, seat:0}));
+    if (game === 'th19') {
+      assert.equal(node('#toast').classList.contains('show'), !!earlyLobby, 'only the unresolved disconnect is dismissed');
+      if (earlyLobby) assert.equal(node('#toastText').textContent, '对局录像已保存');
+    }
+  }
+  if (previewOnly) {
+    await until(() => f.pendingSync.length === 1, 'save before retiring the old game');
+    assert.equal(engine.sent.some(row => row.type === 'run-returned'), false);
+    assert(session.getSnapshot().playerOpen);
+    f.syncMode = 'auto';
+    await React.act(async () => f.native.respond(f.pendingSync.shift()));
+    await until(() => !session.getSnapshot().playerOpen && engine.sent.some(row => row.type === 'run-returned'),
+      'retire the preview-only document after saving, then report the return');
+    assert.equal(f.outbound.some(m => m.command === 'sync'), true);
+    assert.deepEqual(engine.sent.filter(row => row.type === 'run-returned'), [{type:'run-returned', serial:2}]);
+  } else if (earlyLobby) {
+    await until(() => !session.getSnapshot().playerOpen, 'close the player after receiving the receipt in the lobby');
+    assert.equal(engine.sent.some(m => m.type === 'run-returned'), false);
+  } else if (game === 'th19') {
+    await until(() => engine.sent.some(m => m.type === 'run-returned'), 'report the already presented menu');
+    assert.deepEqual(engine.sent.filter(m => m.type === 'run-returned'), [{type:'run-returned', serial:2}]);
+  } else {
+    await until(() => commands().length === before + 1, 'return to the original room');
+    assert.equal(commands().at(-1).leaveRun, undefined, 'the team already ended this run');
+  }
+  if (ownsSocket) {
+    await until(() => engine.sent.some(m => m.type === 'prepare-room-handoff'), 'restore the lobby socket');
+    await React.act(async () => {
+      engine.message(lobby); engine.message(offer('lobby'));
+      const next = f.sockets.at(-1);
+      next.open(); next.message(lobby); next.message(accept('lobby'));
+    });
+  } else if (!earlyLobby) await React.act(async () => engine.message(lobby));
+  await until(() => !session.getSnapshot().playerOpen && !banner(), 'restore lobby after a team decision');
+  assert.equal(commands().length, before + (previewOnly || game === 'th19' ? 0 : 1));
+  assert.equal(service.getSnapshot().seat, 0);
+});
+
+test('actual BrowserLauncher: th19 peer exit retires only the matching disconnect notice', async t => {
+  const fixture = mountedRoomFixture('th19');
+  const f = await mountSyncedRoom({initial:'/?game=th19mp&mpRoom=1234', ...fixture, nativeRoomPreview:true,
+    seedStorage(storage) {storage.values.set(api.gamePreferenceStorageKey('th19'), JSON.stringify({music:'none'}));}});
+  const session = api.getTestSession(), socket = f.sockets[0];
+  await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'room title prepared', 15_000);
+  const localId = new URL(socket.url).searchParams.get('lobby');
+  const room = {roomInstance:'instance_1234', code:'1234', playerCount:2, difficulty:1, phase:'running',
+    inputDelay:0, adonisMode:0, inputDelayAuto:false, startSerial:2,
+    predictionLimit:multiplayerInputTimingPolicy(PRODUCT_GAMES.th19.multiplayer).predictionLimit,
+    seats:[{clientId:localId, name:'A', loadout:0, ready:true}, {clientId:'guest12345', name:'B', loadout:0, ready:true}], spectators:[]};
+  const state = {type:'state', roomHandoff:1, roomDirectory:{...fixture.roomDirectory, runReturn:true, runAbandon:true}, room};
+  await React.act(async () => {socket.message(state); socket.message({type:'start', serial:2, room});});
+  await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().launched, 'room music choice');
+  if (node('#decisionDialog').open) await click('#decisionConfirm');
+  await until(() => session.getRuntime().getSnapshot().launched, 'room launched', 15_000);
+  const native = f.native, launchSerial = native.launchSerial;
+  const {firstFrame} = connectRoomRuntime(native, 'th19', fixture, 'player');
+  await React.act(async () => native.emit('first-frame', firstFrame));
+  await until(() => session.getSnapshot().roomLaunchStage === null, 'gameplay path settled');
+
+  // A peer decision can close RTC either during sync or while the game is returning.
+  f.syncMode = 'hold';
+  let pendingReturn;
+  const respond = native.respond;
+  native.respond = (command, reply) => {
+    if (command.command === 'return-room') pendingReturn = command;
+    else respond(command, reply);
+  };
+  await React.act(async () => socket.message({...state, room:{...room, abandonedBy:1}}));
+  await until(() => f.pendingSync.length === 1, 'peer decision saves the run');
+  const notice = fields => React.act(async () => native.emit('notice', fields));
+  const closed = {message:'对手已退出对局', netplayDisconnected:true, launchSerial};
+  const revision = () => session.feedback.getSnapshot().toastRevision;
+  const initial = revision();
+  await notice(closed);
+  assert.equal(revision(), initial);
+  await notice({message:closed.message});
+  assert.equal(revision(), initial + 1, 'legacy notices with the same text remain visible');
+  await notice({message:'对局录像已保存'});
+  f.syncMode = 'auto';
+  await React.act(async () => respond(f.pendingSync.shift()));
+  await until(() => pendingReturn, 'return after saving');
+  await notice(closed);
+  assert.equal(revision(), initial + 2);
+  assert.equal(node('#toastText').textContent, '对局录像已保存');
+  native.respond = respond;
+  await React.act(async () => respond(pendingReturn, {presented:true}));
+  await React.act(async () => socket.message({...state, room:{...room, phase:'lobby', seats:room.seats.map(s => ({...s, ready:false}))}}));
+  await until(() => !session.getSnapshot().playerOpen && !node('#mpReady').disabled, 'room restored');
+  assert(node('#toast').classList.contains('show'));
+  await click('#mpReady');
+  await until(() => socket.sent.some(m => m.type === 'set-ready' && m.ready), 'ready for rematch', 15_000);
+  await React.act(async () => socket.message({type:'start', serial:3, room:{...room, startSerial:3}}));
+  await until(() => native.launchSerial !== launchSerial, 'same document starts the next run', 15_000);
+  await React.act(async () => native.emit('first-frame', firstFrame));
+  await until(() => session.getSnapshot().roomLaunchStage === null, 'rematch underway');
+  await notice({...closed, launchSerial:native.launchSerial});
+  assert.equal(node('#toastText').textContent, closed.message);
+  assert(node('#toast').classList.contains('show'), 'a real disconnect in the rematch is visible');
+  t.onTestFinished(async () => {
+    assert.equal(env.document.querySelector('#gameFrame'), null);
+    const last = revision();
+    await notice({...closed, launchSerial:native.launchSerial});
+    assert.equal(revision(), last, 'late notices cannot reach a disposed session');
+  });
 });
 
 for (const [game, recovery] of [...multiplayerGames.map(game => [game]), ['th08', 'embedded'], ['th08', 'fullscreen']])
@@ -6863,6 +7437,12 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
  await React.act(async () => f.native.emit('first-frame', firstFrame));
  await until(()=>session.getSnapshot().roomLaunchStage===null,'gameplay path settled');
  assert.equal(session.getSnapshot().roomPlayerExpanded,true,'Start already expands the game for player input');
+ const reports = () => socket.sent.filter(message => message.type === 'competition-match').map(message => [message.serial, message.winner]);
+ const th09Match = {start: 0, frames: 120, winner: 0};
+ if (game === 'th09') {
+  await React.act(async () => f.native.emit('runtime-info', {launchSerial: firstLaunch, th09Match}));
+  assert.deepEqual(reports(), [[2, 0]]);
+ }
  if (game==='th08' && !recovery) await checkRoomKeyboard(f,true);
  if (recovery) {
   peer.isRecovering = () => true;
@@ -6921,10 +7501,10 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
   'Ready can be submitted through the actual room control',15_000);
  await React.act(async()=>socket.message({type:'start',serial:3,room:{...room,startSerial:3}}));
  await until(()=>f.outbound.filter(m=>m.command==='launch').length===2,'next Start reuses the retained engine',15_000);
- if (game==='th08' && !recovery) {
+ if (['th08', 'th09', 'th10'].includes(game) && !recovery) {
   await React.act(async()=>f.native.emit('first-frame',{launchSerial:firstLaunch}));
   assert.equal(session.getRuntime().getSnapshot().firstFrame,false);
-  await checkRoomKeyboard(f,false);
+  if (game === 'th08') await checkRoomKeyboard(f,false);
  }
  if (replayLocale) {
   const starts = f.outbound.filter(m => m.command === 'configure' && m.options.netplayMode === 'lan');
@@ -6936,6 +7516,17 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
  assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);
  await React.act(async () => f.native.emit('first-frame', firstFrame.th128RoomPath ? {th128RoomPath: 'rtc'} : firstFrame));
  await until(()=>session.getSnapshot().roomLaunchStage===null,'second run presented');
+ if (game === 'th09') {
+  await React.act(async () => f.native.emit('runtime-info', {launchSerial: firstLaunch, th09Match}));
+  assert.deepEqual(reports(), [[2, 0]], 'the previous match cannot score in the next run');
+  await React.act(async () => f.native.emit('runtime-info', {launchSerial: f.native.launchSerial, th09Match: {...th09Match, winner: 1}}));
+  assert.deepEqual(reports(), [[2, 0], [3, 1]]);
+ }
+ if (game === 'th09' || game === 'th10') {
+  await React.act(async () => f.native.emit('exit', {launchSerial: firstLaunch, status: 'success'}));
+  assert.equal(session.getRuntime().getSnapshot().launched, true, 'a late exit cannot close a new run in the same document');
+  assert.equal(session.getRuntime().getSnapshot().epoch, epoch);
+ }
 });
 
 for(const saveFailure of [false,true])test(`actual BrowserLauncher: failed room engine saves before replacement${saveFailure?' and Stay preserves the writer':''}`,async()=>{

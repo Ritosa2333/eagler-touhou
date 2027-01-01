@@ -10,6 +10,8 @@ import {createInterface} from 'node:readline';
 import {setTimeout as delay} from 'node:timers/promises';
 import {roomRecordingCheck,verifyViewerRecordings} from './native-room-recordings.mjs';
 
+const screenWidth=1024, screenHeight=768;
+
 function input(display,...args) {
     return execFileSync('xdotool',args,{env:{...process.env,DISPLAY:display},
         timeout:3000,encoding:'utf8'}).trim();
@@ -17,15 +19,22 @@ function input(display,...args) {
 
 // Explicit RTC stalls also need ImageMagick's "import" in PATH. A failed
 // transport replacement can otherwise look like a successful button press.
-function clickWaitingExit(display,pid,verifyPress) {
+function clickWaiting(display,pid,choice,verifyPress=false) {
     const mouse=(...args)=>input(display,...args);
     const id=mouse('search','--onlyvisible','--pid',String(pid));
     assert.match(id,/^\d+$/);
     const size=mouse('getwindowgeometry','--shell',id);
     const width=Number(/WIDTH=(\d+)/.exec(size)[1]), height=Number(/HEIGHT=(\d+)/.exec(size)[1]);
+    // SDL can place part of the window outside the private Xvfb screen.
+    // ImageMagick captures only the visible region, invalidating the pixel stride.
+    const left=Number(/^X=(-?\d+)/m.exec(size)[1]), top=Number(/^Y=(-?\d+)/m.exec(size)[1]);
+    assert.ok(width<=screenWidth && height<=screenHeight,'The game window must fit the test display');
+    if (left<0 || top<0 || left+width>screenWidth || top+height>screenHeight)
+        mouse('windowmove','--sync',id,'0','0');
     // The shared HUD places the button center at (454,49) on a 640x480 canvas.
     const scale=Math.min(width/640,height/480);
-    const x=Math.round((width-640*scale)/2+454*scale), y=Math.round((height-480*scale)/2+49*scale);
+    const [cx,cy]=choice==='exit' ? [454,49] : choice==='confirm' ? [400,264] : [240,264];
+    const x=Math.round((width-640*scale)/2+cx*scale), y=Math.round((height-480*scale)/2+cy*scale);
     mouse('windowfocus',id,'mousemove','--window',id,String(x),String(y),'sleep','0.2');
     if (!verifyPress) return mouse('mousedown','1','sleep','0.2','mouseup','1');
     const picture=()=>{
@@ -77,7 +86,7 @@ export async function nativeRoom({
     assert.ok(players===2 || players===3);
     assert.ok(Number.isInteger(exitSeat) && exitSeat>=0 && exitSeat<players, 'Invalid departing seat');
     if (inputStall) {
-        assert.ok(players===2 && !webSeat,'Expected two native players');
+        assert.ok(!webSeat && (players===2 || stallRoute==='rtc'),'Expected native RTC or a native UDP pair');
         assert.ok(['native-udp','rtc'].includes(stallRoute),'Expected a native room transport');
     }
     const work = mkdtempSync(join(tmpdir(),game+'-room-'));
@@ -140,6 +149,7 @@ export async function nativeRoom({
         const role = spectator ? {spectator:client} : {player:seat};
         const frameOf = spectator ? spectatorProgress : progress;
         const query = new URLSearchParams({room,member,...role,run:serial,players,runtimeGeneration:generation});
+        if (initial.roomInstance) query.set('roomInstance',initial.roomInstance);
         const gameplay = endpoint+'/?'+query;
         const save = peer.save = join(work,spectator?'spectator':'seat-'+seat);
         mkdirSync(save);
@@ -187,6 +197,7 @@ export async function nativeRoom({
                 peer.nextRun=row.serial;
             }
             if (row.serial!==serial) return;
+            if (row.type==='run-abandon-result') peer.receipt=row;
             if (row.type==='room-game-ready') peer.lobby.send({type:'prepare-room-handoff',owner:'game',serial});
             if (row.type==='room-handoff-result' && row.ok) peer.owner=row.owner;
             if (row.type==='room-handoff-ready' && row.owner==='lobby') peer.back=connect(peer,'handoff',row.ticket);
@@ -199,7 +210,7 @@ export async function nativeRoom({
     // Stop one established peer without closing its sockets. A second
     // interruption must still allow the active player to leave via the HUD.
     async function interrupt(leave) {
-        const paused=peers[1-exitSeat], active=peers[exitSeat];
+        const paused=peers[(exitSeat+1)%players], active=peers[exitSeat];
         assert.ok(paused.proc.kill('SIGSTOP'));
         let frames;
         try {
@@ -211,11 +222,20 @@ export async function nativeRoom({
             assert.ok(peers.every(p=>!p.done && p.owner==='game'),'A stalled game returned to the lobby');
             assert.deepEqual(peers.map(p=>p.frame),frames,'Gameplay advanced without peer input');
             console.log(game,'waiting for input, frames',...frames);
+            clickWaiting(active.display,active.proc.pid,'exit',leave && stallRoute==='rtc');
+            await delay(400);
+            assert.ok(!active.done && !active.receipt,'Opening the confirmation must not leave the game');
+            clickWaiting(active.display,active.proc.pid,leave ? 'confirm' : 'cancel');
             if (leave) {
-                clickWaitingExit(active.display,active.proc.pid,stallRoute==='rtc');
                 await wait(()=>active.done,'HUD exit while the other game is stopped');
                 returned(active);
+                assert.ok(active.receipt?.ok && active.receipt.seat===exitSeat &&
+                    active.receipt.roomInstance===peers[0].lobby.start.room.roomInstance,
+                    'Expected the relay to confirm the departing player before handback');
                 console.log(game,'left via waiting HUD before peer resumed');
+            } else {
+                await delay(400);
+                assert.ok(!active.done && !active.receipt,'Cancelled departure must keep the current run');
             }
         } finally {
             paused.proc.kill('SIGCONT');
@@ -325,7 +345,7 @@ export async function nativeRoom({
             SDL_AUDIODRIVER:'dummy',LP_NUM_THREADS:'2'};
         for (const peer of nativePeers) {
             if (!settlement && !(inputStall && peer.seat===exitSeat)) continue;
-            const server=start('Xvfb',['-displayfd','1','-nolisten','tcp','-screen','0','1024x768x24','-noreset'],env);
+            const server=start('Xvfb',['-displayfd','1','-nolisten','tcp','-screen','0',`${screenWidth}x${screenHeight}x24`,'-noreset'],env);
             server.stderr.pipe(process.stderr,{end:false});
             const output=createInterface({input:server.stdout});
             output.once('line',line=>{if (/^\d+$/.test(line)) peer.display=':'+line;});
@@ -373,6 +393,8 @@ export async function nativeRoom({
         await handoff(nativePeers);
         await wait(()=>peers.every(p=>p.frame>=(webSeat?.minimumFrames??120)),'active gameplay',gameplayTimeout);
         if (inputStall) {
+            assert.ok(host.lobby.start.room.roomInstance);
+            assert.ok(peers.every(p=>p.lobby.start.room.roomInstance===host.lobby.start.room.roomInstance));
             assert.deepEqual(observedRoute,{serial,mode:stallRoute},'Unexpected current room transport');
             console.log(game,'verified',stallRoute,'route for run',serial);
             await interrupt(false);
@@ -419,6 +441,10 @@ export async function nativeRoom({
         await wait(()=>peers.every(p=>p.back.state.room.phase==='lobby' &&
             peers.every(q=>{ const seat=p.back.state.room.seats[q.seat]; return seat?.clientId===q.client && !seat.offline; })),'all original seats');
         for (const p of nativePeers) {
+            if (inputStall) {
+                assert.equal(p.back.state.room.roomInstance,host.lobby.start.room.roomInstance);
+                assert.equal(p.back.state.room.startSerial,serial);
+            }
             p.recording?.verify();
             checkSave?.(p.save,p.seat,p.resultScore);
         }

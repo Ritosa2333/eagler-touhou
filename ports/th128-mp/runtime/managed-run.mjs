@@ -12,7 +12,7 @@ import {createTh128SpectatorDecoder,createTh128SpectatorEncoder} from './spectat
 import {openTh128SpectatorRelay} from './spectator-link.mjs';
 import {createManagedSpectatorPlayback} from './managed-spectator-playback.mjs';
 
-const heldMask=763,controlContact=Number.MIN_SAFE_INTEGER;
+const heldMask=763,controlContact=Number.MIN_SAFE_INTEGER,inputWaitMs=15000;
 
 const menuDirections=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 function directionCodes(mask){return menuDirections.filter((_,i)=>mask&(16<<i));}
@@ -61,7 +61,7 @@ export function createManagedMenuInput(send){
     clearGamepad(){held.clear();blocked.clear();}});
 }
 
-export async function launchManagedRun({room,view,build,signal,openPeer,createTimeline,present,onError,onStatus=()=>{},onReplay=()=>{},canvas,soundResources,audioEventTargets,musicEnabled=false,limitPresentationTo60=true,onLocalResult=()=>{},onNativeResult=()=>{},openPauseArt,openReplaySave,onReplaySaveActive=()=>{},openEnding=openCoopEnding}){
+export async function launchManagedRun({room,launchSerial,view,build,signal,openPeer,createTimeline,present,onError,onStatus=()=>{},onReplay=()=>{},canvas,soundResources,audioEventTargets,musicEnabled=false,limitPresentationTo60=true,onLocalResult=()=>{},onNativeResult=()=>{},openPauseArt,openReplaySave,onReplaySaveActive=()=>{},openEnding=openCoopEnding}){
   const scope=new AbortController(),live=AbortSignal.any([signal,scope.signal]),scenes=new Map();
   let match=null,link=null,viewer=null,playback=null,sounds=null,renderFrame=null,networkTask=null,closed=false,errorAfterClose=false;
   let readyClock=null,shown=false,path=null,resetDraw=false;
@@ -243,7 +243,9 @@ export async function launchManagedRun({room,view,build,signal,openPeer,createTi
     }
     function offer(){if(!offered){offered=true;match.announceStart();}}
     const createMatch=room.rules.mode==='same-stage-coop'?createCoopMatch:createPlayerMatch;
-    match=await createMatch({createTimeline,rules:room.rules,localPlayer:room.seat,allowedMask:heldMask,signal:live,
+    // The launcher owns this run until an explicit return, cancellation or transport failure.
+    // A slow peer can still complete an in-flight pause or result on the same timeline.
+    match=await createMatch({createTimeline,rules:room.rules,localPlayer:room.seat,allowedMask:heldMask,signal:live,waitForPeers:cooperative,
       onConfirmed(rules,_row,effects){
         if(!sounds)return;
         if(audioEpoch!==rules.epoch){
@@ -283,6 +285,27 @@ export async function launchManagedRun({room,view,build,signal,openPeer,createTi
         }
         drain(upload);
       }catch(error){if(!live.aborted){observerFailed=true;onStatus({spectatorUnavailable:true});}}
+    }
+    const reportWait=cooperative&&Number.isSafeInteger(launchSerial)&&launchSerial>0;
+    let waiting=null;
+    if(reportWait)document.addEventListener('visibilitychange',()=>{
+      if(document.hidden&&!waiting?.shown)waiting=null;
+    },{signal:live});
+    function observeInput(state,step,now){
+      // A shared pause is pending only until all players confirm its frontier.
+      // Hidden tabs and idle draws are not evidence of a missing input.
+      if(waiting&&(state.phase!=='running'||state.epoch!==waiting.epoch||
+          state.history.nextFrame!==waiting.frame||step.advanced>0)){
+        if(waiting.shown)onStatus({launchSerial,netplayInputWaiting:false});
+        waiting=null;
+      }
+      if(document.hidden||step.stalled){if(!waiting?.shown)waiting=null;return;}
+      if(state.phase!=='running'||(step.reason!=='waiting-input'&&step.reason!=='shared-pause'))return;
+      waiting??={epoch:state.epoch,frame:state.history.nextFrame,since:now,shown:false};
+      if(!waiting.shown&&now-waiting.since>=inputWaitMs){
+        waiting.shown=true;
+        onStatus({launchSerial,netplayInputWaiting:true});
+      }
     }
     let readyEpoch=null,deadline=performance.now()+25000;
     async function network(){
@@ -325,10 +348,11 @@ export async function launchManagedRun({room,view,build,signal,openPeer,createTi
       }
       pollGamepad();
       const active=!document.hidden&&!state.history.end&&['running','voting'].includes(state.phase);
-      const stalled=readyClock.advance(now,active).stalled;
+      const step=readyClock.advance(now,active),{stalled}=step;
       if(stalled){input.presentationStall();cancelTouch();}
       // A restart promoted by a clock callback adopts its own scene before paint.
       const current=match.status();syncPlayerAudio(current);adoptPlayerEpoch(current);const world=scenes.get(current.epoch);
+      if(reportWait)observeInput(current,step,now);
       if(drawEnding(now)||drawClearSave(current.epoch,now))return;
       if(world&&!document.hidden){
         pauseMenu?.sync(current);const selection=replaySaveSelection(pauseMenu?.status(),current.epoch,now);

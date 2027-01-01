@@ -1,6 +1,6 @@
 import {multiplayerRuntimeIdentity,updateNetworkDiagnostics} from '../../ports/th08-mp/web/sdl-runtime/multiplayer-host.mjs';
 import test from 'node:test';
-import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, settle, shellPaths} from '../runtime/live-input.mjs';
+import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, lostDisplay, roomFirstFrame, settle, shellPaths} from '../runtime/live-input.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
@@ -22,7 +22,7 @@ async function harness({ordinary=false,multiplayer=!ordinary,holdInitialization=
   const runtime=ordinary?resolve(import.meta.dirname,'../../ports/th08/web/sdl-runtime'):roomShell.runtime;
   const sourcePath=ordinary?resolve(runtime,'shell.mjs'):roomShell.sourcePath;
   const acknowledgments=[],notifications=[],calls=[],errors=[];
-  const canvas=events({focus(){},getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
+  const canvas=events({focus(){},getContext:()=>null,getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
   const nodes={canvas,'#screen':canvas,'#error':{textContent:''},'#loading':{textContent:''}};
   const document=events({hidden:false,documentElement:{style:{}},body:events({style:{}}),
     querySelector:selector=>nodes[selector]??null});
@@ -107,7 +107,7 @@ async function harness({ordinary=false,multiplayer=!ordinary,holdInitialization=
   const dependency=async name=>{
     if(modules.has(name))return modules.get(name);
     let module;
-    if(name==='./runtime-inbox.mjs'||name==='./save-sync.mjs')
+    if(['./runtime-inbox.mjs','./save-sync.mjs','./webgl-presentation.mjs'].includes(name))
       module=new SourceTextModule(readFileSync(resolve(commonRoot,'browser',name),'utf8'),{context,identifier:name});
     else if(name==='./directory-keyboard.mjs'||name==='./eagler-host.mjs'||name==='./save-storage.mjs')
       module=new SourceTextModule(readFileSync(resolve(runtime,name),'utf8'),{context,identifier:name});
@@ -126,7 +126,7 @@ async function harness({ordinary=false,multiplayer=!ordinary,holdInitialization=
   };
   const ack=request=>acknowledgments.find(message=>message.request===request);
   const request=async fields=>{const id=send(fields);await until(()=>ack(id),'ACK '+fields.command);assert.equal(ack(id).ok,true,ack(id).error);return ack(id);};
-  return {context,core,Module,native,calls,errors,notifications,document,window,frame,parent,send,ack,request,
+  return {context,core,Module,native,calls,errors,notifications,document,window,frame,parent,canvas,send,ack,request,
     releaseInitialization:initialization.release,
     async ready(){initialization.release();await until(()=>notifications.some(message=>message.event==='ready')||errors.length,'shell ready');assert.deepEqual(errors,[]);},
     async start(extra={}){
@@ -451,3 +451,31 @@ test('unreadable temporary data fails before a writable mount or game startup',a
   assert.equal(count(h,'mount'),0);
   assert.equal(count(h,'sync'),0);
 });
+
+roomFirstFrame(harness, {netplayMode:'lan'});
+lostDisplay('th08', ordinary => harness({ordinary}), until);
+
+for (const ordinary of [true, false]) {
+  test((ordinary ? 'ordinary' : 'room') + ' startup checks the loading image before opening the world', async () => {
+    for (const lostAt of [0, 1]) {
+      const h = await harness({ordinary});
+      await h.ready();
+      await h.request({command:'configure', music:'none', options:{}});
+      let lost = false;
+      let now = 0;
+      h.context.performance.now = () => now += 20;
+      h.canvas.getContext = () => ({isContextLost: () => lost});
+      h.core.sdl_draw_loading = advance => {
+        if (advance === lostAt) lost = true;
+        return 1;
+      };
+      h.core.sdl_prepare_total = () => 24;
+      const launch = h.send({command:ordinary ? 'launch' : 'prepare-room'});
+      await until(() => h.ack(launch), 'lost loading image');
+      assert.match(h.ack(launch).error, /图形环境/);
+      assert.equal(count(h,'start'), 0);
+      assert.equal(h.native.initializations, 0);
+      assert.ok(!h.notifications.some(e => ['runtime-info','first-frame'].includes(e.event)));
+    }
+  });
+}

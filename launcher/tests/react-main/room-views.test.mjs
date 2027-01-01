@@ -25,6 +25,7 @@ before(async () => {
     export * from './app/components/room/RoomMusic.tsx';
     export * from './app/components/room/RoomPanel.tsx';
     export * from './app/components/room/RoomRestartVote.tsx';
+    export * from './app/components/room/RoomInputWait.tsx';
     export * from './app/components/room/presentation.ts';
     export * from './app/components/launcher/OptionsPanel.tsx';
     export * from './app/components/launcher/products.ts';
@@ -865,6 +866,39 @@ test('seated players may enter the spectator lounge before start, never during a
   await f.receive({phase:'running'});
   assert.equal(n('#mpSpectatorJoin').hidden, true);
   const count = f.socket.sent.length; await act(() => f.service.spectate()); assert.equal(f.socket.sent.length, count);
+});
+
+test('only an active player can request an exit while waiting, including after losing the lobby', async () => {
+  const room = {room: {phase: 'running'}, connected: false, seat: 0, inputWait: 'waiting'};
+  const runtime = {runtimeVariant: 'multiplayer', launched: true, spectator: false};
+  const state = {playerOpen: true, runtime};
+  let exits = 0;
+  const m = await mount(owners.RoomInputWait, {room, state, onExit: () => exits++});
+  const button = () => n('button', m.container);
+  const status = () => n('[role=status]', m.container).textContent;
+  assert.equal(status(), t('en', 'room.inputWaitWaiting'));
+  assert.equal(button().textContent, t('en', 'room.inputWaitExit'));
+  button().click();
+  assert.equal(exits, 1);
+  await m.update({room: {...room, inputWait: 'sending'}});
+  assert.equal(status(), t('en', 'room.inputWaitSending'));
+  assert.equal(button().disabled, true);
+  button().click();
+  assert.equal(exits, 1);
+  await m.update({room: {...room, inputWait: 'failed'}});
+  assert.equal(status(), t('en', 'room.inputWaitFailed'));
+  button().click();
+  assert.equal(exits, 2);
+  for (const patch of [{inputWait: undefined}, {seat: null}, {room: null}, {room: {phase: 'lobby'}}]) {
+    await m.update({room: {...room, ...patch}});
+    assert.equal(m.container.childElementCount, 0);
+  }
+  for (const patch of [{playerOpen: false}, {replayViewer: true}, {th09NetworkOverlayOpen: true},
+    {runtime: {...runtime, spectator: true}}, {runtime: {...runtime, launched: false}},
+    {runtime: {...runtime, runtimeVariant: 'normal'}}]) {
+    await m.update({room, state: {...state, ...patch}});
+    assert.equal(m.container.childElementCount, 0);
+  }
 });
 
 test('the pause shortcut uses the current vote handler and releases held keys when the runtime changes', async () => {

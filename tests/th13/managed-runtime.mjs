@@ -21,9 +21,11 @@ export async function loadRuntime(t, {
     location.searchParams.set('gameGeneration', 'installed-generation');
     parent.__eaglerPrepareManagedRuntimeDataV1 = managedData;
   }
+  const webgl = {isContextLost: () => false};
   const canvas = Object.assign(new EventTarget(), {
     getBoundingClientRect: () => ({left: 100, top: 40, width: 640, height: 480}),
-    getContext: () => ({scale() {}, fillText() {}, getImageData: () => ({data: new Uint8Array()})}),
+    getContext: type => type === 'webgl2' ? webgl
+      : {scale() {}, fillText() {}, getImageData: () => ({data: new Uint8Array()})},
     setPointerCapture() {},
   });
   const document = Object.assign(new EventTarget(), {
@@ -47,6 +49,9 @@ export async function loadRuntime(t, {
   t.mock.method(performance, 'now', () => (clock += 1000));
   const hooks = registerHooks({
     resolve(name, context, next) {
+      if (context.parentURL === shell.href && name === './webgl-presentation.mjs') {
+        return {url: new URL('../../common/browser/webgl-presentation.mjs', import.meta.url).href, shortCircuit: true};
+      }
       if (context.parentURL === shell.href && name === './th13-sdl.mjs') {
         return {url: 'data:text/javascript,export default options=>window.createModule(options)', shortCircuit: true};
       }
@@ -64,5 +69,5 @@ export async function loadRuntime(t, {
   } finally {
     hooks.deregister();
   }
-  return {...host, core: game, canvas, document};
+  return {...host, core: game, canvas, document, webgl};
 }

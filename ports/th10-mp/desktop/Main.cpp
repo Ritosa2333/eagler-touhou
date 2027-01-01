@@ -14,6 +14,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Host.hpp"
+#include "RoomArchive.hpp"
 #include "../web/cpp/platform/Application.hpp"
 #include "../web/cpp/sdl/HostPaths.hpp"
 #include <eagler/netplay/RoomHost.hpp>
@@ -130,6 +131,7 @@ struct Room {
     std::unique_ptr<Netplay::NativeLobby> lobby;
     std::unique_ptr<eagler::netplay::RoomHost> roomHost;
     std::unique_ptr<eagler::netplay::RoomRestart> restart;
+    std::optional<ArchiveDigest> initialArchive;
 
     bool connect(Application* app) const {
         return multiplayer_configure(app,words.data(),u32(words.size()))&&
@@ -143,7 +145,8 @@ struct Room {
         const auto& archive=app.files.resources;
         return app.startup&&!app.error&&!app.stopped&&archive.stream&&archive.entries&&
             restart->Loaded(installed.runtimeGeneration)&&runtime.Configured()&&!runtime.Retired()&&
-            !runtime.Playback()&&runtime.CanStart()&&runtime.Setup().playerCount==restart->Players();
+            !runtime.Playback()&&runtime.CanStart()&&runtime.Setup().playerCount==restart->Players()&&
+            initialArchive&&room_archive_digest(app.files)==initialArchive;
     }
 
     void vote(Application& app,const eagler::io::NativeRuntime& installed) {
@@ -380,8 +383,10 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
     bool join=room!=nullptr;
     app->state.room_restart.managed=room&&room->roomHost;
     if(join&&!sdl_room_preview(app))return 1;
-    if(room&&room->roomHost)
+    if(room&&room->roomHost){
+        room->initialArchive=room_archive_digest(app->files);
         eagler::overlay::AttachNativeRoomChat(*room->roomHost,(options.content/"unifont.otf").u8string(),eagler::overlay::RoomChatLayout::Cooperative);
+    }
     Uint64 nextLinkSample = 0;
     std::array<eagler::overlay::NativeRoomLink,3> linkHistory{};
     eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
@@ -463,6 +468,7 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
         }else if(action==SDL_SCANCODE_F5&&room&&app->room_preview){
             try{
                 auto nextRoom=load_room(installed);
+                nextRoom.initialArchive=room->initialArchive;
                 if (room->lobby && nextRoom.relay == room->relay) {
                     nextRoom.lobby=std::move(room->lobby);
                     nextRoom.handoffTicket.clear();

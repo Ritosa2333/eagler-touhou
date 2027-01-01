@@ -10,6 +10,7 @@
 #endif
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
 #include <eagler/presentation/SdlLinkedGles.hpp>
 #endif
@@ -369,8 +370,8 @@ void Renderer::render_imgui(const ImDrawData* data,u32 targetHandle){
  // the next paused/menu frame and upload them over the overlay/game image.
  output.rendered=true;drawState=DrawStateCache{};currentProgram=0;currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;glDepthMask(GL_TRUE);
 }
-void Renderer::present(u32 id){flush();pending=id;stats.frames++;
- if(!defer)commit();}
+bool Renderer::present(u32 id){flush();pending=id;stats.frames++;
+ return defer||commit();}
 bool Renderer::commit(){
  if(!pending)return false;
 #ifndef __EMSCRIPTEN__
@@ -382,7 +383,6 @@ bool Renderer::commit(){
 #ifdef EAGLER_WEB_ROOM_HUD
  eagler::overlay::DrawRoomHud(window,0,0,640,480);
 #endif
- SDL_GL_SwapWindow(window);
 #else
  const auto viewport=eagler::presentation::SdlGameViewport(window);
  const int top=viewport.drawableHeight-viewport.y;
@@ -398,14 +398,14 @@ bool Renderer::commit(){
  eagler::overlay::DrawRoomHud(window,viewport.x,viewport.y,viewport.width,viewport.height);
 #endif
  drawState=DrawStateCache{};
- if(!SDL_GL_SwapWindow(window)){
+#endif
+ if(!eagler::presentation::SwapSdlWindow(window)){
 #ifdef __ANDROID__
   if(eagler::presentation::RecoverAndroidSurface())return true;
 #endif
   failure=SDL_GetError();
   return false;
  }
-#endif
 stats.presentations++;
 #ifndef __EMSCRIPTEN__
  if(measure_present)present_ns+=SDL_GetTicksNS()-started;

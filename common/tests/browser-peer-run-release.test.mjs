@@ -21,7 +21,7 @@ function fixture({route='rtc',stageHistory=1}={}){
   heap.set(new TextEncoder().encode('wss://fixture.invalid/?room=test&run=1'),0);
   heap.set(new TextEncoder().encode('th13mp'),100);
   const timers={set:0,cleared:0,intervals:0,clearedIntervals:0};
-  const environment={globalThis:global,HEAPU8:heap,Module:{eaglerOptions:{}},
+  const environment={globalThis:global,HEAPU8:heap,Module:{eaglerOptions:{netplayAllowWebsocketFallback:route==='relay'}},
     location:{href:'https://fixture.invalid/'},WebSocket:Socket,TextDecoder,URL,
     Uint8Array,ArrayBuffer,Blob,
     setTimeout:()=>++timers.set,clearTimeout(){timers.cleared++;},
@@ -35,6 +35,7 @@ function fixture({route='rtc',stageHistory=1}={}){
   const peer={pc,primary:{pc},controlOpen:true,inputOpen:true,inputDc:dc('input'),controlDc:dc('control')};
   state.peers.set(1,peer);
   state.setRoute(route);
+  assert.equal(state.route,route);
   return {state,peer,pc,sockets,timers,Socket,global,sent};
 }
 
@@ -127,6 +128,70 @@ test('relay-routed gameplay keeps its lane: release is a no-op outside the RTC r
     assert.equal(relay.readyState,f.Socket.OPEN);
     assert.equal(f.state.relay,relay);
   }finally{f.state.close();}
+});
+
+test('the team exit ends relay gameplay without making the next crash report about this run',()=>{
+  const {state,global}=fixture({route:'relay'});
+  try {
+    const reports=[];
+    const host={
+      ...global,console:{warn(){},error(){}},URL,URLSearchParams,Error,TextEncoder,
+      location:new URL('https://fixture.invalid/runtime/th12/multiplayer/th12.html'),
+      document:{readyState:'loading',addEventListener(){}},navigator:{},performance:{},innerWidth:640,innerHeight:480,devicePixelRatio:1,
+      setInterval(){},addEventListener(){},fetch:async()=>({ok:false}),
+      __eaglerCrashReportHostV1:{show:report=>reports.push(report)},
+    };
+    host.window=host.parent=host;
+    runInNewContext(readFileSync(new URL('../browser/runtime-crash-reporter.js',import.meta.url),'utf8'),host);
+    const reporter=host.__eaglerCrashReporterV1;
+    state.relay.close(1001,'run abandoned');
+    assert.equal(state.disconnected,true);
+    assert.equal(state.failed,false);
+    reporter.fatal(new Error(state.error),{source:'sdl-runtime'});
+    assert.equal(reports.length,0);
+    assert.equal(reporter.report(),undefined);
+    assert.equal(state.error,'WebSocket relay session ended');
+
+    // The retained document can report a real error on a later launch.
+    state.close();
+    const next=fixture();
+    try {
+      host.__eaglerPeerTransport=next.state;
+      next.state.fail('RTC peer P2 control channel error');
+      reporter.fatal(new Error(next.state.error),{source:'sdl-runtime'});
+      assert.equal(reports.length,1);
+      assert.equal(reports[0].errors.length,1);
+      assert.equal(reports[0].errors[0].error.message,'RTC peer P2 control channel error');
+    }finally{next.state.close();}
+  }finally{state.close();}
+});
+
+test('other relay closures keep their diagnostics and late socket callbacks cannot end the current run',()=>{
+  for (const [code,reason] of [[1011,'run abandoned'],[1001,'unexpected shutdown'],[1001,'run abandoned ']]) {
+    const {state}=fixture({route:'relay'});
+    try {
+      const old=state.relay;
+      state.relay=null;
+      state.openRelay();
+      old.close(1001,'run abandoned');
+      assert.equal(state.disconnected,false);
+      state.relay.close(code,reason);
+      assert.equal(state.disconnected,true);
+      assert.equal(state.error,reason);
+    }finally{state.close();}
+  }
+  const failed=fixture({route:'relay'});
+  try {
+    failed.state.relay.onerror();
+    failed.state.relay.close(1001,'run abandoned');
+    assert.equal(failed.state.error,'WebSocket relay error');
+  }finally{failed.state.close();}
+
+  const {state}=fixture();
+  try {
+    state.relay.close(1001,'run abandoned');
+    assert.equal(state.disconnected,false);
+  }finally{state.close();}
 });
 
 test('close() after release stays idempotent',()=>{

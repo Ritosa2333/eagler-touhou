@@ -155,6 +155,29 @@ test('an outstanding checkpoint is verified even when it arrives after later inp
     assert.deepEqual(p.errors,[[],[]]);
 });
 
+for(const limit of [0,6])test(`a missing remote row blocks only after local capture and prediction (limit ${limit})`,()=>{
+    const pending=[];
+    const p=pair({delay:limit?0:3,limit,flushHello:false,wire:(seat,text)=>pending.push({seat,text})});
+    const clocks=p.runs.map(()=>new ConfirmedRoomClock(10));
+    const tick=now=>clocks.forEach((clock,seat)=>clock.frame(now,p.runs[seat]));
+    assert(p.runs.every(run=>run.waitingForInput===false),'negotiating a room is not a stall');
+    p.flush();
+    assert(p.runs.every(run=>!run.waitingForInput),'no local input yet');
+    for(let i=0;i<3;++i)tick(i*10);
+    assert(p.runs.every(run=>!run.waitingForInput),'there is still room to advance');
+    for(let i=3;i<40;++i)tick(i*10);
+    assert(p.runs.every(run=>run.waitingForInput));
+    const first=pending.splice(0,2);
+    for(const {seat,text} of pending)p.receive(seat,text);
+    tick(15_500);
+    assert(p.runs.every(run=>run.waitingForInput),'later inputs cannot fill the initial gap');
+    for(const {seat,text} of first)p.receive(seat,text);
+    tick(15_510);
+    assert(p.runs.every(run=>!run.waitingForInput&&run.confirmedFrame>0));
+    assert.deepEqual(p.errors,[[],[]]);
+    for(const run of p.runs){run.close();assert.equal(run.waitingForInput,false);}
+});
+
 test('capture grows a bounded lead through a missing row and preserves ordered inputs on recovery',()=>{
     const p=pair(),clocks=p.runs.map(()=>new ConfirmedRoomClock(10));
     const tick=(now,deliver=true)=>{

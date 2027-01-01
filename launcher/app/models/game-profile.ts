@@ -55,24 +55,23 @@ export function selectProfile(storage: GamePreferenceStorage, game: string, useG
 function hasLegacyProfile(storage: GamePreferenceStorage, game: string) {
   if (storage.getItem(languagePreferenceStorageKey(game)) ||
       storage.getItem(multiplayerReplayAutoSaveStorageKey(game + 'mp')) !== null) return true;
+  const raw = storage.getItem(gamePreferenceStorageKey(game));
   try {
-    const previous = JSON.parse(storage.getItem(gamePreferenceStorageKey(game)) || 'null');
+    const previous = JSON.parse(raw || 'null');
     return !!(previous && (previous.music || Object.keys(previous.options ?? {}).length));
   } catch {return false;}
 }
 
-export function usesGlobalSettings(storage: GamePreferenceStorage | null, game: string) {
+/** An unreadable selector gives no authority to write the global profile. */
+export function usesGlobalSettings(storage: GamePreferenceStorage | null, game: string, {migrate = true} = {}) {
   if (!storage) return true;
-  let legacy = false;
   try {
     const saved = storage.getItem(selector(game));
     if (saved !== null) return saved !== '0';
-    legacy = hasLegacyProfile(storage, game);
-    if (!legacy) return true;
-    selectProfile(storage, game, false);
-  } catch {
-    // Keep an old game readable when storage is full.
-    return !legacy;
-  }
+    if (!hasLegacyProfile(storage, game)) return true;
+  } catch {return undefined;}
+  // Keep an old game readable when storage is full. A volume retry only
+  // needs to locate its existing record, without copying input settings.
+  if (migrate) try {selectProfile(storage, game, false);} catch {}
   return false;
 }

@@ -43,9 +43,12 @@ u32 SetButtonFromControllerInputs(u16 *outButtons, i16 controllerButtonToTest, e
 u32 SetButtonFromDirectInputJoystate(u16 *outButtons, i16 controllerButtonToTest, enum TouhouButton touhouButton,
                                      const u8 *inputButtons);
 
-u16 GetControllerInput(u16 buttons);
+u16 GetControllerInput(u16 buttons, u16 &focusTimer);
 const u8 *GetControllerState();
 u16 GetInput(void);
 void ResetKeyboard(void);
 void SetEnterSuppressed(bool suppressed);
+#if defined(EAGLER_CALLBACK_HOST) && defined(TH_ENABLE_NETPLAY)
+void FinishRoomTick(bool advanced);
+#endif
 }; // namespace Controller

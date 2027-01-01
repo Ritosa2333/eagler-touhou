@@ -51,7 +51,8 @@
   width:var(--room-touch-width);height:var(--room-touch-control-height);
 }
 #player.room-workspace[data-room-touch].touch-layout-custom .touch-hud{display:block}
-#player.room-workspace[data-room-touch] #gameViewport{pointer-events:none}
+/* Fixed tools use window coordinates. will-change:transform would add the frame offset again. */
+#player.room-workspace[data-room-touch] #gameViewport{pointer-events:none;will-change:auto}
 #player.room-workspace[data-room-touch]:not([data-room-touch="th09"]) #gameViewport{z-index:35}
 #player.room-workspace[data-room-touch] #gameFrame{pointer-events:none!important}
 #player.room-workspace[data-room-touch] .room-workspace-viewport-tools{pointer-events:auto}

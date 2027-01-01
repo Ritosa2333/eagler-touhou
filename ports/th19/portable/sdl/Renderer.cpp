@@ -251,8 +251,17 @@ void Renderer::release(u32 id){flush();auto d=depths.find(id);if(d!=depths.end()
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
 bool Renderer::commit(){
  if(!pending)return false;
- auto s=resolve(owner,pending);
- auto& g=surface(pending);pending=0;
+ const auto id=pending;pending=0;
+ return display(id,nullptr);
+}
+#ifndef __EMSCRIPTEN__
+bool Renderer::repaint(Overlay overlay){
+ return displayed&&surfaces.count(displayed)&&display(displayed,overlay);
+}
+#endif
+bool Renderer::display(u32 id,[[maybe_unused]] Overlay overlay){
+ auto s=resolve(owner,id);
+ auto& g=surface(id);
  bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);
  bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);
  glDisable(GL_SCISSOR_TEST);
@@ -266,9 +275,13 @@ bool Renderer::commit(){
  glBlitFramebuffer(0,0,s.width,s.height,view.x,top,view.x+view.width,top-view.height,
                    GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled()?GL_NEAREST:GL_LINEAR);
  eagler::touch::Render(window);
+ if(overlay)overlay(window,view.x,view.y,view.width,view.height);
  drawState=DrawStateCache{};
 #endif
  if(!SDL_GL_SwapWindow(window))return false;
+#ifndef __EMSCRIPTEN__
+ displayed=id;
+#endif
  ++stats.presentations;
  return true;
 }

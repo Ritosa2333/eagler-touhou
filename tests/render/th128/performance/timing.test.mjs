@@ -47,6 +47,31 @@ test('DISPLAY-01 fixed logical rate is identical across 60/120/144/240 Hz schedu
   assert.ok(results[60].perFrame.slice(1).every((steps) => steps === 1), '60 Hz keeps one logic step per frame after priming');
 });
 
+test('ordinary deadlines survive timestamp rounding and never charge replay for early ticks', () => {
+  for (const hz of [60, 120, 144]) for (const units of [1, 10]) {
+    const clock = new FrameStepper();
+    let total = 0;
+    for (const stamp of schedule(hz, 60)) {
+      const time = Math.round(stamp * units) / units;
+      const {steps} = clock.advance(time, true);
+      assert.ok(steps === 0 || steps === 1);
+      total += steps;
+      assert.equal(clock.advance(time, true).steps, 0);
+      const phase = renderInterpolationPhase(clock);
+      assert.ok(phase >= 0 && phase <= 1);
+    }
+    assert.equal(total, 3600, hz + ' Hz with rounded timestamps');
+  }
+  const clock = new FrameStepper();
+  const wake = time => clock.advance(time, true).steps;
+  assert.deepEqual([0, 100, 100, 100 + STEP].map(wake), [0, 1, 0, 1]);
+  clock.reset();
+  assert.deepEqual([0, 16, 16, 32, 33].map(wake), [0, 1, 0, 0, 1]);
+  assert.equal(clock.advance(33, true, {catchUp: true}).steps, 0);
+  assert.equal(clock.advance(33 + STEP * 4, true, {catchUp: true}).steps, 4);
+  assert.equal(wake(33 + STEP * 4), 0);
+});
+
 test('DISPLAY-02/03 presentation-only frames never advance logic and stay repeatable', () => {
   const clock = new FrameStepper();
   const world = { rngCalls: 0 };

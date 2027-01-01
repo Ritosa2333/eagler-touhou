@@ -13,6 +13,9 @@
 #include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
+#ifdef SDL_PLATFORM_LINUX
+#include <eagler/presentation/SdlFullscreen.hpp>
+#endif
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
@@ -65,6 +68,9 @@ struct Application {
     std::unique_ptr<Game> game;std::vector<SDL_Gamepad*> pads;FrameClock clock;
     u32 virtual_held=0,controls=0,pulses=0;int motion=0,x=0,y=0;
     bool focused=true,stop=false;
+#if defined(SDL_PLATFORM_LINUX) && !defined(__EMSCRIPTEN__)
+    eagler::presentation::SdlFullscreen fullscreen;
+#endif
 #ifdef TH12_NATIVE_ROOM
     DesktopRoom room;
 #ifdef __ANDROID__
@@ -420,7 +426,11 @@ extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
     auto& app=*static_cast<Application*>(state);
 #ifndef __EMSCRIPTEN__
     if(!eagler::input::IsGameWindowEvent(*event))return SDL_APP_CONTINUE;
-    eagler::input::Keyboard().Handle(*event);
+    // Only main Return toggles fullscreen here. Track both releases before
+    // latching gameplay taps so the chord also stays out of room chat.
+    auto& keyboard=eagler::input::Keyboard();
+    const bool keypad=(event->type==SDL_EVENT_KEY_DOWN||event->type==SDL_EVENT_KEY_UP)&&event->key.key==SDLK_KP_ENTER;
+    if(keypad||!keyboard.FullscreenShortcut(*event))keyboard.Handle(*event);
     eagler::input::Gamepads().Handle(*event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
@@ -464,7 +474,13 @@ extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
 #endif
         const bool down=event->type==SDL_EVENT_KEY_DOWN;const int key=virtual_key(event->key.key);
         if(key)app.game->practice_key(key,down);
-        if(down&&!event->key.repeat&&event->key.key==SDLK_RETURN&&(event->key.mod&SDL_KMOD_ALT))SDL_SetWindowFullscreen(app.window,!(SDL_GetWindowFlags(app.window)&SDL_WINDOW_FULLSCREEN));
+        if(down&&!event->key.repeat&&event->key.key==SDLK_RETURN&&(event->key.mod&SDL_KMOD_ALT)){
+#ifdef SDL_PLATFORM_LINUX
+            app.fullscreen.Toggle(app.window);
+#else
+            SDL_SetWindowFullscreen(app.window,!(SDL_GetWindowFlags(app.window)&SDL_WINDOW_FULLSCREEN));
+#endif
+        }
         break;}
     case SDL_EVENT_MOUSE_MOTION:app.pointer(1,0,event->motion.x,event->motion.y);break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:case SDL_EVENT_MOUSE_BUTTON_UP:if(event->button.button==SDL_BUTTON_LEFT)app.pointer(event->type==SDL_EVENT_MOUSE_BUTTON_DOWN?0:2,0,event->button.x,event->button.y);break;

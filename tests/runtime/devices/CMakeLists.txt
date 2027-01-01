@@ -73,12 +73,25 @@ device_check(th16-device callback-audio.cpp "${th16}/sdl/AudioDevice.cpp"
 target_include_directories(th16-device PRIVATE "${th16}")
 target_compile_definitions(th16-device PRIVATE TH16_HAS_SDL=1)
 
+# Only the mixer's test translation unit goes through the failure hooks.
+# The test itself calls the real SDL entry points on every successful try.
+function(check_playback_retry name source)
+    target_compile_definitions(${name} PRIVATE TEST_PLAYBACK_RETRY=1)
+    set_property(SOURCE "${source}" APPEND PROPERTY COMPILE_DEFINITIONS
+        SDL_PauseAudioStreamDevice=TestPauseAudioStreamDevice
+        SDL_ResumeAudioStreamDevice=TestResumeAudioStreamDevice)
+endfunction()
+check_playback_retry(th15-device "${root}/ports/th15/web/cpp/sdl/AudioDevice.cpp")
+check_playback_retry(th15-mp-device "${root}/ports/th15-mp/web/cpp/sdl/AudioDevice.cpp")
+check_playback_retry(th16-device "${th16}/sdl/AudioDevice.cpp")
+
 if(WIN32)
     set(th20 "${root}/ports/th20/web/cpp")
     device_check(th20-device queued-audio.cpp "${th20}/sdl/AudioHost.cpp")
     target_include_directories(th20-device PRIVATE "${th20}")
     target_compile_definitions(th20-device PRIVATE TH_SDL3=1
         SDL_IOFromFile=TestAudioFile)
+    check_playback_retry(th20-device "${th20}/sdl/AudioHost.cpp")
 endif()
 
 option(CHECK_TOUCH_DISPLAY "Render and hit-test the SDL touch layout on a GLES display" OFF)

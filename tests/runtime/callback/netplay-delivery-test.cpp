@@ -1,3 +1,5 @@
+#include <eagler/netplay/ConfirmedInputWatchdog.hpp>
+#include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/ScheduledInputSender.hpp>
 
 #include <cassert>
@@ -25,16 +27,19 @@ struct Link : PeerTransport
         }
     };
     std::vector<Transmission> sent;
-    bool reject = false;
-    bool IsOpen() const override { return true; }
-    bool Failed() const override { return false; }
-    bool Disconnected() const override { return false; }
+    bool reject = false, closeOnSend = false;
+    bool open = true, failed = false, disconnected = false, recovering = false;
+    bool IsOpen() const override { return open; }
+    bool Failed() const override { return failed; }
+    bool Disconnected() const override { return disconnected; }
+    bool Recovering() const override { return recovering; }
     bool Poll(Bytes *) override { return false; }
     bool SendControl(const std::uint8_t *, std::size_t) override { assert(false); return false; }
     std::size_t BufferedAmount() const override { return 0; }
     bool SendTo(std::uint8_t peer, const std::uint8_t *p, std::size_t n) override
     {
-        if (reject) return false;
+        if (closeOnSend) open = false;
+        if (!open || reject) return false;
         sent.push_back({peer, false, Bytes(p, p + n)});
         return true;
     }
@@ -171,10 +176,184 @@ void CheckDelivery()
     }));
     assert(sender.PacketsSent() == 22 && fast.ConfirmedThrough(0) == 0);
 }
+
+void CheckRouteHandoff()
+{
+    // On process resume the old RTC channel can close between IsOpen and
+    // SendTo. The next pump will report replacement, departure or failure.
+    static RollbackCore local, remote;
+    CoreConfig cfg;
+    cfg.sessionId = 322;
+    cfg.playerCount = 2;
+    cfg.localPlayer = 0;
+    assert(local.Reset(cfg));
+    cfg.localPlayer = 1;
+    assert(remote.Reset(cfg));
+    assert(local.ScheduleLocalInput(0, 0x51));
+    ScheduledInputSender sender;
+    Link link;
+    const auto attempt = [&] { return sender.Send(local, link, 0, 0, {}, nullptr); };
+    link.closeOnSend = true;
+    assert(link.IsOpen() && attempt() && !link.IsOpen());
+    link.closeOnSend = false;
+    link.open = true;
+    link.reject = link.recovering = true;
+    assert(attempt());
+    link.failed = true;
+    assert(!attempt());
+    link.failed = false;
+    link.disconnected = true;
+    assert(!attempt());
+    assert(link.sent.empty() && !sender.PacketsSent());
+    assert(local.HasLocalCapture(0) && local.AcknowledgedLocalThrough(1) == INVALID_FRAME);
+    link = {};
+    assert(attempt() && sender.PacketsSent() == 1 && link.sent.size() == 1);
+    const auto received = link.sent[0].Decode();
+    assert(received.firstInputFrame == 0 && received.inputs[0].buttons == 0x51);
+    assert(remote.ApplyInputPacket(received) && remote.ConfirmedThrough(0) == 0);
+}
+
+void CheckInputWait()
+{
+    // P2 has already received P1 to frame 20. P3 delivered frame 12 out
+    // of order. The first missing input, not the highest seen frame, counts.
+    for (const unsigned arrival : {14999u, 15001u})
+    {
+        RollbackCore core;
+        CoreConfig config;
+        config.playerCount = 3;
+        config.localPlayer = 1;
+        config.sessionId = 31;
+        assert(core.Reset(config));
+        FrameDriver::Timeline timeline;
+        ConfirmedInputWait wait;
+        for (unsigned frame = 0; frame <= 20; ++frame)
+        {
+            assert(core.ScheduleLocalInput(frame, 10 + frame));
+            assert(core.SubmitRemoteInput(0, frame, 20 + frame) == RemoteInputResult::Accepted);
+            if (frame != 11)
+                assert(core.SubmitRemoteInput(2, frame, 30 + frame) == RemoteInputResult::Accepted);
+            if (frame < 11)
+                assert(timeline.Finish(core, frame, timeline.Prepare(core, frame, true), true));
+        }
+        assert(core.ConfirmedThrough(0) == 20 && core.ConfirmedThrough(2) == 10);
+        assert(core.InputPresent(2, 12) && !timeline.Prepare(core, 11, true).canAdvance);
+        assert(!wait.Observe(core, 0, false, 11));
+        assert(!wait.Observe(core, 30000, true, 11)); // handshake just completed
+        assert(!wait.Observe(core, 44999, true, 11));
+        if (arrival >= 15000)
+        {
+            assert(wait.Observe(core, 45000, true, 11));
+            assert(core.LastSimulatedFrame() == 10 && timeline.Confirmed(core) == 10);
+        }
+        assert(core.SubmitRemoteInput(2, 11, 41) == RemoteInputResult::Accepted);
+        assert(!wait.Observe(core, 30000 + arrival, true, 11));
+        assert(!wait.Observe(core, 90000, true, 11)); // buffered idle peer
+        for (unsigned frame = 11; frame <= 20; ++frame)
+        {
+            const auto step = timeline.Prepare(core, frame, true);
+            assert(step.canAdvance && !step.predictedMask);
+            assert(step.inputs[0].buttons == 20 + frame && step.inputs[1].buttons == 10 + frame &&
+                   step.inputs[2].buttons == 30 + frame);
+            assert(timeline.Finish(core, frame, step, true));
+        }
+        assert(timeline.Confirmed(core) == 20 && core.Configuration().sessionId == 31);
+        assert(!wait.Observe(core, 90000, true, 21));
+        assert(wait.Observe(core, 105000, true, 21));
+        wait.Reset();
+        assert(!wait.Observe(core, 105001, true, 21));
+    }
+}
+
+void CheckLostAcknowledgements()
+{
+    // P3 receives P1's data but its return ACK is lost. Starting with no
+    // ACK must keep frame zero repairable, just like losing the second ACK.
+    for (const unsigned dropFrom : {0u, 2u})
+    {
+        std::array<RollbackCore, 3> peers;
+        std::array<ScheduledInputSender, 3> senders;
+        std::array<FrameDriver::Timeline, 3> timelines;
+        for (unsigned i = 0; i < peers.size(); ++i)
+        {
+            CoreConfig config;
+            config.sessionId = 42;
+            config.playerCount = peers.size();
+            config.localPlayer = i;
+            assert(peers[i].Reset(config));
+        }
+        const unsigned oldest = dropFrom ? dropFrom - 1 : 0;
+        const unsigned blocked = oldest + MAX_REDUNDANT_INPUTS;
+        for (unsigned frame = 0; frame <= INPUT_HISTORY_SIZE + MAX_REDUNDANT_INPUTS; ++frame)
+        {
+            for (unsigned i = 0; i < peers.size(); ++i)
+                assert(peers[i].ScheduleLocalInput(frame, 3 * frame + i + 1));
+            const auto exchange = [&](bool drop) {
+                std::array<Link, 3> links;
+                for (unsigned i = 0; i < peers.size(); ++i)
+                    assert(senders[i].Send(peers[i], links[i], frame, frame, {}, nullptr));
+                for (const auto &link : links)
+                    for (const auto &tx : link.sent)
+                    {
+                        auto packet = tx.Decode();
+                        if (drop && packet.senderPlayer == 2 && tx.peer == 0)
+                            packet.ackFrame = INVALID_FRAME;
+                        if (drop && packet.senderPlayer == 0 && tx.peer == 2 && frame == blocked)
+                        {
+                            assert(packet.firstInputFrame == oldest);
+                            assert(packet.inputs[0].buttons == 3 * oldest + 1);
+                        }
+                        assert(peers[tx.peer].ApplyInputPacket(packet));
+                    }
+            };
+            exchange(frame >= dropFrom && frame <= blocked);
+            if (frame == blocked)
+            {
+                assert(!timelines[2].Prepare(peers[2], frame, true).canAdvance);
+                assert(timelines[1].Prepare(peers[1], frame, true).canAdvance);
+                assert(peers[0].HasLocalCapture(oldest));
+                exchange(true);
+                exchange(false); // P3 can now acknowledge the outstanding window.
+                assert(peers[0].AcknowledgedLocalThrough(2) == frame - 1);
+                exchange(false); // P1 resends its existing capture.
+            }
+            for (unsigned i = 0; i < peers.size(); ++i)
+            {
+                const auto step = timelines[i].Prepare(peers[i], frame, true);
+                assert(step.canAdvance && step.predictedMask == 0);
+                for (unsigned j = 0; j < peers.size(); ++j)
+                    assert(step.inputs[j].buttons == 3 * frame + j + 1);
+                assert(timelines[i].Finish(peers[i], frame, step, true));
+                assert(timelines[i].Confirmed(peers[i]) == frame);
+            }
+        }
+    }
+
+    // Three-seat broadcasts cannot name the recipient of an ACK. They
+    // must still roll their redundant tail past the first packet window.
+    RollbackCore source;
+    CoreConfig config;
+    config.sessionId = 43;
+    config.playerCount = 3;
+    assert(source.Reset(config));
+    ScheduledInputSender sender;
+    for (unsigned frame = 0; frame <= INPUT_HISTORY_SIZE; ++frame)
+    {
+        assert(source.ScheduleLocalInput(frame, frame + 1));
+        assert(sender.Broadcast(source, frame, frame, [&](const auto *data, auto size) {
+            InputPacket packet;
+            return DecodeInputPacket(data, size, &packet) && packet.ackFrame == INVALID_FRAME &&
+                packet.latestFrame == frame && packet.inputCount && packet.inputs[packet.inputCount - 1].buttons == frame + 1;
+        }));
+    }
+}
 } // namespace
 
 int main()
 {
     CheckDelivery();
-    std::puts("two independent ACKs, repair on loss and final delivery: PASS");
+    CheckRouteHandoff();
+    CheckInputWait();
+    CheckLostAcknowledgements();
+    std::puts("per-peer ACK, repair, retirement and wait/resume: PASS");
 }

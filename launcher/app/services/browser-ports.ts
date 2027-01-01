@@ -79,7 +79,9 @@ export function createBrowserPorts({document, window, baseUrl}: {document: Docum
     },
     download(name: string, bytes: ArrayBuffer, mime: string) {
       const url = URL.createObjectURL(new Blob([bytes], {type: mime})), link = document.createElement('a');
-      link.href = url; link.download = name; link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      try { link.href = url; link.download = name; link.click(); }
+      catch (error) { URL.revokeObjectURL(url); throw error; }
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
     afterPaint: () => new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()))),
   };

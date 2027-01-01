@@ -2,6 +2,7 @@
 
 #include <eagler/netplay/NativeLobby.hpp>
 #include <memory>
+#include <optional>
 
 namespace eagler::netplay {
 
@@ -17,6 +18,10 @@ public:
     void Pump(bool ready);
     void Pump(bool ready, RoomRestart* restarts);
     void Finish();
+    // True only after this game's lobby handoff and a current seat snapshot.
+    bool CanAbandon(unsigned serial) const;
+    // Pass true once per confirmation. Poll for a receipt or a peer decision.
+    std::optional<bool> PollAbandon(bool requested);
     // Opt in only when the game retains its own lobby between rounds.
     bool AdoptRestart(RoomRestart& sequence);
     bool OwnsRoom() const { return ownsRoom_; }

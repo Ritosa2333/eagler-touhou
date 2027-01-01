@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, settle, shellPaths} from '../runtime/live-input.mjs';
+import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, lostDisplay, roomFirstFrame, settle, shellPaths} from '../runtime/live-input.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -27,7 +27,7 @@ async function harness({soloShell=false,multiplayer=!soloShell,holdInitializatio
   const runtime=soloShell?resolve(import.meta.dirname,'../../ports/th10/web/sdl-runtime'):room.runtime;
   const sourcePath=soloShell?resolve(runtime,'shell.mjs'):room.sourcePath;
   const acknowledgments=[],notifications=[],calls=[],errors=[];
-  const canvas=events({focus(){},getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
+  const canvas=events({focus(){},getContext:()=>null,getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
   const nodes={canvas,'#screen':canvas,'#error':{textContent:''},'#loading':{textContent:''}};
   const overlays=[];
   const document=events({hidden:false,hasFocus:()=>false,documentElement:{style:{}},
@@ -123,6 +123,7 @@ async function harness({soloShell=false,multiplayer=!soloShell,holdInitializatio
     './practice-loader.mjs':resolve(runtime,'practice-loader.mjs'),
     // package-eagler.mjs copies these sources into the immutable Runtime.
     './save-sync.mjs':resolve(commonRoot,'browser/save-sync.mjs'),
+    './webgl-presentation.mjs':resolve(commonRoot,'browser/webgl-presentation.mjs'),
     './runtime-inbox.mjs':resolve(commonRoot,'browser/runtime-inbox.mjs'),
     './replay-file-policy.mjs':resolve(runtime,'../../portable/browser/replay-file-policy.mjs'),
     './motion-replay.mjs':resolve(runtime,'../../portable/browser/motion-replay.mjs'),
@@ -239,6 +240,22 @@ test('real shell: spectators and disabled touch consume source serials without e
     await h.request(controls(5));assert.equal(h.native.bombPulses,0);
     await h.request(controls(6));assert.equal(h.native.bombPulses,1);
   }
+});
+test('a failed spectator stream stops its network pump and can return to the same room',async()=>{
+  const h=await harness();
+  await h.start({netplaySpectator:true,netplaySpectatorId:'viewer-1'});
+  const stops=count(h,'stop');
+  h.core.application_error=()=>-5;
+  h.Module.runtimeFinish(2,0);
+  assert.equal(count(h,'stop'),stops+1,'pausing alone still pumps the failed spectator connection');
+  assert.equal(h.notifications.filter(m=>m.event==='error').length,1);
+  assert.deepEqual(h.errors.splice(0),['Game error -5']);
+  h.core.application_error=()=>0;
+  await h.request({command:'return-room'});
+  await h.start({netplaySpectator:false});
+  h.Module.runtimeFinish(0,0);
+  assert.equal(h.window.__eaglerNetplayFailed,false);
+  assert.equal(h.notifications.filter(m=>m.event==='error').length,1);
 });
 test('real shell: pagehide, detached/replaced owners and fatal graphics failure cannot revive old touch',async()=>{
   for(const retiredBy of ['pagehide','detached','replaced','contextlost']){
@@ -481,3 +498,6 @@ test('invalid temporary parameters and failed reads stop before preview or file 
     assert.equal(h.errors.length,1);
   }
 });
+
+roomFirstFrame(harness, lanOptions);
+lostDisplay('th10', ordinary => harness({soloShell:ordinary}), until);

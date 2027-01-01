@@ -10,7 +10,7 @@ const port = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const roots = ["THSSS.Browser", "THSSS.Platform", "THSSS.SlimDX", "patches", "tools", "vendor"];
 const extras = ["package.json", "package-lock.json", "nuget.config", "global.json", ".config/dotnet-tools.json",
   "scripts/build-eagler.mjs", "scripts/runtime-directory.mjs", "../../tools/build/install-runtime.mjs",
-  "README/thsss-card.webp", "../../common/browser/local-replay.mjs"];
+  "README/thsss-card.webp", "../../common/browser/local-replay.mjs", "../../common/browser/ordinary-frame.mjs"];
 const skipDir = new Set(["bin", "obj", "node_modules", "assets", "tests"]);
 // The release already records the source revision in build-origin.json.
 // The .NET assemblies and their debug metadata should vary with the port,

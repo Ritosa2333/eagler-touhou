@@ -1,11 +1,9 @@
 #pragma once
 
-#include <eagler/overlay/ChatHud.hpp>
-#include <eagler/overlay/RoomChat.hpp>
+#include "RoomChoice.hpp"
 #include <eagler/overlay/RoomRestartVote.hpp>
 #include <SDL3/SDL.h>
 #include <algorithm>
-#include <array>
 #include <cfloat>
 #include <utility>
 
@@ -29,15 +27,9 @@ class RoomRestartPanel {
     RoomRestartVote vote;
     std::optional<RoomRestartBallot> ballot;
     int language = 0;
-    bool submitted = false, focused = true, neutral = false;
-    std::array<HudRect,2> buttons{};
-    int selection = 0, pressed = -1;
-    bool pointer = false;
+    bool submitted = false, focused = true;
+    RoomChoice controls;
 
-    int Hit(float x, float y) const {
-        for (int i = 0; i != 2; ++i) if (buttons[i].Contains(x,y)) return i;
-        return -1;
-    }
     bool Eligible() const {
         return vote.canVote && vote.status == "voting" && SDL_GetTicks() < vote.deadlineMs;
     }
@@ -55,15 +47,8 @@ public:
             for (auto text : {t.question,t.tally,t.yes,t.no,t.countdown,t.rejected,t.expired,t.cancelled})
                 glyphs += text;
     }
-    // Preserve the pointer capture until its own up event. Its old target is
-    // invalid even if a new vote immediately reuses exactly the same bounds.
-    void Disarm() {
-        neutral = false;
-        pressed = -1;
-        selection = 0;
-        buttons = {};
-    }
-    void CancelInput() { Disarm(); pointer = false; }
+    void Disarm() { controls.Disarm(); }
+    void CancelInput() { controls.CancelInput(); }
     void Focus(bool active) {
         focused = active;
         CancelInput();
@@ -90,39 +75,23 @@ public:
     bool WantsInput() const { return !vote.id.empty() && !submitted && Eligible(); }
 
     void Navigate(std::uint16_t held, std::uint16_t edge, RoomMenuBindings keys) {
-        if (!focused || !buttons[0].max.x) return;
-        const auto yes = keys.left | keys.up, no = keys.right | keys.down;
-        const auto actions = yes | no | keys.confirm | keys.cancel;
-        if (!(held & actions)) neutral = true;
-        if (!neutral || !(edge & actions)) return;
-        pressed = -1;
-        if (held & (yes | no)) {
-            if (bool(held & yes) != bool(held & no)) selection = (held & no) ? 1 : 0;
-        } else if (bool(held & keys.confirm) != bool(held & keys.cancel)) {
-            Submit((held & keys.cancel) ? 1 : selection);
-        }
+        if (focused) Submit(controls.Navigate(held,edge,keys,1));
     }
 
     bool BeginPointer(float x, float y) {
-        if (!focused || !WantsInput()) return false;
-        pressed = Hit(x,y);
-        return pointer = pressed >= 0;
+        return focused && WantsInput() && controls.BeginPointer(x,y);
     }
     bool UpdatePointer(float x, float y, bool up, bool cancelled = false) {
-        if (!pointer) return false;
-        if (cancelled || Hit(x,y) != pressed) pressed = -1;
-        if (up) {
-            pointer = false;
-            Submit(std::exchange(pressed,-1));
-        }
+        if (!controls.Captured()) return false;
+        Submit(controls.UpdatePointer(x,y,up,cancelled));
         return true;
     }
 
     void Draw(HudRect canvas, float scale, ImFont* bold, bool waiting, bool menu) {
         if (!Visible()) return;
         const bool voting = vote.status == "voting";
-        const bool controls = !menu && focused && WantsInput();
-        if (!controls) Disarm();
+        const bool interactive = !menu && focused && WantsInput();
+        if (!interactive) Disarm();
         const auto now = SDL_GetTicks();
         const auto seconds = now >= vote.deadlineMs ? 0u : unsigned(1 + (vote.deadlineMs - now - 1) / 1000);
         const auto& text = labels[language];
@@ -140,7 +109,7 @@ public:
         if (unit <= 0) return;
         const float cx = (canvas.min.x + canvas.max.x) * .5f;
         const float y = canvas.min.y + (waiting ? 82 : 24) * unit;
-        const float height = controls ? 104 : voting ? 58 : 38;
+        const float height = interactive ? 104 : voting ? 58 : 38;
         draw.AddRectFilled({cx-166*unit,y},{cx+166*unit,y+height*unit},IM_COL32(19,22,30,246),7*unit);
         auto center = [&](ImFont* font, const char* label, float size, float x, float top, ImU32 color) {
             auto extent = font->CalcTextSizeA(size,FLT_MAX,0,label);
@@ -148,16 +117,7 @@ public:
         };
         center(bold,title,19,0,9,IM_COL32(255,238,185,255));
         if (voting) center(regular,progress,16,0,33,IM_COL32(234,238,246,255));
-        if (!controls) return;
-        for (int i = 0; i != 2; ++i) {
-            const float x = (i ? 80.f : -80.f);
-            auto& r = buttons[i];
-            r = {{cx+(x-76)*unit,y+56*unit},{cx+(x+76)*unit,y+96*unit}};
-            draw.AddRectFilled(r.min,r.max,i ? IM_COL32(111,49,60,255) : IM_COL32(24,94,81,255),5*unit);
-            if (i == (pressed >= 0 ? pressed : selection))
-                draw.AddRect(r.min,r.max,IM_COL32(255,241,186,255),5*unit,0,2*unit);
-            center(bold,i ? text.no : text.yes,18,x,67,IM_COL32_WHITE);
-        }
+        if (interactive) controls.Draw(bold,cx,y+56*unit,unit,text.yes,text.no);
     }
 };
 

@@ -96,9 +96,12 @@ assert.deepEqual(THPRAC_SUPPORTED_GAMES, declaredThpracGames,
 const nativeThpracGames = Object.entries(PRODUCT_GAMES)
   .filter(([, product]) => product.features.thprac && product.thpracRuntime?.session === "native")
   .map(([game]) => game);
-assert.deepEqual(nativeThpracGames, ["th05", "thsss", "th14", "th17"], "native thprac products must declare their non-session adapter");
-assert.equal(THPRAC_SUPPORTED_GAMES.includes("th05"), false,
-  "TH05 native practice must not be reported as a Windows thprac session schema");
-assert.throws(() => createThpracSession("th05"), /unsupported thprac game: th05/);
+assert.deepEqual(nativeThpracGames, ["th05", "thsss", "th128", "th14", "th143", "th16", "th17"],
+  "games that handle practice in their own runtimes must declare that adapter");
+for (const game of nativeThpracGames) {
+  assert.equal(THPRAC_SUPPORTED_GAMES.includes(game), false,
+    game + " must not be reported as a Windows thprac session schema");
+  assert.throws(() => createThpracSession(game), {message: "unsupported thprac game: " + game});
+}
 console.log(JSON.stringify({ thcrap: { assets: pack.assets.length, stringdefs: stringdefsAssets.length, crc32: "ok" }, thprac: { games: THPRAC_SUPPORTED_GAMES } }));
 });

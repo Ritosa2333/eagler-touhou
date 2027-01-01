@@ -1,6 +1,15 @@
 import {gameIdForProduct, isMultiplayerProductId, PRODUCT_GAMES, type ProductId} from '../contracts/product-catalog.mjs';
 import {isValidReplayName} from './replay-files.mjs';
 
+export type SaveLanguage = 'ja' | 'lang_zh-hans';
+
+/** Only distinguish languages when the native save mounts actually differ. */
+export function saveDirectoryLanguage(product: ProductId, language: string): SaveLanguage | undefined {
+  const jp = replayStorageLocation(product, 'ja'), chs = replayStorageLocation(product, 'lang_zh-hans');
+  if (jp.database === chs.database && jp.root === chs.root) return undefined;
+  return language === 'lang_zh-hans' ? 'lang_zh-hans' : 'ja';
+}
+
 export function replayFilePolicy(product: ProductId) {
   const game = gameIdForProduct(product), mp = isMultiplayerProductId(product);
   const {replay} = PRODUCT_GAMES[game];

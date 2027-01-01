@@ -1,7 +1,7 @@
 #ifdef EAGLER_CALLBACK_HOST
 #include <eagler/input/SdlCallbackInput.hpp>
 #ifdef TH_ENABLE_NETPLAY
-#include <eagler/overlay/RoomChat.hpp>
+#include <eagler/input/SdlCallbackRoomInput.hpp>
 #endif
 #endif
 #include "EaglerOptions.hpp"
@@ -24,7 +24,6 @@
 #include "utils.hpp"
 
 // DIFFABLE_STATIC(JOYCAPSA, g_JoystickCaps)
-static u16 g_FocusButtonConflictState;
 static const bool *keyboardState;
 static bool g_EnterSuppressed;
 
@@ -50,7 +49,7 @@ u16 Controller::GetJoystickCaps(void)
 #define JOYSTICK_BUTTON_PRESSED_INVERT(button, x, y) (x < y ? button : 0)
 #define KEYBOARD_KEY_PRESSED(button, x) keyboardState[x] ? button : 0
 
-u16 Controller::GetControllerInput(u16 buttons)
+u16 Controller::GetControllerInput(u16 buttons, u16 &focusTimer)
 {
 #ifdef EAGLER_CALLBACK_HOST
     if (eagler::touch::CapturesInput()) return 0;
@@ -60,7 +59,7 @@ u16 Controller::GetControllerInput(u16 buttons)
 #endif
     if (mapped >= 0)
     {
-        g_FocusButtonConflictState = 0;
+        focusTimer = 0;
         buttons |= static_cast<u16>(mapped & 0x1ff);
         if ((mapped & 512) && !g_EnterSuppressed) buttons |= TH_BUTTON_ENTER;
         if (mapped & 2048) buttons |= TH_BUTTON_R;
@@ -101,25 +100,25 @@ u16 Controller::GetControllerInput(u16 buttons)
         {
             if (shootPressed != 0)
             {
-                if (g_FocusButtonConflictState < 16)
+                if (focusTimer < 16)
                 {
-                    g_FocusButtonConflictState++;
+                    focusTimer++;
                 }
 
-                if (g_FocusButtonConflictState >= 8)
+                if (focusTimer >= 8)
                 {
                     buttons |= TH_BUTTON_FOCUS;
                 }
             }
             else
             {
-                if (g_FocusButtonConflictState > 8)
+                if (focusTimer > 8)
                 {
-                    g_FocusButtonConflictState -= 8;
+                    focusTimer -= 8;
                 }
                 else
                 {
-                    g_FocusButtonConflictState = 0;
+                    focusTimer = 0;
                 }
             }
         }
@@ -407,20 +406,12 @@ const u8 *Controller::GetControllerState()
     //    }
 }
 
-u16 Controller::GetInput(void)
+static u16 ReadDeviceButtons(const bool *menuKeys)
 {
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    // Rollback replays an already-sampled logical frame. Touch pulses and
-    // host button serials are consumed by GetButtonBits(), so do not poll
-    // physical input again while the replay override owns this frame.
-    if (Netplay::Input::ReplayOverrideActive())
-        return Netplay::Input::ResolveLocal(0);
-#endif
-
     u16 buttons = 0;
 
 #ifdef EAGLER_CALLBACK_HOST
-    keyboardState = eagler::input::GameplayKeys(eagler::touch::CapturesInput());
+    keyboardState = menuKeys ? menuKeys : eagler::input::GameplayKeys(eagler::touch::CapturesInput());
 #endif
     if (keyboardState != NULL && !EaglerOptions::BrowserKeyboardAvailable())
     {
@@ -457,7 +448,32 @@ u16 Controller::GetInput(void)
     if (g_EnterSuppressed)
         buttons &= ~TH_BUTTON_ENTER;
 
-    buttons = Controller::GetControllerInput(buttons);
+    static u16 focusTimer;
+    u16 previewTimer = focusTimer;
+    return Controller::GetControllerInput(buttons, menuKeys ? previewTimer : focusTimer);
+}
+
+#if defined(EAGLER_CALLBACK_HOST) && defined(TH_ENABLE_NETPLAY)
+static eagler::input::SdlCallbackRoomInput roomInput({TH_BUTTON_UP, TH_BUTTON_DOWN,
+    TH_BUTTON_LEFT, TH_BUTTON_RIGHT, TH_BUTTON_SHOOT | TH_BUTTON_ENTER, TH_BUTTON_BOMB | TH_BUTTON_MENU});
+
+void Controller::FinishRoomTick(bool advanced)
+{
+    roomInput.FinishTick(advanced, ReadDeviceButtons);
+}
+#endif
+
+u16 Controller::GetInput(void)
+{
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+    // Rollback replays an already-sampled logical frame. Touch pulses and
+    // host button serials are consumed by GetButtonBits(), so do not poll
+    // physical input again while the replay override owns this frame.
+    if (Netplay::Input::ReplayOverrideActive())
+        return Netplay::Input::ResolveLocal(0);
+#endif
+
+    u16 buttons = ReadDeviceButtons(nullptr);
     if (EaglerOptions::TouchEnabled() && EaglerOptions::TouchMovementIsJoystick())
     {
         // The mobile wheel publishes a continuous SDL-style stick vector, but
@@ -472,9 +488,7 @@ u16 Controller::GetInput(void)
     }
     buttons |= Touch::GetButtonBits();
 #if defined(EAGLER_CALLBACK_HOST) && defined(TH_ENABLE_NETPLAY)
-    if (eagler::overlay::RoomChatCapturesKeyboard()) buttons = 0;
-    buttons = eagler::overlay::FilterRoomMenuInput(buttons, {TH_BUTTON_UP, TH_BUTTON_DOWN,
-        TH_BUTTON_LEFT, TH_BUTTON_RIGHT, TH_BUTTON_SHOOT | TH_BUTTON_ENTER, TH_BUTTON_BOMB | TH_BUTTON_MENU});
+    buttons = roomInput.Capture(buttons);
 #endif
 #ifdef TH_ENABLE_THPRAC
     buttons = PracticeRuntime::Purple::FilterInput(buttons);

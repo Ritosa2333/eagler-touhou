@@ -37,13 +37,27 @@ public:
         for (std::uint8_t peer = 0; peer < config.playerCount; ++peer)
         {
             if (peer == config.localPlayer) continue;
-            auto packet = Build(core, peer, frame, senderFrame);
+            // Before the first ACK, the repair window still starts at zero.
+            // The core also supports ACK-less broadcasts, whose rolling tail
+            // would otherwise discard that first gap on a per-peer route.
+            const auto latest = core.AcknowledgedLocalThrough(peer) == INVALID_FRAME &&
+                                frame >= MAX_REDUNDANT_INPUTS
+                ? static_cast<std::uint32_t>(MAX_REDUNDANT_INPUTS - 1)
+                : frame;
+            auto packet = Build(core, peer, latest, senderFrame);
             if (peerFrames[peer] != INVALID_FRAME)
                 packet.frameAdvantage = static_cast<std::int16_t>(
                     FramePacingPolicy::SignedFrameDelta(senderFrame, peerFrames[peer]));
             std::vector<std::uint8_t> wire;
-            if (!EncodeInputPacket(packet, &wire) || !transport.SendTo(peer, wire.data(), wire.size()))
-                return false;
+            if (!EncodeInputPacket(packet, &wire)) return false;
+            if (!transport.SendTo(peer, wire.data(), wire.size()))
+            {
+                // The route can close after the driver checks IsOpen. Let the
+                // next pump resolve replacement or departure. The capture is
+                // still unacknowledged and will be retried on the new route.
+                return !transport.Failed() && !transport.Disconnected() &&
+                       (!transport.IsOpen() || transport.Recovering());
+            }
             if (repairClock && repairs_[peer].ShouldRepair(
                     packet.firstInputFrame, packet.inputCount != 0, repairClock()))
                 transport.SendRepairTo(peer, wire.data(), wire.size());

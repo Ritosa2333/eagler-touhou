@@ -10,8 +10,9 @@ struct BrowserRoom {
     Netplay::BrowserPeerTransport transport;
     Session session;
     RoomFrame row{};
-    explicit BrowserRoom(const char* tag)
-        : transport({tag,tag,"pc98",{}}),session(transport) {}
+    BrowserRoom(const char* tag,bool wait)
+        : transport({tag,tag,"pc98",wait?Netplay::RoomCapabilities::InteractiveRtc():Netplay::RoomCapabilities{}}),
+          session(transport) {}
 };
 
 // A reactor instance belongs to one launch. The buffer carries only setup
@@ -29,12 +30,15 @@ int pc98_room_identity(unsigned size) {
 }
 BrowserRoom* pc98_room_connect(unsigned title,unsigned count,unsigned seat,unsigned seed,
                                unsigned low,unsigned high,unsigned abi,unsigned mode,unsigned delay,
-                               unsigned length,double now) {
+                               unsigned length,double now,int prompt) {
     if (title<1 || title>3 || !length || length>=buffer.size() || !(now>=0)) return nullptr;
     buffer[length]=0;
     const char* tags[]={"th01mp","th02mp","th03mp"};
-    auto* state=new BrowserRoom(tags[title-1]);
-    if (!state->session.Begin({title,count,seat,seed},{low,high},abi,mode,delay,std::uint64_t(now)) ||
+    // Older shells omit this trailing Wasm argument, which converts to zero.
+    const bool wait=prompt==1;
+    auto* state=new BrowserRoom(tags[title-1],wait);
+    if (!state->session.Begin({title,count,seat,seed},{low,high},abi,mode,delay,std::uint64_t(now),wait) ||
+        (wait && !state->session.EnableRoomWaiting({low,high})) ||
         !state->transport.Connect(reinterpret_cast<const char*>(buffer.data()),seat,count,true)) {
         delete state;
         return nullptr;
@@ -44,7 +48,8 @@ BrowserRoom* pc98_room_connect(unsigned title,unsigned count,unsigned seat,unsig
 void pc98_room_close(BrowserRoom* room) { delete room; }
 int pc98_room_pump(BrowserRoom* room,double now) {
     if (!room->session.Pump(std::uint64_t(now))) return -int(room->session.Error())-1;
-    return room->session.Ready();
+    // A route can be recovering while a previously started room waits.
+    return int(room->session.Ready()) | (room->session.Waiting()?2:0);
 }
 int pc98_room_needs_input(BrowserRoom* room) { return room->session.NeedsInput(); }
 int pc98_room_capture(BrowserRoom* room,double input,double now) {

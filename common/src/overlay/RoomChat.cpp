@@ -1,6 +1,7 @@
 #include <eagler/overlay/RoomChat.hpp>
 #include <eagler/overlay/RoomChatTransport.hpp>
 #include "NativeQuickChat.hpp"
+#include "RoomWaitPanel.hpp"
 #include "SdlWindowContext.hpp"
 #include <eagler/overlay/SdlImGuiOverlay.hpp>
 #include <SDL3/SDL.h>
@@ -51,7 +52,11 @@ bool ready = false, chatAvailable = false, expanded = false, returnRequested = f
 
 std::optional<unsigned> selecting;
 HudRect routeMenu{}, leaveButton{};
-bool waitingForPeer = false;
+bool waitingForPeer = false, earlyExitShortcut = false;
+detail::RoomWaitPanel waitPanel;
+bool ShowWaitBanner() {
+    return waitingForPeer || (earlyExitShortcut && waitPanel.HasNotice());
+}
 const char* replayWarning = nullptr;
 bool replayPreview = false;
 constexpr const char* fullSlotPreview[] = {
@@ -224,6 +229,7 @@ bool HitsChat(float x, float y) {
 }
 
 void CancelInput() {
+    waitPanel.CancelInput();
 #ifndef __EMSCRIPTEN__
     restart.CancelInput();
 #endif
@@ -252,10 +258,14 @@ void ChoosePhrase(unsigned slot) {
     if (composer.Index(slot) < quickPhrases.size()) Send(RoomChatAction::Quick,CurrentPhrase(slot).id);
 }
 
+void RequestReturn() {
+    if (!RequestRoomReturnIfWaiting()) returnRequested = true;
+}
+
 void Picker(float width, float density) {
     const auto action = composer.Draw(width,density,view.canSendFreeChat,quickPhrases.size(),
         [](unsigned index){ return composer.page ? quickPhrases[index].text : CurrentPhrase(index).text; });
-    if (action.returnToRoom) returnRequested = true;
+    if (action.returnToRoom) RequestReturn();
     if (action.slot >= 0) ChoosePhrase(static_cast<unsigned>(action.slot));
     if (!action.text.empty()) Send(RoomChatAction::Free,action.text);
 }
@@ -273,10 +283,12 @@ void DrawPeerWait() {
     ImGui::Begin("##hud-wait",nullptr,flags);
     ImGui::SetWindowFontScale(.8f * scale);
     ImGui::SetCursorPosY(17 * scale);
-    ImGui::TextUnformatted(waitText);
-    ImGui::SetCursorPos({278 * scale,6 * scale});
-    if (ImGui::Button(leaveText,{92 * scale,38 * scale})) returnRequested = true;
-    leaveButton = {ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+    ImGui::TextUnformatted(waitPanel.Notice(waitText));
+    if (!waitPanel.Pending()) {
+        ImGui::SetCursorPos({278 * scale,6 * scale});
+        if (ImGui::Button(leaveText,{92 * scale,38 * scale})) RequestReturn();
+        else leaveButton = {ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+    }
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();
@@ -301,7 +313,7 @@ void DrawReplayNotice() {
     // including the release between choosing a slot and confirming it.
     const float ratio = std::min(scale,width * .75f / box);
     const float center = canvas.min.x + width * .5f;
-    const float y = canvas.min.y + (waitingForPeer ? 82 : 21) * scale;
+    const float y = canvas.min.y + (ShowWaitBanner() ? 82 : 21) * scale;
     auto& layer = *ImGui::GetForegroundDrawList();
     layer.AddRectFilled({center-box*ratio*.5f,y-4*ratio},
                         {center+box*ratio*.5f,y+(heading.y+controls.y+7)*ratio},
@@ -323,7 +335,7 @@ void DrawReplayWarning() {
     const float ratio = std::min(scale,width / (extent.x + 16));
     const float x = replayPreview ? canvas.max.x - (extent.x + 8) * ratio :
                                     canvas.min.x + (width - extent.x * ratio) * .5f;
-    const float y = canvas.min.y + (replayPreview ? 3 : waitingForPeer ? 82 : 21) * scale;
+    const float y = canvas.min.y + (replayPreview ? 3 : ShowWaitBanner() ? 82 : 21) * scale;
     auto& layer = *ImGui::GetForegroundDrawList();
     layer.AddRectFilled({x-6*ratio,y-3*ratio},{x+(extent.x+6)*ratio,y+(extent.y+3)*ratio},
                         IM_COL32(18,20,26,235),4*ratio);
@@ -332,6 +344,11 @@ void DrawReplayWarning() {
 
 void Draw(bool showReplayWarning) {
     for (auto& peer : peers) if (peer) peer->hit = {};
+    if (waitPanel.Asking()) {
+        hits = {};
+        waitPanel.Draw(canvas,scale,overlay.BoldFont());
+        return;
+    }
     if (auto stats = matchStats.Take()) {
         auto& draw = *ImGui::GetBackgroundDrawList();
         draw.PushClipRect(canvas.min,canvas.max,true);
@@ -357,9 +374,10 @@ void Draw(bool showReplayWarning) {
         DrawMatchStats(draw,{left,canvas.min.y + scale},scale,*stats,overlay.BoldFont());
         draw.PopClipRect();
     }
-    if (waitingForPeer) DrawPeerWait();
+    if (ShowWaitBanner()) DrawPeerWait();
+    if (waitPanel.Asking()) return waitPanel.Draw(canvas,scale,overlay.BoldFont());
 #ifndef __EMSCRIPTEN__
-    restart.Draw(canvas,scale,overlay.BoldFont(),waitingForPeer,expanded || selecting);
+    restart.Draw(canvas,scale,overlay.BoldFont(),ShowWaitBanner(),expanded || selecting);
 #endif
     if (showReplayWarning) DrawReplayWarning();
     if (!chatAvailable) return;
@@ -379,6 +397,7 @@ void Draw(bool showReplayWarning) {
     const float bottom = canvas.max.y - (versus ? 0 : ChatHud::coopBottom * scale);
     hits = chat.Draw(canvas,right,bottom,
         scale,view.messages,overlay.BoldFont(),expanded,Picker);
+    if (waitPanel.Asking()) return waitPanel.Draw(canvas,scale,overlay.BoldFont());
     if (hits.togglePressed) {
         selecting.reset();
         expanded = !expanded;
@@ -417,6 +436,8 @@ void ShowReplaySaveError(int slot, bool changed, const std::string& fallbackFont
 }
 
 void AttachRoomChat(RoomChatTransport source, std::string path, RoomChatLayout placement) {
+    waitPanel.CancelInput();
+    waitPanel = {};
     SetWaitingForPeer(false);
     transport = std::move(source);
     font = std::move(path);
@@ -463,8 +484,20 @@ void SetRoomReplaySlotsBusy(const std::string& fallbackFont, bool results, int l
 }
 
 void SetWaitingForPeer(bool waiting) {
+    SetWaitingForPeer(waiting,false);
+}
+
+void SetWaitingForPeer(bool waiting, bool exitShortcut) {
+    if (waiting == waitingForPeer && exitShortcut == earlyExitShortcut) return;
     waitingForPeer = waiting;
-    if (!waiting) leaveButton = {};
+    earlyExitShortcut = exitShortcut;
+    if (!ShowWaitBanner()) leaveButton = {};
+    if (!waiting && !exitShortcut) {
+        // The HUD may have no visible frame between recovery and a second
+        // stall. A release from this wait must not activate the same button.
+        if (finger || mouse) overlay.SuspendInput();
+        waitPanel.Resume();
+    }
 }
 
 void SetRoomMatchStats(std::optional<MatchStats> stats) {
@@ -501,6 +534,8 @@ void DetachRoomChat() {
     composer = {};
     view = {};
     matchStats.Update({});
+    waitPanel.CancelInput();
+    waitPanel = {};
     SetWaitingForPeer(false);
     SetRoomReplaySlotsFull(false);
     SetReplayOverwrite(-1);
@@ -519,7 +554,7 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
         selecting.reset();
         expanded = false;
         hits = {};
-        CancelInput();
+        if (!waitPanel.Asking()) CancelInput();
     }
     chatAvailable = available;
     // A live match can precede the room handoff. Wait for the font path before
@@ -527,7 +562,7 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
     if (replayNotice.until && SDL_GetTicks() >= replayNotice.until) replayNotice = {};
     const bool warningVisible = showReplayWarning && (replayNotice.hint ||
         (replayWarning && (!replayWarningUntil || SDL_GetTicks() < replayWarningUntil)));
-    bool visible = chatAvailable || matchStats || waitingForPeer || warningVisible;
+    bool visible = chatAvailable || matchStats || ShowWaitBanner() || waitPanel.Asking() || warningVisible;
 #ifndef __EMSCRIPTEN__
     visible |= restart.Visible();
 #endif
@@ -536,11 +571,14 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
     // attached across recreation, but its old pointer captures cannot.
     if (host.Window() != owner || !host.Current()) {
         if (!host.Bind(owner)) return;
-        CancelInput();
+        // With chat offline, the shortcut itself can cause the very first
+        // HUD draw. It has no captures from a retired window to cancel.
+        if (ready || !waitPanel.Asking()) CancelInput();
         hits = {};
         std::string glyphs = "观战回房输入消息发送常用全部登录后可自由发言选择线路直连抖动丢包切换失败继续使用系统当前已至请稍后再试…→";
         glyphs += waitText;
         glyphs += leaveText;
+        detail::RoomWaitPanel::AppendGlyphs(glyphs);
 #ifndef __EMSCRIPTEN__
         detail::RoomRestartPanel::AppendGlyphs(glyphs);
 #endif
@@ -565,7 +603,13 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
     else overlay.Draw([] { Draw(false); },PrepareNavigation);
 }
 
+std::optional<bool> RoomHudReady() {
+    if (!host.Current()) return std::nullopt;
+    return ready;
+}
+
 bool RoomMenuOpen() {
+    if (waitPanel.Asking()) return true;
 #ifndef __EMSCRIPTEN__
     if (restart.WantsInput()) return true;
 #endif
@@ -573,6 +617,14 @@ bool RoomMenuOpen() {
 }
 
 std::uint16_t FilterRoomMenuInput(std::uint16_t held, RoomMenuBindings bindings) {
+    if (waitPanel.Asking()) {
+        nav.keys = bindings;
+        const auto previous = std::exchange(nav.previous,held);
+        nav.held = nav.pressed = 0;
+        nav.active = true;
+        waitPanel.Navigate(held,held & ~previous,bindings);
+        return 0;
+    }
 #ifndef __EMSCRIPTEN__
     if (restart.WantsInput() && !expanded && !selecting) {
         // The HUD can arrive before chat or the first rendered frame. Own
@@ -621,7 +673,7 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
     auto* window = host.Window();
     if (!ready || !window) return false;
     const auto id = SDL_GetWindowID(window);
-    bool active = chatAvailable || waitingForPeer || finger || mouse;
+    bool active = chatAvailable || ShowWaitBanner() || waitPanel.Asking() || finger || mouse;
 #ifndef __EMSCRIPTEN__
     if ((event.type == SDL_EVENT_WINDOW_FOCUS_GAINED && event.window.windowID == id) ||
         event.type == SDL_EVENT_DID_ENTER_FOREGROUND) restart.Focus(true);
@@ -640,6 +692,22 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
     }
     if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
         event.key.windowID && event.key.windowID != id) return false;
+    if (waitPanel.Asking() && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)) {
+#ifndef EAGLER_WEB_ROOM_HUD
+        // Desktop menu actions use the mapped physical state. Avoid also
+        // latching the key as a short press for the next gameplay sample.
+        if (nav.keys.confirm)
+            return event.type == SDL_EVENT_KEY_DOWN &&
+                !(event.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI));
+        if (event.type == SDL_EVENT_KEY_UP && event.key.scancode >= SDL_SCANCODE_F7 &&
+            event.key.scancode <= SDL_SCANCODE_F12) return false;
+        if (event.type == SDL_EVENT_KEY_DOWN) input::Keyboard().CaptureTextKey(event.key.scancode);
+#endif
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
+            !(event.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI)))
+            waitPanel.KeyDown(event.key.scancode);
+        return true;
+    }
     if (chatAvailable && !composer.editing &&
         (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)) {
         const auto key = event.key.scancode;
@@ -707,10 +775,16 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
         if (!SDL_GetWindowSize(window,&width,&height)) return false;
         const float x = event.tfinger.x * width, y = event.tfinger.y * height;
         const auto contact = std::pair{event.tfinger.touchID,event.tfinger.fingerID};
-        if (event.type == SDL_EVENT_FINGER_DOWN && !finger && !mouse && (OpenRouteAt(x,y) || HitsChat(x,y))) finger = contact;
+        if (event.type == SDL_EVENT_FINGER_DOWN && !finger && !mouse &&
+            (waitPanel.Asking() ? waitPanel.BeginPointer(x,y) : OpenRouteAt(x,y) || HitsChat(x,y))) finger = contact;
+        const bool up = event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED;
+        if (finger == contact && waitPanel.UpdatePointer(x,y,up,event.type == SDL_EVENT_FINGER_CANCELED)) {
+            if (up) finger.reset();
+            return true;
+        }
+        if (waitPanel.Asking()) return true;
 #ifndef __EMSCRIPTEN__
         if (event.type == SDL_EVENT_FINGER_DOWN && !finger && !mouse && restart.BeginPointer(x,y)) finger = contact;
-        const bool up = event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED;
         if (finger == contact && restart.UpdatePointer(x,y,up,event.type == SDL_EVENT_FINGER_CANCELED)) {
             if (up) finger.reset();
             return true;
@@ -738,6 +812,7 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
         const auto& move = event.motion;
         if (finger || move.windowID != id || move.which == SDL_TOUCH_MOUSEID ||
             (mouse && mouse != move.which)) return false;
+        if ((mouse && waitPanel.UpdatePointer(move.x,move.y,false)) || waitPanel.Asking()) return true;
 #ifndef __EMSCRIPTEN__
         if (mouse && restart.UpdatePointer(move.x,move.y,false)) return true;
 #endif
@@ -749,10 +824,17 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
         if (finger || button.windowID != id || button.which == SDL_TOUCH_MOUSEID || button.button != SDL_BUTTON_LEFT)
             return false;
         if (mouse && mouse != button.which) return false;
-        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !mouse && (OpenRouteAt(button.x,button.y) || HitsChat(button.x,button.y))) mouse = button.which;
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !mouse &&
+            (waitPanel.Asking() ? waitPanel.BeginPointer(button.x,button.y) :
+             OpenRouteAt(button.x,button.y) || HitsChat(button.x,button.y))) mouse = button.which;
+        const bool up = event.type == SDL_EVENT_MOUSE_BUTTON_UP;
+        if (mouse && waitPanel.UpdatePointer(button.x,button.y,up)) {
+            if (up) mouse.reset();
+            return true;
+        }
+        if (waitPanel.Asking()) return true;
 #ifndef __EMSCRIPTEN__
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !mouse && restart.BeginPointer(button.x,button.y)) mouse = button.which;
-        const bool up = event.type == SDL_EVENT_MOUSE_BUTTON_UP;
         if (mouse && restart.UpdatePointer(button.x,button.y,up)) {
             if (up) mouse.reset();
             return true;
@@ -765,13 +847,18 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
     }
     if (event.type == SDL_EVENT_MOUSE_WHEEL) {
         const auto& wheel = event.wheel;
+        if (waitPanel.Asking()) return wheel.windowID == id;
         return wheel.windowID == id && HitsChat(wheel.mouse_x,wheel.mouse_y) && overlay.HandleEvent(event);
     }
     return composer.editing && overlay.HandleEvent(event);
 }
 
+bool RoomAbandonPromptOpen() { return waitPanel.Asking(); }
+
 #ifdef EAGLER_WEB_ROOM_HUD
 bool RoomChatExpanded() { return expanded; }
+bool TakeRoomAbandonRequest() { return waitPanel.Take(); }
+void RoomAbandonFailed() { waitPanel.Resolve(false); }
 
 // The launcher can own contacts before they reach SDL. Keep its finger IDs
 // separate from contacts reported directly by the canvas.
@@ -797,5 +884,30 @@ void CancelBrowserRoomTouch() {
 #endif
 
 bool RoomChatCapturesKeyboard() { return composer.editing && host.Window(); }
-bool TakeRoomReturnRequest() { return std::exchange(returnRequested,false); }
+
+bool RequestRoomReturnIfWaiting() {
+    if (waitPanel.Pending() || waitPanel.Asking()) return true;
+    if (!waitingForPeer && !earlyExitShortcut) return false;
+    expanded = composer.editing = false;
+    selecting.reset();
+    chat.ResetScroll();
+    nav.held = nav.pressed = 0;
+    leaveButton = {};
+#ifndef __EMSCRIPTEN__
+    restart.Disarm();
+#endif
+    waitPanel.Ask(RoomLocale(-1),nav.keys.confirm != 0);
+    return true;
+}
+
+bool TakeRoomReturnRequest() {
+    if (std::exchange(returnRequested,false)) return true;
+    if (!transport.abandon) return false;
+    // A different player may have ended the run while our game transport
+    // was offline. The host can also deliver that decision on a normal poll.
+    const auto reply = transport.abandon(waitPanel.Take());
+    if (!reply) return false;
+    waitPanel.Resolve(*reply);
+    return *reply;
+}
 }

@@ -30,7 +30,7 @@ void wait(Test ready, const char *reason) {
 }
 
 #if EXPECT_WEBRTC
-enum class Notice { Delayed, Missing, Error, Retry };
+enum class Notice { Delayed, Missing, Error, Retry, Reconnect, Legacy, Resume };
 
 // A mesh receives notices on both sides of the SCTP close. A pair can
 // also leave while a replacement is pending after unsuccessful attempts.
@@ -47,8 +47,10 @@ void departure(Notice notice) {
     });
     std::array<Netplay::NativeRoomTransport,3> rooms;
     std::array<std::shared_ptr<rtc::WebSocket>,3> sockets;
-    const int count = notice == Notice::Retry ? 2 : 3;
-    const auto capabilities = notice == Notice::Retry
+    const int count = notice == Notice::Retry || notice == Notice::Legacy ? 2 : 3;
+    const bool resume = notice == Notice::Resume;
+    const bool interactive = count == 2 || notice == Notice::Reconnect || resume;
+    const auto capabilities = interactive
         ? Netplay::RoomCapabilities::InteractiveRtc() : Netplay::RoomCapabilities{};
     for (int seat = 0; seat < count; ++seat) {
         const auto url = "ws://127.0.0.1:" + std::to_string(server.port()) + "/" + std::to_string(seat) + "?signal=1";
@@ -62,9 +64,11 @@ void departure(Notice notice) {
     },"RTC signaling did not open");
     const auto send = [&](int seat, const Json &row) { sockets[seat]->send(row.dump()); };
     for (int seat = 0; seat < count; ++seat) {
+        const bool mesh = sockets[seat]->path().value().find("rtcWaitReconnect=1") != std::string::npos;
+        if (mesh != (interactive && count == 3)) throw std::runtime_error("unexpected mesh signaling URL");
         Json peers = Json::array({(seat+1)%count});
         if (count == 3) peers.push_back((seat+2)%count);
-        send(seat, {{"type","peers"},{"peers",peers},{"rtcReplace",count == 2}});
+        send(seat, {{"type","peers"},{"peers",peers},{"rtcReplace",interactive}});
     }
     const auto exchange = [&](unsigned generation) {
         std::array<bool,3> ready{};
@@ -77,8 +81,10 @@ void departure(Notice notice) {
                     auto row = Json::parse(std::get<std::string>(*raw));
                     if (row.value("generation",0u) != generation) continue;
                     if (row.at("type") == "rtc-ready") {
-                        if (!generation && row.value("rtcWait",false) != (count == 2))
+                        if (!generation && row.value("rtcWait",false) != interactive)
                             throw std::runtime_error("unexpected RTC wait advertisement");
+                        if (!generation && row.value("rtcWaitReconnect",false) != (interactive && count == 3))
+                            throw std::runtime_error("unexpected mesh recovery advertisement");
                         ready[seat] = true;
                     }
                     if (row.at("type") == "signal") {
@@ -100,6 +106,81 @@ void departure(Notice notice) {
     };
     exchange(0);
     const Json left{{"type","peer-disconnected"},{"from",1}};
+    if (notice == Notice::Reconnect || notice == Notice::Legacy || resume) {
+        const bool recover = notice != Notice::Legacy;
+        Json replacing{{"type","rtc-replacing"},{"generation",1},{"rtcWait",recover}};
+        if (resume) replacing["rtcWaitReconnect"] = true;
+        for (int seat = 0; seat < count; ++seat) send(seat,replacing);
+        wait([&] {
+            for (int seat = 0; seat < count; ++seat) {
+                rooms[seat].Pump();
+                if (!rooms[seat].Recovering()) return false;
+            }
+            return true;
+        }, "no replacement before signaling loss");
+        for (int seat = 0; seat < count; ++seat) sockets[seat]->close();
+        if (recover) {
+            const auto previous = sockets;
+            wait([&] {
+                for (auto &room : rooms) room.Pump();
+                std::lock_guard lock(endpoints->mutex);
+                for (auto &socket : endpoints->sockets) {
+                    if (!socket->isOpen()) continue;
+                    const auto seat = socket->path().value().at(1)-'0';
+                    if (socket != previous.at(seat)) sockets.at(seat) = socket;
+                }
+                return sockets[0]!=previous[0] && sockets[1]!=previous[1] && sockets[2]!=previous[2];
+            }, "no attempt to recover the missed departure");
+            if (resume) {
+                // The restored socket may replay the frozen generation. A
+                // stale ready barrier cannot reopen it, even after a second.
+                for (int seat = 0; seat < count; ++seat) {
+                    send(seat,replacing);
+                    send(seat,{{"type","rtc-replaced"},{"generation",1}});
+                }
+                const auto until = std::chrono::steady_clock::now() + 1200ms;
+                wait([&] {
+                    for (auto &room : rooms) {
+                        room.Pump();
+                        if (!room.Recovering()) throw std::runtime_error("left incomplete mesh");
+                    }
+                    return std::chrono::steady_clock::now() >= until;
+                }, "mesh wait did not run");
+                replacing["generation"] = 2;
+                for (int seat = 0; seat < count; ++seat) {
+                    send(seat,replacing);
+                    send(seat,{{"type","rtc-replace"},{"generation",2},{"rtcWait",true}});
+                }
+                exchange(2);
+                send(0,{{"type","route-error"},{"error","Room session unavailable"}});
+                wait([&] { rooms[0].Pump(); return rooms[0].Failed(); }, "missed membership loss");
+                if (rooms[0].PeerDisconnected()) throw std::runtime_error("membership loss became departure");
+                return;
+            }
+            send(0,left);
+            // The other two connections get silence and a rejected handoff.
+            sockets[2]->close();
+        }
+        wait([&] {
+            for (int seat = 0; seat < count; ++seat) {
+                rooms[seat].Pump();
+                if (!rooms[seat].Failed()) return false;
+            }
+            return true;
+        }, "unbounded wait after losing signaling");
+        for (int seat = 0; seat < count; ++seat)
+            if (rooms[seat].PeerDisconnected() != (recover && seat == 0))
+                throw std::runtime_error("unconfirmed departure during replacement");
+        if (recover) {
+            send(1,left);
+            rooms[1].Pump();
+            if (rooms[1].PeerDisconnected()) throw std::runtime_error("late departure changed a closed run");
+        }
+        std::lock_guard lock(endpoints->mutex);
+        if (endpoints->sockets.size() != std::size_t(count * (recover ? 2 : 1)))
+            throw std::runtime_error("unexpected reconnect count");
+        return;
+    }
     if (notice == Notice::Retry) {
         // A local setup failure or unusable SDP leaves both players waiting
         // for the next generation, with one failure report from each seat.
@@ -215,6 +296,9 @@ int main() try {
     departure(Notice::Missing);
     departure(Notice::Error);
     departure(Notice::Retry);
+    departure(Notice::Legacy);
+    departure(Notice::Reconnect);
+    departure(Notice::Resume);
     departure(Notice::Delayed);
 #endif
 } catch (const std::exception &error) {

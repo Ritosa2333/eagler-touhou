@@ -40,9 +40,10 @@ export function createNativeRoomPreview(host){
 }
 
 export function createNativeRoom({input,emit,audioLevels}){
-    let player,peer,transport,publisher,canvas,keys,delay,closed=true;
+    let player,peer,transport,publisher,canvas,keys,delay,observeInput,closed=true;
     function stop(){
-        closed=true;keys?.abort();publisher?.stop();peer?.close();player?.stop();canvas?.remove();
+        closed=true;observeInput?.(false);observeInput=undefined;
+        keys?.abort();publisher?.stop();peer?.close();player?.stop();canvas?.remove();
         if(globalThis.__th02PeerTransport===transport?.status)delete globalThis.__th02PeerTransport;
     }
     function fail(error){if(!closed){stop();emit({event:'error',message:error.message});}}
@@ -54,7 +55,8 @@ export function createNativeRoom({input,emit,audioLevels}){
             if(!own(limit,0,6))throw Error('无效的回滚帧数');
             const url=new URL(options.netplayUrl);
             const mixed=url.searchParams.get('pc98Native')==='1';
-            const bridge=mixed?await import('./pc98-web-room.mjs'):null;
+            const bridge=await import('./pc98-web-room.mjs');
+            observeInput=mixed?undefined:bridge.takeRoomWait(options);
             delay=mixed?(options.netplayInputDelay??0):limit?0:3;
             const module=await loadRollbackCore();
             if(closed)return;
@@ -68,7 +70,9 @@ export function createNativeRoom({input,emit,audioLevels}){
                     try{
                         peer.pump?.();
                         if(!peer.ready)return;
-                        clock.frame(performance.now(),peer);
+                        const now=performance.now(),confirmed=peer.confirmedFrame;
+                        clock.frame(now,peer);
+                        observeInput?.(peer.confirmedFrame===confirmed&&peer.waitingForInput,now);
                     }catch(error){fail(error);return;}
                     if(peer.finished){
                         ended=true;publisher?.kick();

@@ -3,9 +3,12 @@
 #include <cstdint>
 #include <string>
 
+union SDL_Event;
+
 namespace th19::native {
 struct FrameSource {
     virtual ~FrameSource() = default;
+    virtual bool handleEvent(const SDL_Event &) = 0;
     virtual bool advance(bool focused) = 0;
     virtual void close() = 0;
 };

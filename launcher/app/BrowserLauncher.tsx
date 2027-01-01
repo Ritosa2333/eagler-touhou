@@ -29,6 +29,7 @@ import {CommunityDialog} from './components/notices/CommunityDialog';
 import {LoadingActivity, LoadingCover} from './ui/loading-activity';
 import {GameInstallPage, GameInstallShortcut, GameInstallSidebarProgress} from './components/launcher/GameInstallProgress';
 import {RequestedGameInstallDialog} from './components/launcher/GameInstallDialog';
+import {CloudSaveRecovery} from './components/launcher/CloudSaveRecovery';
 import {LocalResourceManager} from './components/launcher/LocalResourceManager';
 import {BeautyPackManager} from './components/launcher/BeautyPackManager';
 import {MultiplayerQuickChat} from './components/player/MultiplayerQuickChat';
@@ -373,6 +374,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   const {__eaglerBoot: boot}: LauncherWindow = window;
   const playerOpen = useStoreSelector(session, value => value.playerOpen);
   const installationJob = useStoreSelector(session,value=>value.installationJob);
+  const cloudSync = useStoreSelector(session, () => session.cloudSync);
   const routeUrl = new URL(location.pathname+location.search+location.hash,session.baseUrl).href;
   const releaseNavigation = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
@@ -406,6 +408,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   useLayoutEffect(() => {if (navigation.directoryFormMode) session.directory.restoreFormMode(navigation.directoryFormMode);}, [session, navigation.directoryFormMode]);
   return <><input id="fileInput" type="file" hidden/>{!playerOpen && <GameInstallShortcut downloads={session.downloads} assetUrl={assetUrl} onImport={job => session.requestInstallation(job)}/>}<FullscreenTransient><ServerStatusNote session={session}/><Feedback model={session.feedback}/><StartupError model={session.startupError}/>
     </FullscreenTransient>
+    {cloudSync && <CloudSaveRecovery sync={cloudSync} playerOpen={playerOpen}/>}
     {navigation.infoDialogOpen('gameDataImportDialog') && session.settings.getSnapshot() && <LocalResourceManager session={session}
       job={{game:session.settings.getSnapshot()!.gameId,version:session.settings.getSnapshot()!.gameVersion}}
       onClose={()=>navigation.closeInfoDialog('gameDataImportDialog')}/>}

@@ -103,6 +103,8 @@ struct SoundPlayer
     void SetWebAudioWindowActive(bool active);
     void SetWebAudioBgmTransition(bool active);
     bool PumpWebAudio();
+#else
+    void PumpNativeAudio();
 #endif
 
     SoundData soundBuffers[128];

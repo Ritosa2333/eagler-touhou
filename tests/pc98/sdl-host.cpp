@@ -14,22 +14,32 @@ void Check(bool condition, const char* message) {
 struct DisplayTest : pc98::Game {
     int ticks = 0, draws = 0;
     bool current = false;
+    int changes = 0;
     std::array<std::uint32_t, 4> image{};
     void SetVolumes(int, int) override {}
     void Pointer(int, int, float, float) override {}
     void Cancel() override {}
+    void Fullscreen(bool enabled) override {
+        Check(enabled == (changes == 0), "Wrong F11 transition order");
+        ++changes;
+    }
     bool Advance(const pc98::Input& input, pc98::Audio&) override {
         ++ticks;
+        Check(!input.keys[SDL_SCANCODE_F11], "F11 reached gameplay");
         if (ticks == 2) {
             Check(current, "Missing presentation on surface restore");
             Check(input.keys[SDL_SCANCODE_Z], "Lost a short press");
         }
         if (ticks == 3) {
+            Check(changes == 2, "F11 pair did not enter and leave fullscreen");
             Check(!input.keys[SDL_SCANCODE_Z], "Repeated key pulse");
             return false;
         }
         image.fill(ticks);
         return true;
+    }
+    void Overlay(SDL_Renderer* renderer) override {
+        if (draws == 3) Check(SDL_SyncWindow(SDL_GetRenderWindow(renderer)), "F11 did not settle");
     }
     const void* Pixels(bool restore) override {
         if (restore) {
@@ -47,6 +57,19 @@ struct DisplayTest : pc98::Game {
             }
             event.type = SDL_EVENT_RENDER_DEVICE_RESET;
             Check(SDL_PushEvent(&event), "Cannot simulate device reset");
+        }
+        // Queue both complete shortcuts after the device restore. A redraw
+        // lets us wait for the WM after the pair, never between presses.
+        if (draws == 2) {
+            SDL_Event event{};
+            for (bool down : {true, false, true, false}) {
+                event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+                event.key.scancode = SDL_SCANCODE_F11;
+                event.key.down = down;
+                Check(SDL_PushEvent(&event), "Cannot queue F11");
+            }
+            event.type = SDL_EVENT_WINDOW_EXPOSED;
+            Check(SDL_PushEvent(&event), "Cannot request a redraw");
         }
         return image.data();
     }

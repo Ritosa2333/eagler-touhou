@@ -133,6 +133,21 @@ test('direct lost capture releases once and hidden surface creates no movement',
   assert.equal(f.sent.filter(x => x.type === 'up').length, 1); f.sent.length = 0;
   f.elements.directSurface.hidden = true; f.pointer('directSurface', 'pointerdown'); assert.deepEqual(f.sent, []);
 });
+test('TH02 iOS ignores a cancellation from a retired gesture while a new contact is held', () => {
+  const f = fixture({game: 'th02', ios: true});
+  const old = {identifier: 7, clientX: 210, clientY: 320};
+  const current = {...old, identifier: 8};
+  const send = (type, ...contacts) => f.iosEvent('directSurface', type, contacts);
+  send('touchstart', old);
+  f.touch.cancelPointers();
+  f.sent.length = 0;
+  send('touchstart', current);
+  send('touchcancel', old);
+  send('touchmove', {...current, clientX: 220});
+  send('touchcancel', current);
+  send('touchend', current);
+  assert.deepEqual(f.sent.map(x => x.type ?? x.command), ['down', 'move', 'touch-cancel']);
+});
 test('TH02 cancelled contacts do not complete a menu tap', () => {
   const f = fixture({game: 'th02'});
   f.pointer('directSurface', 'pointerdown'); f.pointer('directSurface', 'pointercancel');
@@ -181,7 +196,7 @@ test.each(contactGames)('%s resize retires the whole old gesture before the next
   assert.equal(f.sent.at(-1).command, 'touch-cancel');
   assert.equal('id' in f.sent.at(-1), false);
 });
-test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH20 %s cancels only an owned gesture and permits the next tap', reason => {
+test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH20 %s ends only the interrupted zoom and gameplay contact', reason => {
   const ios = reason === 'touchcancel', f = fixture({game: 'th20', ios});
   const send = (type, id) => {
     if (ios) f.iosEvent('directSurface', type, [{identifier: id, clientX: 210, clientY: 320}]);
@@ -194,12 +209,14 @@ test.each(['pointercancel', 'lostpointercapture', 'touchcancel'])('TH20 %s cance
   send(down, 2);
   send(reason, 2);
   send(up, 2);
+  send(ios ? 'touchmove' : 'pointermove', 1);
   send(up, 1);
   send(down, 2);
   send(up, 2);
-  assert.deepEqual(f.zoomCalls, [['down', 1], ['down', 2], ['up', 1], ['up', 2], ['down', 2], ['up', 2]]);
+  assert.deepEqual(f.zoomCalls, [['down', 1], ['down', 2], ['up', 2], ['move', 1], ['up', 1], ['down', 2], ['up', 2]]);
   assert.deepEqual(f.sent.map(x => [x.type ?? x.command, x.id]), [
-    ['down', -1000000], ['down', -1000001], ['touch-cancel', undefined],
+    ['down', -1000000], ['down', -1000001], ['touch-cancel', -1000001],
+    ['move', -1000000], ['up', -1000000],
     ['down', -1000002], ['up', -1000002],
   ]);
 });
@@ -501,4 +518,24 @@ test('TH14 interrupted drag retires without a final confirmation release',()=>{
  const f=fixture({game:'th14'});f.pointer('directSurface','pointerdown');f.pointer('directSurface','pointermove',{clientX:250});f.pointer('directSurface','pointercancel');
  const messages=keepTh14CancelCase('drag-cancel',f);
  assert.deepEqual(messages.map(m=>[m.command,m.type]),[['direct-touch','down'],['direct-touch','move'],['touch-cancel',undefined]]);
+});
+
+for (const game of ['th11', 'th12'])
+test.each(['pointercancel','lostpointercapture','touchcancel'])(game + ' %s cannot arm a second tap or release the drag', reason => {
+  const ios = reason === 'touchcancel', f = fixture({game, ios});
+  const send = (type, id) => {
+    if (ios) f.iosEvent('directSurface', type, [{identifier: id, clientX: 130, clientY: 200}]);
+    else f.pointer('directSurface', type, {pointerId: id});
+  };
+  const down = ios ? 'touchstart' : 'pointerdown', up = ios ? 'touchend' : 'pointerup';
+  send(down, 1); send(down, 2); send(reason, 2); send(up, 2);
+  send(ios ? 'touchmove' : 'pointermove', 1);
+  send(down, 2); send(up, 2);
+  f.elements.frame.getBoundingClientRect = () => ({left: 30, top: 60, width: 550, height: 300});
+  env.window.dispatchEvent(new env.window.Event('resize'));
+  send(up, 1);
+  assert.deepEqual(f.sent.map(m => [m.type ?? m.command, m.id]), [
+    ['down', -1000000], ['down', -1000001], ['touch-cancel', -1000001],
+    ['move', -1000000], ['down', -1000002], ['up', -1000002], ['touch-cancel', undefined],
+  ]);
 });

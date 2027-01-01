@@ -60,11 +60,22 @@ node scripts/verify-runtime-release.mjs /path/to/unpacked-runtime-release
 | `configure`、`resources` | 交接语言、音乐、资源和启动选项。游戏应读取已选内容 |
 | `prepare-room` 返回 `presented: true` | 支持房间预览的程序已呈现原生菜单 |
 | `launch` 后的 `first-frame` | 本次启动已呈现首帧。核对相应的 `launchSerial` |
+| `runtime-info.netplayInputWaiting` | 玩家缺输入时发 `true`，恢复时发 `false`。两次通知都带本次启动的 `launchSerial`。未带序号、来自上一局或来自观众的通知不能改变等待提示 |
+| `runtime-info` 中的战报 | 声明 `ready.matchLaunchSerial` 的程序要回传产生战报的 `launchSerial`。同一文档开下一局时，上一局的通知不能用当前局号提交。旧程序可省略该字段 |
+| `exit` | 不带序号表示实例已退出。若带 `launchSerial`，只处理当前仍在运行的这次启动 |
 | `return-room` | 支持回房的程序结束本局，释放临时输入，确认菜单重新呈现。玩家明确退局时携带 `leaveRun: true` 和当前 `launchSerial`，程序核对后只通知本局对端一次。重开、观战退出和正常结算不发退局通知 |
 
 退出全屏只改变布局，原游戏和播放位置继续保留。退出旁观、换席位和退出房间各自改变不同的状态。用[房间会话](../../launcher/app/session/room-session.ts)核对谁还持有连接、显示表面与输入。超时恢复读取 `RuntimeWaitTimeoutError.waitKind`，判断失败的是初始化还是首帧。翻译后的错误文本只用于显示。
 
 #### 等待隐藏的参战页
+
+th01 至 th04、th06、th07、th128 和 th19 由启动器显示等待提示。房间声明支持 `runAbandon` 后，启动器给 th01 至 th04 和 th19 玩家本局的 `launch` 附上 `netplayWaitOnInputLoss: true`。PC-98 的纯网页房和原生混合房都用这项授权。前者由网页游戏计时，后者由共用会话计时。PC-98 程序能预览菜单，退出时仍需保存并关闭原文档。只有声明 `ready.roomReturn` 的程序才接收 `return-room`。
+
+th19 只在开战后等待。锁步缺少当前输入，或回滚已不能预测下一步，持续 15 秒才显示提示。心跳和更晚的输入都不能补齐缺帧。选角、旁观和旧房间沿用原超时规则。已确认退出的玩家如果先收到本局的 `room-menu`，启动器保留原局并继续等回执。收到匹配回执后直接复用已显示的菜单，只报告一次回房。
+
+等待期间，从提示条或设置菜单退出都要先说明对全队的影响，默认继续等待。输入恢复时收起尚未确认的对话框。明确确认后，[请求和回执](relay-protocol.md)使用房间实例和房间局号，后者可能与 `launchSerial` 不同。通知丢失时重试同一请求，不能因超时就判定已退出。
+
+若对局连接先关闭，房间可能先回到准备阶段。核对同房同局的 `abandonedBy`。原发起席保留回执重试，连续失败后仍可再次确认。其他玩家和重连观众可按该名单回房。进入下一局即停止旧请求。
 
 从仓库根目录运行 `node --test common/tests/browser-peer-*.test.mjs`，检查[输入等待](../design/netplay.md)与接收队列。实际浏览器另测以下步骤。
 

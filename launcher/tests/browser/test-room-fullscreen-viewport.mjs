@@ -95,6 +95,10 @@ try {
       const canvas=window.retainedDocument.querySelector('canvas');canvas.getContext('2d').fillRect(0,0,640,480);window.retainedCanvas=canvas;
     });
     for(let cycle=0;cycle<3;cycle++) {
+      if (inlineTouch) assert(await page.$eval('.room-workspace-fullscreen', button => {
+        const rect = button.getBoundingClientRect();
+        return document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)?.closest('button') === button;
+      }), `inline fullscreen control is tappable without scrolling at ${width}×${height}`);
       await page.click('.room-workspace-fullscreen');
       await page.waitForFunction(()=>!!document.fullscreenElement&&!document.querySelector('#player').classList.contains('room-workspace'));
       if (playing) assert.equal(await touchControlsHidden(), false, 'fullscreen exposes the gameplay touch controls');

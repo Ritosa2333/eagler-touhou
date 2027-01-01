@@ -205,7 +205,7 @@ void pump_events() {
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_GAMEPAD_ADDED) add_pad(event.gdevice.which);
         else if (event.type == SDL_EVENT_GAMEPAD_REMOVED) remove_pad(event.gdevice.which);
-        else if (event.type == SDL_EVENT_FINGER_CANCELED) { gestures.cancel_transient(); }
+        else if (event.type == SDL_EVENT_FINGER_CANCELED) gestures.cancel_pointer(int(event.tfinger.fingerID));
         else if (event.type == SDL_EVENT_FINGER_DOWN || event.type == SDL_EVENT_FINGER_MOTION || event.type == SDL_EVENT_FINGER_UP) {
             const auto type = event.type == SDL_EVENT_FINGER_DOWN ? 0 : event.type == SDL_EVENT_FINGER_MOTION ? 1 : 2;
             const auto state = touch_state();
@@ -360,6 +360,10 @@ __attribute__((export_name("sdl_keys_clear"))) void sdl_keys_clear() {
     th20::source::input::gestures.reset();
 }
 __attribute__((export_name("sdl_touch"))) void sdl_touch(std::uint32_t type, std::int32_t id, float x, float y) {
+    if (type == 3) {
+        th20::source::input::gestures.cancel_pointer(id);
+        return;
+    }
     const auto state = th20::source::input::touch_state();
     if (state.context != 3)
         th20::source::input::gestures.pointer(int(type), id, x, y, SDL_GetTicks(), state, false);

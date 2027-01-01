@@ -32,8 +32,47 @@ export async function inspectExternalMemory(module,{scope,patch}={}){
   return {memoryHash:(hash>>>0).toString(16).padStart(8,'0'),memorySha256,memoryBytes:bytes.length,...(scope?{memoryScope:scope}:{})};
 }
 
+// TH04 runs at 526315/9328 Hz. Only the sleep after a completed player
+// update waits for a host slot. Intermediate JSPI sleeps consume the actual
+// requested guest time, not wall time spent stalled in the browser.
+function createPlayerPacing(clock,playerFrame){
+  const period=1000*9328/526315;
+  let lastFrame=0,deadline=null,waiting=false,requested=0,advanced=0;
+  return {
+    offset:0,
+    schedule(ms,ordinary){
+      const frame=playerFrame();
+      const completed=frame&&frame!==lastFrame;
+      lastFrame=frame;
+      if(ordinary&&frame&&clock.speed===1&&ms>0&&ms<=period){
+        requested=ms;
+        if(completed){
+          if(deadline===null){clock.setPaused(true);deadline=realNow()+period;}
+          waiting=true;
+          return Math.max(0,deadline-realNow());
+        }
+        // A menu or scene change can stop emitting player updates. Never
+        // spend more than one guest period waiting for the next signal.
+        if(deadline!==null&&advanced+ms<=Math.ceil(period))return null;
+      }
+      if(deadline!==null){clock.setPaused(false);deadline=null;}
+    },
+    resume(){
+      if(deadline===null)return;
+      if(waiting){
+        const late=realNow()-deadline;
+        if(late< -1e-7)return -late;
+        deadline+=(Math.floor((late+1e-7)/period)+1)*period;
+        waiting=false;advanced=0;
+      }
+      advanced+=requested;
+      this.offset+=requested;
+    },
+  };
+}
+
 export function createExternalReplayHost({mode,clocks,events=[],endBoundary,endReason='sleep',endPhase='after-input',timeline,boundaryMode='sleep',onChunk=()=>{},onEnd=()=>{},onError=()=>{},
-  onRecordingError=onError,applyInput=()=>{},inspect,observe,maxClockBytes=512*1024*1024,clock,onBoundary=()=>{},shouldHold,shouldFastForward=()=>false}={}){
+  onRecordingError=onError,applyInput=()=>{},inspect,observe,maxClockBytes=512*1024*1024,clock,playerFrame,onBoundary=()=>{},shouldHold,shouldFastForward=()=>false}={}){
   if(!['record','playback'].includes(mode)||!['sleep','clock'].includes(boundaryMode))throw Error('无效的单人 Replay 主机配置');
   let module=null,boundary=0,count=0,eventCursor=0,queued=[],buffer=new Uint8Array(CLOCK_BYTES*CLOCK_CHUNK),used=0;
   let stopped=false,ending=false,held=false,wake=null,timer=null,lastWake=0,recording=mode==='record',finished=false,extraClockReads=0,detached=false;
@@ -42,6 +81,7 @@ export function createExternalReplayHost({mode,clocks,events=[],endBoundary,endR
   const skipRanges=[];
   const source=clocks?new DataView(clocks.buffer,clocks.byteOffset,clocks.byteLength):null;
   const started=realNow();
+  const pace=mode==='record'&&playerFrame?createPlayerPacing(clock,playerFrame):null;
   function releaseSeal(){if(sealedHold){sealedHold=false;held=false;if(wake)timer=setTimeout(resume,0);}}
   function disable(error){if(!recording)return;recording=false;ending=false;used=0;releaseSeal();try{onRecordingError?.(error);}catch{}}
   function emit(value){try{onChunk(value);}catch(error){disable(error);}}
@@ -82,6 +122,7 @@ export function createExternalReplayHost({mode,clocks,events=[],endBoundary,endR
     let value;
     if(mode==='record'){
       value=kind===1?(clock?clock.now():realPerformance.now()):(clock?clock.date():RealDate.now());
+      if(pace)value+=pace.offset;
       if(recording){
         if((count+1)*CLOCK_BYTES>maxClockBytes)disable(Error('Replay 时钟超过容量，录像停止；游戏继续'));
         else{const view=new DataView(buffer.buffer);view.setUint8(used,kind);view.setFloat64(used+1,value,true);used+=CLOCK_BYTES;if(used===buffer.length)flush();}
@@ -133,6 +174,8 @@ export function createExternalReplayHost({mode,clocks,events=[],endBoundary,endR
       if(held){if(ending)finish(boundaryMode,'before-input');return;}
       if(detached){const next=wake;wake=null;next();return;}
       if(mode==='playback'&&seekBoundary!==null&&boundary>=seekBoundary){seekBoundary=null;held=true;return;}
+      const early=pace?.resume();
+      if(early>0){timer=setTimeout(resume,early);return;}
       onBoundary();
       // Seal before input delivery: a queued continue/confirmation belongs to
       // the live game after this run, never to its replay.
@@ -182,7 +225,11 @@ export function createExternalReplayHost({mode,clocks,events=[],endBoundary,endR
             boundary++;wake=resolve;
             // Consume the unchanged tape during skips. Yield regularly so
             // browser pause/stop controls remain responsive.
-            if(isFast()&&realNow()-fastYield<8)queueMicrotask(resume);
+            const wait=pace?.schedule(ms,nonSkippable&&!isFast());
+            if(wait!==undefined) {
+              if(wait===null)queueMicrotask(resume);
+              else timer=setTimeout(resume,wait);
+            }else if(isFast()&&realNow()-fastYield<8)queueMicrotask(resume);
             else{fastYield=realNow();timer=setTimeout(resume,isFast()?0:nonSkippable?Math.max(0,ms)/((clock?.speed||1)*(mode==='playback'?playbackRate||1:1)):0);}
           });
           lastWake=now;module.last_wakeup=now;module.nativeBurstStarted=realNow();

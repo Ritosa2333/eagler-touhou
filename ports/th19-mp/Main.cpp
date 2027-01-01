@@ -1,4 +1,5 @@
 #include "NativeHost.hpp"
+#include "Renderer.hpp"
 #include "Versus.hpp"
 #include "Replay.hpp"
 #include "OrderedOutput.hpp"
@@ -7,10 +8,12 @@
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL.h>
 #include <eagler/input/LauncherGamepad.hpp>
+#include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/io/NativeRuntime.hpp>
 #include <eagler/netplay/NativeRoomSocket.hpp>
 #include <eagler/netplay/RoomHost.hpp>
+#include <eagler/overlay/RoomChat.hpp>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -22,6 +25,7 @@ namespace th19::native {
 namespace {
 using Json = nlohmann::json;
 using Host = eagler::netplay::RoomHost;
+namespace hud = eagler::overlay;
 extern "C" void th19_touch_side(Word);
 extern "C" std::uintptr_t th19_touch_sample(Word);
 Input sample(Word side) {
@@ -63,7 +67,8 @@ class Room final : public FrameSource {
     std::unique_ptr<Versus> players;
     std::unique_ptr<Observer> observer;
     std::deque<Packet> pending;
-    Uint64 received = 0;
+    RoomWait wait;
+    bool showingWait = false;
     bool publishing = false;
     Word reported = 0;
 
@@ -117,7 +122,7 @@ class Room final : public FrameSource {
         }
     }
     void start() {
-        received = SDL_GetTicks();
+        wait.received = SDL_GetTicks();
         host = std::make_unique<Host>("th19mp", setup.launch.relay, setup.launch.client, setup.launch.run);
         if (setup.launch.spectator) {
             observer = std::make_unique<Observer>(setup.match);
@@ -151,6 +156,47 @@ class Room final : public FrameSource {
             }
         }
     }
+    void dismissWait() {
+        if (!showingWait)
+            return;
+        showingWait = false;
+        hud::DetachRoomChat();
+        // The menu used mapped gameplay buttons. Require release on both
+        // physical devices so its final choice cannot fire on the next tick.
+        eagler::input::Keyboard().CaptureTextInput(SDL_GetKeyboardState(nullptr));
+        eagler::input::Gamepads().CaptureMenu(true);
+        eagler::input::Gamepads().CaptureMenu(false);
+        eagler::touch::Cancel();
+        th19_touch_cancel();
+    }
+    static void repaint(touhou::sdl::Renderer::Overlay overlay) {
+        auto *renderer = touhou::sdl::current();
+        if (!renderer || !renderer->repaint(overlay))
+            throw std::runtime_error("TH19 could not repaint the game window");
+    }
+    void displayWait(bool advanced) {
+        const bool battle = players->phase() == Versus::Phase::Battle;
+        if (!battle || !wait.waiting(players->confirmed(), advanced, SDL_GetTicks())) {
+            if (showingWait) {
+                dismissWait();
+                // A correction can confirm one predicted frame but still
+                // block the next step. Remove the old question on screen too.
+                if (battle && !advanced)
+                    repaint(nullptr);
+            }
+            return;
+        }
+        if (!showingWait) {
+            hud::AttachNativeRoomChat(*host, host_path("/unifont.otf"), hud::RoomChatLayout::Versus);
+            hud::SetWaitingForPeer(true);
+            showingWait = true;
+            eagler::touch::Cancel();
+            th19_touch_cancel();
+        }
+        repaint(hud::DrawRoomHud);
+        if (!hud::RoomHudReady().value_or(false))
+            throw std::runtime_error("TH19 could not initialize the waiting display");
+    }
     bool watch() {
         host->Pump(relay->IsOpen());
         for (int i = 0; i < 256; ++i) {
@@ -162,7 +208,7 @@ class Room final : public FrameSource {
                 throw std::runtime_error("Invalid TH19 spectator message");
             const auto *p = reinterpret_cast<const std::uint8_t *>(binary->data());
             observer->receive(Packet(p, p + binary->size()));
-            received = SDL_GetTicks();
+            wait.received = SDL_GetTicks();
         }
         if (relay->IsClosed() && observer->frame() == observer->received())
             return false;
@@ -177,25 +223,45 @@ class Room final : public FrameSource {
 
   public:
     Room(const Json &request, const std::string &generation) : setup(request, generation) {}
+    bool handleEvent(const SDL_Event &event) override {
+        return showingWait && hud::HandleRoomChatEvent(event);
+    }
     bool advance(bool focused) override {
         if (!host)
             start();
         const bool battle = players && players->phase() == Versus::Phase::Battle;
-        if (SDL_GetTicks() - received > (battle ? 30000u : 180000u))
+        if (wait.expired(battle, SDL_GetTicks()))
             throw std::runtime_error("TH19 peer timed out");
         if (observer)
             return watch();
         if (!output.pump())
             return false;
-        host->Pump(output.ready());
-        if (!output.ready())
+        const bool ready = output.ready();
+        host->Pump(ready);
+        // The handoff can arrive after the first game frames. Once granted,
+        // a temporary lobby outage must not reinstate the packet deadline.
+        if (battle && !wait.managed && host->CanAbandon(setup.launch.run))
+            wait.managed = true;
+        if (showingWait) {
+            constexpr hud::RoomMenuBindings menu{16, 32, 64, 128, 1, 2 | 1024};
+            const auto keys = focused && !hud::RoomChatCapturesKeyboard() ? sample(setup.launch.seat).keys : 0;
+            hud::FilterRoomMenuInput(keys, menu);
+            if (hud::TakeRoomReturnRequest())
+                return false;
+        } else if (host->PollAbandon(false).value_or(false)) {
+            return false;
+        }
+        if (!ready) {
+            displayWait(false);
             return true;
+        }
         Packet packet;
         for (int i = 0; i < 256 && output.transport.Poll(&packet); ++i) {
             players->receive(packet);
-            received = SDL_GetTicks();
+            wait.received = SDL_GetTicks();
         }
-        players->step(focused ? sample(setup.launch.seat) : Input{});
+        const bool advanced = players->step(focused && !showingWait ? sample(setup.launch.seat) : Input{});
+        displayWait(advanced);
         progress(players->confirmed());
         if (auto report = setup.takeStats(players->stats(), host->OwnsRoom()); !report.is_null())
             host->Connection()->Send(std::move(report));
@@ -203,6 +269,7 @@ class Room final : public FrameSource {
         return players->phase() != Versus::Phase::Complete;
     }
     void close() override {
+        dismissWait();
         players.reset();
         observer.reset();
         output.transport.Shutdown();

@@ -1,9 +1,8 @@
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import createModule from './th09.mjs';
-import {createRoomHudBridge} from './room-hud-bridge.mjs';
+import {bindWebGLPresentation} from './webgl-presentation.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
 import {scanCodes} from './keyboard.mjs';
-import {SharedNetplay} from './shared-netplay.mjs';
 import {exportReplayName,importReplayName} from './motion-replay.mjs';
 import {loadTemporarySave,roomSaveBackend,soloSaveBackend} from './save-sync.mjs';
 import {createAutoReplay} from './auto-replay.mjs';
@@ -65,8 +64,28 @@ function acceptsTouch(){
  return initializedReady&&!!core&&(launched&&launchSettled||roomPreview&&options.netplayMode!=='lan')&&!stopPending&&!stopping&&!retired&&!configApplying&&!document.hidden&&!networkOverlayPending&&!!options.touchEnabled&&!options.netplaySpectator&&!netplay?.spectator&&!options.replayViewer;
 }
 function receiveLifetime(){return stopPending||stopping||retired||!ownsDocument()?-1:lifetime;}
+const graphicsError='图形环境失效，请退出后重新开始。';
+let graphicsReady=false,graphicsFailed=false;
+function loseGraphics(){
+ if(graphicsFailed||retired||!ownsDocument())return;
+ graphicsFailed=true;
+ // Stopping invalidates the native loop epoch. A pause alone can be undone
+ // by visibility or transport recovery while the old GPU resources are gone.
+ fatal(Error(graphicsError));
+ core?._th09_loop_stop();
+ replayPlayer?.close();roomHud?.close();netplay?.close(false);
+}
+function currentGraphics(){
+ // SDL owns the first getContext call and its attributes.
+ if(graphicsReady&&!graphicsFailed&&!presentation.confirmed())loseGraphics();
+ return !graphicsFailed;
+}
+function requireGraphics(){
+ if(!currentGraphics())throw new SupersededRuntimeCommand(graphicsError);
+}
 function assertLifetime(value,owner=core){
  if(!ownsDocument()){if(!retired)revokeLifetime(true);throw new SupersededRuntimeCommand('Runtime document was replaced');}
+ requireGraphics();
  if(value<0||value!==lifetime||owner!==core||stopPending||stopping||retired)throw new SupersededRuntimeCommand('Runtime operation was superseded');
 }
 function touchPolicy(value){
@@ -81,21 +100,25 @@ function presentations(){
 // An idle callback, a blocked network tick or a timer can finish without
 // presenting a picture. Wait for the renderer to submit the new title.
 async function presentRoomTitle(){
+ requireGraphics();
  const owner=core,token=lifetime,before=presentations();
  core._th09_loop_start();
  do{
   await new Promise(requestAnimationFrame);
+  requireGraphics();
   if(!ownsDocument()||retired||token!==lifetime||core!==owner||!roomPreview)
    throw new SupersededRuntimeCommand('Room title presentation was superseded');
  }while(presentations()===before);
  return {presented:true};
 }
 function notifyDeparture(){
- if(launched&&!roomPreview&&!stopPending&&!retired&&ownsDocument()&&netplay?.active&&
+ if(launched&&!roomPreview&&!stopPending&&!retired&&ownsDocument()&&currentGraphics()&&netplay?.active&&
     !netplay.finished&&!netplay.spectator&&!netplay.disconnected)
   globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
 }
 function returnToRoom(saveBeforeReturn=false){
+ requireGraphics();
+ if(retired||!ownsDocument())throw new SupersededRuntimeCommand('Room return was superseded');
  if(!returningToRoom)returningToRoom=restoreRoomTitle(saveBeforeReturn).finally(()=>{returningToRoom=null;});
  return returningToRoom;
 }
@@ -105,6 +128,7 @@ async function restoreRoomTitle(saveBeforeReturn){
  roomPreview=true;clearKeyboard();core._th09_loop_stop();
  if(saveBeforeReturn)await save();
  await netplay?.finishSpectatorOutput();
+ requireGraphics();
  if(retired||!ownsDocument())throw new SupersededRuntimeCommand('Room return was superseded');
  netplay?.close(false);netplay=null;
  if(!core._th09_room_return())throw Error(err());
@@ -131,7 +155,7 @@ const err=()=>{const a=core.HEAPU8.subarray(core._th09_error());return new TextD
 const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:()=>acceptsKeyboard(),reset:clearKeyboard,localProfile:'th09-local',profile:()=>{const n=core?._th09_keyboard_profile?.()??2;return n===5?'th09-local':n===3?'th09-left':n===4?'th09-right':'standard';},},accept:code=>!!scanCodes[code],send:(code,down)=>core?._th09_key(scanCodes[code],+down)});
 function clearKeyboard(){keyboard.clear();core?._th09_keys_clear();}
 function acceptsKeyboard(){return (launched||roomPreview&&options.netplayMode!=='lan')&&!stopping&&!stopPending&&!retired&&!document.hidden&&!networkOverlayPending&&!options.netplaySpectator&&!netplay?.spectator&&!options.replayViewer;}
-const fatal=e=>{revokeLifetime(true);const message=e?.message||String(e);$('#error').textContent=message;clearKeyboard();core?._th09_loop_pause(1);emit('error',{error:message});};
+const fatal=e=>{if(e instanceof SupersededRuntimeCommand||!ownsDocument())return;revokeLifetime(true);const message=e?.message||String(e);$('#error').textContent=message;clearKeyboard();core?._th09_loop_pause(1);emit('error',{error:message});};
 function sync(populate=false){
  if(temporarySave)return Promise.resolve();
  const current=chain.then(()=>new Promise((resolve,reject)=>
@@ -195,14 +219,14 @@ async function installRuntimePack(pack){
  }
 }
 async function save(){if(launched&&!netplay?.spectator&&!core._th09_save_snapshot())throw Error('保存失败');await sync();}
-let roomHud;
+let roomHud,roomDriver;
 async function stop(){
  if(stopping)return;
  stopping=true;
  try{
-  if(roomOwned&&!options.replayViewer){
+  if(roomOwned&&!options.replayViewer&&!retired){
    await returnToRoom(true);
-   emit('room-menu');
+   if(!retired&&ownsDocument()&&currentGraphics())emit('room-menu');
    return;
   }
   roomHud?.close();revokeLifetime();clearKeyboard();networkOverlayPending=false;
@@ -213,29 +237,33 @@ async function stop(){
   emit('exit',{code:0,status:'success'});
  }finally{stopping=false;}
 }
-function openNetwork(){if(!launched||options.netplayMode==='lan'||!status().title[1]||networkOverlayPending)return;networkOverlayPending=true;neutralTouch();core._th09_loop_pause(1);emit('network-request');}
+function openNetwork(){if(retired||!ownsDocument()||!currentGraphics()||!launched||options.netplayMode==='lan'||!status().title[1]||networkOverlayPending)return;networkOverlayPending=true;neutralTouch();core._th09_loop_pause(1);emit('network-request');}
 let titleInitialized=false,roomPreview=false,roomPeerWarmed=false;
 function warmRoomPeerConnection(){
  if(roomPeerWarmed||options.netplaySpectator||typeof RTCPeerConnection!=='function')return;
  try{new RTCPeerConnection().close();roomPeerWarmed=true;}catch{}
 }
 async function initializeTitle(receivedLifetime){
- if(titleInitialized)return;
  const owner=core;assertLifetime(receivedLifetime,owner);
+ if(titleInitialized)return;
  clearKeyboard();
  if(!core.FS.analyzePath('/fonts/msgothic.ttc').exists&&core.FS.analyzePath('/msgothic.ttc').exists)core.FS.symlink('/msgothic.ttc','/fonts/msgothic.ttc');
  const build=await(await fetch('./version.json')).json();assertLifetime(receivedLifetime,owner);
  await installStartupBranding(core,{theme:{ink:'#ffe4ee',shadow:'#492339'},builtAt:build.builtAt});assertLifetime(receivedLifetime,owner);
  if(!core._th09_prepare_loading())throw Error(err());
+ graphicsReady=true;requireGraphics();
  core._th09_music_enabled(+music);
  await new Promise(requestAnimationFrame);assertLifetime(receivedLifetime,owner);
  await new Promise(requestAnimationFrame);assertLifetime(receivedLifetime,owner);
- if(!core._th09_game_open(runtimeVariant==='multiplayer'?0:Date.now()&65535))throw Error(err());titleInitialized=true;
+ const opened=core._th09_game_open(runtimeVariant==='multiplayer'?0:Date.now()&65535);
+ requireGraphics();
+ if(!opened)throw Error(err());
+ titleInitialized=true;
  motionOption=undefined;applyMotion();
  window.__th09Runtime={core,status,save,command};
 }
 async function resetReplayTitle(receivedLifetime){
- replayPlayer?.close();replayPlayer=null;titleInitialized=false;
+ replayPlayer?.close();replayPlayer=null;titleInitialized=false;graphicsReady=false;
  core._th09_game_close();
  await initializeTitle(receivedLifetime);
  apply();
@@ -286,7 +314,7 @@ case 'touch-controls':{
 }
 case 'prepare-room':{
  if(runtimeVariant!=='multiplayer'||launched)throw Error('Invalid room preview owner');
- await initializeTitle(receivedLifetime);
+ await initializeTitle(receivedLifetime);assertLifetime(receivedLifetime);
  if(!core._th09_room_preview(1))throw Error(err());
  roomOwned=true;roomPreview=true;$('#loading').textContent='';
  await presentRoomTitle();assertLifetime(receivedLifetime,core);
@@ -299,12 +327,12 @@ case 'launch':{
  launchSerial=Number(m.launchSerial)||0;launchSettled=false;
  const startupImageAt=performance.now()-(roomPreview?2000:0);performance.mark('eagler-startup-image');
  if(roomPreview){core._th09_loop_stop();if(!core._th09_room_preview(0))throw Error(err());}
- await initializeTitle(receivedLifetime);roomPreview=false;
+ await initializeTitle(receivedLifetime);assertLifetime(receivedLifetime,owner);roomPreview=false;
 
  // The native driver applies this policy only during active rollback battles.
  // Room navigation and URL parameters do not control reconciliation timing.
  const recoveryAfterPresent=options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer;
- if(typeof core._th09_rollback_recovery_mode==='function'&&!core._th09_rollback_recovery_mode(+recoveryAfterPresent))throw Error('重算时机设置失败');
+ if(roomDriver&&typeof core._th09_rollback_recovery_mode==='function'&&!core._th09_rollback_recovery_mode(+recoveryAfterPresent))throw Error('重算时机设置失败');
  if(options.replayPath!==undefined){
   if(options.netplayMode==='lan')throw Error('不能在联机对战中打开录像');
   const selected=path(options.replayPath);if(!selected.startsWith('replay/'))throw Error('录像路径无效');
@@ -315,12 +343,17 @@ case 'launch':{
  }
  await new Promise(resolve=>setTimeout(resolve,Math.max(0,2000-(performance.now()-startupImageAt))));assertLifetime(receivedLifetime,owner);
  performance.mark('eagler-startup-menu-ready');launched=true;apply();first=false;launchPresentations=presentations();
- netplay=options.netplayMode==='lan'?new SharedNetplay(core,{
+ const matchSerial=launchSerial;
+ netplay=options.netplayMode==='lan'?new roomDriver.SharedNetplay(core,{
   onStatus:t=>emit('notice',{message:t}),onTiming:timing=>emit('runtime-info',{netplayTiming:timing}),
-  onMatch:th09Match=>emit('runtime-info',{th09Match}),
-  onClose:reason=>{if(receivedLifetime!==lifetime||owner!==core||retired||roomPreview)return;revokeLifetime();if(reason)emit('notice',{message:reason});queueMicrotask(()=>void stop().catch(fatal));},
+  onMatch:th09Match=>emit('runtime-info',{th09Match,...(matchSerial?{launchSerial:matchSerial}:{})}),
+  onClose:reason=>{
+   if(receivedLifetime!==lifetime||owner!==core||retired||roomPreview||!ownsDocument()||!currentGraphics())return;
+   revokeLifetime();if(reason)emit('notice',{message:reason});
+   queueMicrotask(()=>{if(!retired&&ownsDocument()&&currentGraphics())void stop().catch(fatal);});
+  },
   onResult:()=>emit('notice',{message:'对局结束，可在游戏内保存 Replay'})}):null;
- $('#loading').textContent='';core._th09_loop_start();if(netplay){core._th09_loop_pause(1);await netplay.connect(options);}
+ $('#loading').textContent='';core._th09_loop_start();if(netplay){core._th09_loop_pause(1);await netplay.connect(options,()=>assertLifetime(receivedLifetime,owner));}
  assertLifetime(receivedLifetime,owner);launchSettled=true;
  window.__th09Runtime={core,netplay,status,save,command,recoveryPhase:recoveryAfterPresent?'after-present':'before-present'};emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,version:'2026.09.20-fix'});
  return {};
@@ -368,7 +401,7 @@ case 'return-room':
   throw new SupersededRuntimeCommand('This match is no longer active');
  if(m.leaveRun===true)notifyDeparture();
  return returnToRoom(m.leaveRun===true);
-case 'network-cancel':networkOverlayPending=false;clearKeyboard();neutralTouch();core._th09_loop_pause(+document.hidden);canvas.focus();return {};
+case 'network-cancel':assertLifetime(receivedLifetime);networkOverlayPending=false;clearKeyboard();neutralTouch();core._th09_loop_pause(+document.hidden);canvas.focus();return {};
 default:throw Error('不支持的操作：'+m.command);}}
 async function dispatchCommand(m,receivedLifetime=receiveLifetime(),waitForInitialized=false){
  try{if(waitForInitialized)await initialized;const result=await command(m,receivedLifetime);if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:true,...result},location.origin);}
@@ -403,7 +436,15 @@ function backgroundSaveError(error){
  fatal(error);
 }
 function saveOnHide(){void save().catch(backgroundSaveError);}
-document.addEventListener('visibilitychange',()=>{if(launched||roomPreview){clearKeyboard();neutralTouch();core._th09_loop_pause(+(document.hidden||networkOverlayPending||(!roomPreview&&options.netplayMode==='lan'&&(netplay?.recovering||netplay?.disconnected||(!netplay?.active&&!netplay?.finished)))));if(document.hidden)saveOnHide();}});
+document.addEventListener('visibilitychange',()=>{
+ if(!(launched||roomPreview)||!ownsDocument())return;
+ if(!retired&&currentGraphics()){
+  clearKeyboard();neutralTouch();
+  const waiting=!roomPreview&&options.netplayMode==='lan'&&(netplay?.recovering||netplay?.disconnected||(!netplay?.active&&!netplay?.finished));
+  core._th09_loop_pause(+(document.hidden||networkOverlayPending||waiting));
+ }
+ if(document.hidden)saveOnHide();
+});
 window.addEventListener('blur',()=>{clearKeyboard();neutralTouch();});
 // Ordinary Android/iOS Launcher touch uses the parent owner. Retain this
 // document's pointer path for its existing direct-input carrier as well.
@@ -411,14 +452,21 @@ for(const [name,type] of [['pointerdown',0],['pointermove',1],['pointerup',2],['
  if(e.pointerType==='mouse'||e.target.closest('button,input,dialog')||!acceptsTouch())return;
  e.preventDefault();if(type===3){neutralTouch();return;}if(type===0)document.body.setPointerCapture(e.pointerId);const b=canvas.getBoundingClientRect();core._th09_touch(type,e.pointerId,(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height);
 });
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();clearKeyboard();fatal(Error('图形环境失效，请退出后重新开始。'));});window.addEventListener('pagehide',()=>{revokeLifetime(true);replayPlayer?.close();clearKeyboard();if(launched){netplay?.close();core._th09_loop_pause(1);saveOnHide();}});
+const presentation=bindWebGLPresentation(canvas,graphicsError,loseGraphics);
+window.addEventListener('pagehide',()=>{revokeLifetime(true);replayPlayer?.close();clearKeyboard();if(launched){netplay?.close();core._th09_loop_pause(1);saveOnHide();}});
 const initialized=(async()=>{
  const initializingLifetime=lifetime;let last=performance.now(),lastFrames=0,lastPresents=0;
-  core=await createModule({canvas,resetBrowserKeyboard:()=>keyboard.clear(),printErr:console.error,onNetworkRequest:openNetwork,onNetworkReplayBoundary:replayBoundary,onNetworkMatchDecided:matchDecided,onNetworkResult:()=>netplay?.result(),onNetworkInput:(...args)=>netplay?.input(...args),onNetworkSpectatorBegin:(...args)=>netplay?.beginMatch(...args),onNetworkSpectatorEnd:frame=>netplay?.endMatch(frame),onNetworkSpectatorRound:(frame,round,replayFrame)=>{autoReplay?.roundStart(replayFrame);netplay?.roundStart(frame,round);},onNetworkSpectatorFrame:(...args)=>netplay?.publish(...args),onGameFrame(ok,ms){if(!ok){fatal(Error(err()));return;}roomHud?.frame();netplay?.frame();showRouteSwitch();if(launched&&!first&&!stopPending&&presentations()!==launchPresentations){first=true;emit('first-frame');}const current=core._th09_storage_revision();if(current!==revision){revision=current;void sync().catch(backgroundSaveError);}const now=performance.now(),frames=status().title[0];if(now-last>=1000){const metrics=core._th09_game_metrics?.(),presents=metrics?core.HEAPU32[(metrics>>>2)+9]:frames;emit('frame-health',{fps:((presents-lastPresents)>>>0)*1000/(now-last),simulationFps:(frames-lastFrames)*1000/(now-last),maxGapMs:ms});lastPresents=presents;emit('audio-health',{backend:'script',robust:core.SDL3?.audioContext?.state==='running'});last=now;lastFrames=frames;}const title=status().title;if(title[7]===0||(netplay?.finished&&title[1]&&title[2]===1)||(netplay?.spectator&&!netplay.timelineExperiment&&title[1]&&(title[2]===14||title[2]===1)))void stop().catch(fatal);}});
+  core=await createModule({canvas,resetBrowserKeyboard:()=>keyboard.clear(),printErr:console.error,onNetworkRequest:openNetwork,onNetworkReplayBoundary:replayBoundary,onNetworkMatchDecided:matchDecided,onNetworkResult:()=>netplay?.result(),onNetworkInput:(...args)=>netplay?.input(...args),onNetworkSpectatorBegin:(...args)=>netplay?.beginMatch(...args),onNetworkSpectatorEnd:frame=>netplay?.endMatch(frame),onNetworkSpectatorRound:(frame,round,replayFrame)=>{autoReplay?.roundStart(replayFrame);netplay?.roundStart(frame,round);},onNetworkSpectatorFrame:(...args)=>netplay?.publish(...args),onGameFrame(ok,ms){
+   if(retired||!ownsDocument()||!currentGraphics())return;
+   if(!ok){fatal(Error(err()));return;}roomHud?.frame();netplay?.frame();showRouteSwitch();if(launched&&!first&&!stopPending&&presentations()!==launchPresentations){first=true;emit('first-frame');}const current=core._th09_storage_revision();if(current!==revision){revision=current;void sync().catch(backgroundSaveError);}const now=performance.now(),frames=status().title[0];if(now-last>=1000){const metrics=core._th09_game_metrics?.(),presents=metrics?core.HEAPU32[(metrics>>>2)+9]:frames;emit('frame-health',{fps:((presents-lastPresents)>>>0)*1000/(now-last),simulationFps:(frames-lastFrames)*1000/(now-last),maxGapMs:ms});lastPresents=presents;emit('audio-health',{backend:'script',robust:core.SDL3?.audioContext?.state==='running'});last=now;lastFrames=frames;}const title=status().title;if(title[7]===0||(netplay?.finished&&title[1]&&title[2]===1)||(netplay?.spectator&&!netplay.timelineExperiment&&title[1]&&(title[2]===14||title[2]===1)))void stop().catch(fatal);}});
  assertLifetime(initializingLifetime,core);
  if(runtimeVariant==='multiplayer'){
+  if(typeof core._th09_room_preview!=='function')throw Error('TH09 multiplayer runtime is required for room play');
+  const [driver,{createRoomHudBridge}]=await Promise.all([import('./shared-netplay.mjs'),import('./room-hud-bridge.mjs')]);
+  assertLifetime(initializingLifetime,core);
+  roomDriver=driver;
   roomHud=createRoomHudBridge({module:core,versus:true,clearKeys:()=>keyboard.clear(),onReturn:()=>{
-   if(!launched||stopPending||retired||!ownsDocument())return;
+   if(!launched||stopPending||retired||!ownsDocument()||!currentGraphics())return;
    notifyDeparture();void stop().catch(fatal);
   }});
   window.__eaglerRoomHud=roomHud;
@@ -441,6 +489,9 @@ const initialized=(async()=>{
  const buffer=(await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch})).buffer;assertLifetime(initializingLifetime,core);
  if(Object.prototype.toString.call(buffer)!=='[object ArrayBuffer]'||buffer.byteLength<1000000)throw Error('花映塚资源无效');core.FS.writeFile('/th09.dat',new Uint8Array(buffer));
  core.FS.mkdirTree('/fonts');for(const name of ['cp932.bin','blend.bin']){const response=await fetch('./fonts/'+name);assertLifetime(initializingLifetime,core);if(!response.ok)throw Error('字体表缺失：'+name);const bytes=new Uint8Array(await response.arrayBuffer());assertLifetime(initializingLifetime,core);core.FS.writeFile('/fonts/'+name,bytes);}
- assertLifetime(initializingLifetime,core);initializedReady=true;emit('ready',{...saveStatus,roomPreview:runtimeVariant==='multiplayer',roomReturn:runtimeVariant==='multiplayer'&&typeof core._th09_room_return==='function'});if(query.get('standalone')==='1')await command({command:'launch'});
+ assertLifetime(initializingLifetime,core);initializedReady=true;
+ const roomReturn=runtimeVariant==='multiplayer'&&typeof core._th09_room_return==='function';
+ emit('ready',{...saveStatus,roomPreview:runtimeVariant==='multiplayer',roomReturn,matchLaunchSerial:roomReturn});
+ if(query.get('standalone')==='1')await command({command:'launch'});
 })().catch(e=>{if(!(e instanceof SupersededRuntimeCommand))fatal(e);throw e;});
 void initialized.catch(()=>{});

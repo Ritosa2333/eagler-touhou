@@ -20,6 +20,41 @@ async function waitFor(check,description,timeout=30000){
   throw Error('Timed out waiting for TH08 '+description);
 }
 
+const guestRecording=frame=>frame.evaluate(async()=>{
+  const {command,core}=window.__th08Runtime;
+  const path='replay/th8_01.rpyx';
+  const {bytes}=await command({command:'read',path});
+  const pointer=core.allocate(bytes.length);
+  if(!pointer)throw Error('Replay allocation failed');
+  try{
+    new Uint8Array(core.memory.buffer,pointer,bytes.length).set(bytes);
+    const seed=core.multiplayer_replay_seed(pointer,bytes.length);
+    const digest=await crypto.subtle.digest('SHA-256',Uint8Array.from(bytes));
+    return {size:bytes.length,seed,digest:Array.from(new Uint8Array(digest))};
+  }finally{core.deallocate(pointer);}
+});
+
+export const nextSeed=5678;
+
+export async function checkNextRecording(_page,frames,settlement){
+  // The host remains a player. The former spectator takes the guest seat.
+  for(const actor of [0,2]){
+    const replay=await frames[actor].evaluate(()=>{
+      const {core,app}=window.__th08Runtime;
+      const pointer=core.multiplayer_replay_export(app), size=core.multiplayer_replay_export_size();
+      if(!pointer||!size)throw Error('Missing TH08 recording in the second game');
+      const seed=core.multiplayer_replay_seed(pointer,size);
+      const status=new Uint32Array(core.memory.buffer,core.multiplayer_replay_status(app),12);
+      const net=new Uint32Array(core.memory.buffer,core.multiplayer_netplay_status(app),15);
+      return {seed,count:status[5],confirmed:net[5]};
+    });
+    assert.equal(replay.seed,nextSeed,'the retained runtime recorded the new room seed');
+    assert(replay.confirmed!==0xffffffff&&replay.count>0&&replay.count<=replay.confirmed+1,'the recording only contains confirmed frames from this game');
+  }
+  assert.deepEqual((await guestRecording(frames[1])).digest,settlement.guestReplayDigest,
+    'switching to spectator kept the first game in the guest save slot');
+}
+
 export async function checkSettlement(page,frames){
   const players=frames.slice(0,2);
   const read=()=>Promise.all(players.map(state));
@@ -59,18 +94,7 @@ export async function checkSettlement(page,frames){
   await waitFor(async()=>(await returned()).length>0,'guest to regain the room');
   assert.deepEqual(await returned(),[2]);
   assert.equal((await state(players[0])).scene,results,'guest return did not skip the host result menus');
-  const replay=await players[1].evaluate(async()=>{
-    const {command,core}=window.__th08Runtime;
-    const path='replay/th8_01.rpyx';
-    const {bytes}=await command({command:'read',path});
-    const pointer=core.allocate(bytes.length);
-    if(!pointer)throw Error('Replay allocation failed');
-    try{
-      new Uint8Array(core.memory.buffer,pointer,bytes.length).set(bytes);
-      const seed=core.multiplayer_replay_seed(pointer,bytes.length);
-      return {size:bytes.length,seed};
-    }finally{core.deallocate(pointer);}
-  });
+  const replay=await guestRecording(players[1]);
   assert(replay.size>0,'the guest saved their replay before returning to the room');
   assert.equal(replay.seed,1234,'the saved replay parses and belongs to this room');
 
@@ -83,5 +107,5 @@ export async function checkSettlement(page,frames){
   await waitFor(async()=>(await returned()).length===2,'host to regain the room');
   assert.deepEqual(await returned(),[2,1]);
   assert((await read()).every(s=>s.scene===title&&!s.error));
-  return {returnedToRoom:true,gameOverFrame:over[0].frame,guestReplayBytes:replay.size};
+  return {returnedToRoom:true,gameOverFrame:over[0].frame,guestReplayBytes:replay.size,guestReplayDigest:replay.digest};
 }

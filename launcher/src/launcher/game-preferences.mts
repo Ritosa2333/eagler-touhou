@@ -340,10 +340,13 @@ export function normalizeStoredGamePreferences(
   });
 }
 
-function readStoredJson(storage: GamePreferenceStorage | null, key: string): unknown {
-  if (!storage) return null;
-  try { return JSON.parse(storage.getItem(key) || "null"); }
+function parseStoredJson(value: string | null): unknown {
+  try { return JSON.parse(value || "null"); }
   catch { return null; }
+}
+
+function readStoredJson(storage: GamePreferenceStorage | null, key: string): unknown {
+  return parseStoredJson(readStoredString(storage, key));
 }
 
 function readStoredString(storage: GamePreferenceStorage | null, key: string): string | null {
@@ -399,6 +402,8 @@ export function loadStoredLanguagePreference({
   return saved;
 }
 
+// A failed profile merge returns the options read before the write. A read
+// error leaves them undefined, while a missing profile has default options.
 export function persistStoredGamePreferences({
   storage,
   preferenceId,
@@ -413,16 +418,20 @@ export function persistStoredGamePreferences({
   preferences: Pick<NormalizedGamePreferences, 'options' | 'music' | 'musicPreference' | 'musicPreferenceExplicit'>;
   language: string;
   edited: ReadonlySet<keyof GameOptions | "music" | "language">;
-}): void {
+}): void | {previousOptions: StoredRecord | null | undefined} {
   if (!storage || !edited.size) return;
   if (edited.has('language')) {
     try { storage.setItem(languagePreferenceStorageKey(preferenceId), language); } catch {}
     if (edited.size === 1) return;
   }
+  let previousOptions: StoredRecord | null | undefined;
   try {
     const key = gamePreferenceStorageKey(preferenceId);
-    const previous = record(readStoredJson(storage, key));
-    const options = {...record(previous?.options)};
+    // Abort the merge if reading the profile throws. Starting from defaults
+    // would overwrite settings that this edit did not touch.
+    const previous = record(parseStoredJson(storage.getItem(key)));
+    previousOptions = record(previous?.options);
+    const options = {...previousOptions};
     for (const name of edited) {
       if (name === 'renderScale' && renderScaleGame) {
         options.renderScaleByGame = {...record(options.renderScaleByGame), [renderScaleGame]: preferences.options.renderScale};
@@ -433,7 +442,10 @@ export function persistStoredGamePreferences({
       musicPreferenceExplicit: preferences.musicPreferenceExplicit,
     } : {};
     const saved: StoredRecord = {...previous, options, ...music};
-    if (edited.has('frameLimit60Enabled') || preferenceId === 'th11' || preferenceId === 'th11mp') saved.highRefreshPreferenceVersion = 1;
+    // An unrelated edit can be the first successful access to an old TH11
+    // record. Leave its refresh migration for loadStoredGamePreferences.
+    if (edited.has('frameLimit60Enabled') || (!previous && (preferenceId === 'th11' || preferenceId === 'th11mp')))
+      saved.highRefreshPreferenceVersion = 1;
     storage.setItem(key, JSON.stringify(saved));
-  } catch {}
+  } catch { return {previousOptions}; }
 }

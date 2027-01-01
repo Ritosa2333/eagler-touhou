@@ -25,7 +25,7 @@ class NetplayRuntime {
 public:
     bool Reset(const SessionSetup&);
     void Clear();
-    bool Connect(const char*);
+    bool Connect(const char*,bool launcherPlayer=false);
     bool ConnectSpectator(const char*,const char*);
     bool BeginPlayback(const SessionSetup&);
     bool Pump(bool world_ready,bool capture_follows=false);
@@ -123,6 +123,7 @@ public:
     const double* PacingStatistics()const{return pacing_statistics_.data();}
     const std::uint32_t* CalibrationStatus(){return calibration_.Status();}
     auto& Transport(){return transport_;}
+    bool WaitingForConfirmedInput()const{return launcher_player_&&!retired_&&channel_.WaitingForConfirmedInput();}
 #ifdef TH12_NATIVE_ROOM
     bool SpectatorUploadPending()const{return publish_tail_.Pending()||transport_.HasPendingSpectatorReplay();}
 #endif
@@ -142,6 +143,7 @@ public:
     Netplay::RemoteInputResult SubmitRemote(unsigned,std::uint32_t,const Netplay::FrameInput&);
 private:
     bool Configure(const SessionSetup&,unsigned delay,bool read_only=false);
+    bool BeginChannel(unsigned prediction=0);
     bool Feed(std::uint32_t,const Netplay::FrameInput*,unsigned);
     bool DrainSpectator();
     void PublishConfirmedSpectatorFrames();
@@ -155,6 +157,7 @@ private:
     Netplay::ConfirmedInputClock capture_clock_;
     std::uint64_t capture_now_us_=0;
     bool capture_ui_=false;
+    bool launcher_player_=false;
 #ifdef TH12_NATIVE_ROOM
     Netplay::NativeStagePeerTransport transport_{Netplay::TransportConfig::Profile};
 #else

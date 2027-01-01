@@ -5,6 +5,23 @@
 int main() try {
     using Json = nlohmann::json;
     using th19::native::RoomSetup;
+    using th19::native::RoomWait;
+    RoomWait wait;
+    if (wait.expired(true, 30000) || !wait.expired(true, 30001) || wait.waiting(0, false, 30001))
+        throw std::runtime_error("legacy TH19 room lost its packet timeout");
+    wait.managed = true;
+    if (wait.expired(false, 180000) || !wait.expired(false, 180001))
+        throw std::runtime_error("TH19 admission or observer deadline changed");
+    if (wait.waiting(3, true, 0) || wait.waiting(3, false, 20000))
+        throw std::runtime_error("TH19 counted predicted frames as a stall");
+    wait.received = 34999; // A ping is not the missing T19N input.
+    if (wait.waiting(3, false, 34999) || !wait.waiting(3, false, 35000) ||
+        wait.expired(true, 220000) || !wait.waiting(3, false, 220000))
+        throw std::runtime_error("TH19 lost a stalled match or mistook traffic for progress");
+    if (wait.waiting(4, false, 220001) || !wait.waiting(4, false, 235001) ||
+        wait.waiting(4, true, 235002) || wait.waiting(4, false, 300000))
+        throw std::runtime_error("TH19 did not dismiss or rearm the wait after recovery");
+
     const std::string generation(64, 'a');
     const auto request = Json::parse(R"({
         "run": 3, "seat": 0, "code": "4321", "client": "local_client_0",

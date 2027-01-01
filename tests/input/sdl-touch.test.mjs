@@ -10,6 +10,11 @@ for (const port of ['th08', 'th08-mp', 'th10', 'th10-mp', 'th20']) {
 }
 test('th09 deathbomb and held touch', () => checkTouchBomb('th09'));
 
+for (const port of ['th11', 'th11-mp', 'th20']) {
+  test(port + ' cancelled second finger preserves the drag without arming a bomb', () =>
+    runInputCase(port, resolve(import.meta.dirname, 'touch-cancel-pointer.cpp')));
+}
+
 for (const game of ['th15', 'th17']) {
   const port = game + '-mp';
   test(port + ' replay menu drops stale taps and keeps swipe repeats', () => {

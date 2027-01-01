@@ -128,7 +128,8 @@ test('launcher peer exposes the live TH19 RTC connection across the route barrie
  }))Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});
  let game;
  try{
-  game=new Netplay({_th19_network_end(){}}, {onStatus(){},onClose(){},onResult(){}});
+  const notices=[];
+  game=new Netplay({_th19_network_end(){}}, {onClose:(message,disconnected)=>notices.push([message,disconnected])});
   await game.connect({netplayUrl:'ws://127.0.0.1:18142/?room=th19mp-1234&player=0&players=2&run=1',
    netplayPlayer:0,netplayPlayerCount:2,netplayLoadouts:[{character:0},{character:1}],netplayDifficulty:1});
   const transport=globalThis.__th19PeerTransport,exposed=transport.peers.get(1);
@@ -157,9 +158,81 @@ test('launcher peer exposes the live TH19 RTC connection across the route barrie
   signal.onmessage({data:JSON.stringify({type:'peer-disconnected',from:1})});
   await game.socket.serial;
   assert.equal(game.socket.error.message,'对手已退出对局');
+  assert.deepEqual(notices,[['对手已退出对局',true]]);
   assert.equal(signal.sent.some(text=>JSON.parse(text).type==='peer-disconnected'),false);
  }finally{
   game?.close();
   for(const [key,descriptor] of saved){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}
  }
+});
+
+test('TH19 RTC send observes closure before the queued close event',async t=>{
+ const OldSocket=globalThis.WebSocket,peers=[];
+ class Socket {static OPEN=1;constructor(){this.readyState=1;}send(){}close(){this.readyState=3;}}
+ globalThis.WebSocket=Socket;
+ function open(run){
+  const peer=new PeerSocket(`ws://127.0.0.1:18142/?room=th19mp-1234&player=1&run=${run}`);
+  peers.push(peer);
+  const channel={readyState:'open',sent:[],bufferedAmount:0,close(){this.readyState='closed';},send(value){
+   if(this.readyState!=='open')throw new DOMException('RTCDataChannel.readyState is not open','InvalidStateError');
+   this.sent.push(value);
+  }};
+  peer.attach(channel);peer.select('rtc');
+  return {peer,channel};
+ }
+ try{
+  const packet=new Uint8Array([0x54,0x31,0x39,0x4e,1,6]);
+  await t.test('a normal departure can still be announced over signaling',async()=>{
+   const {peer,channel}=open(1);
+   channel.readyState='closing';
+   peer.send(packet);
+   assert.equal(peer.readyState,2);
+   assert.equal(channel.sent.length,0);
+   const timer=peer.timeout;
+   channel.readyState='closed';channel.onclose();
+   assert.equal(peer.timeout,timer);
+   peer.signal.onmessage({data:JSON.stringify({type:'peer-disconnected',from:0})});
+   await peer.serial;
+   assert.equal(peer.error?.message,'对手已退出对局');
+  });
+  await t.test('without a departure the channel fails after the grace period',{timeout:3500},async()=>{
+   const {peer,channel}=open(2);
+   const failure=new Promise(resolve=>{peer.onerror=resolve;});
+   channel.readyState='closed';
+   peer.send(packet);
+   assert.equal(peer.readyState,2);
+   const event=await failure;
+   assert.equal(event.error.message,'对手的数据通道已关闭');
+   assert.equal(event.disconnected,true);
+   assert.equal(peer.readyState,3);
+  });
+  await t.test('unrelated errors never identify a peer departure, even with the same text',async()=>{
+   for(const [i,text] of ['对手已退出对局','对手的数据通道已关闭'].entries()){
+    const {peer}=open(3+i);
+    let failure;peer.onerror=event=>{failure=event;};
+    peer.signal.onmessage({data:JSON.stringify({type:'error',error:text})});
+    await peer.serial;
+    assert.equal(failure.error.message,text);
+    assert.notEqual(failure.disconnected,true);
+   }
+   const {peer,channel}=open(5);
+   let failure;peer.onerror=event=>{failure=event;};
+   peer.signal.close();channel.onerror();
+   assert.equal(failure.error.message,'对局数据通道错误');
+   assert.notEqual(failure.disconnected,true);
+  });
+  await t.test('a new open channel sends normally and surfaces real send errors',()=>{
+   const {peer,channel}=open(6);
+   peer.send(packet);assert.deepEqual(channel.sent,[packet]);
+   channel.bufferedAmount=256*1024+1;
+   assert.throws(()=>peer.send(packet),/对局通道拥塞/);
+   channel.bufferedAmount=0;
+   for(const name of ['OperationError','InvalidStateError']){
+    const failure=new DOMException('send failed',name);
+    channel.send=()=>{throw failure;};
+    assert.throws(()=>peer.send(packet),error=>error===failure);
+    assert.equal(peer.readyState,1);
+   }
+  });
+ }finally{for(const peer of peers)peer.close(false);globalThis.WebSocket=OldSocket;}
 });

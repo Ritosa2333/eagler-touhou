@@ -7,6 +7,27 @@ for (const {entry, check, variant} of checkouts) {
   const {installManagedShell, managedCommandHandler, runtimeOptions} = await import(new URL('src/managed-shell.mjs', entry));
   const {ManagedInput} = await import(new URL('src/managed-input.mjs', entry));
 
+  check('touch cancellation preserves signed host ids and rejects invalid ids before reaching WASM', async () => {
+    const calls = [];
+    const handle = managedCommandHandler({
+      pointer: message => calls.push(['down', message.id]),
+      cancelTouch: id => calls.push(['cancel', id]),
+    });
+    const down = {command: 'direct-touch', type: 'down', x: .5, y: .5};
+    for (const id of [null, false, '0', NaN, 1.5, 2147483648, -2147483649]) {
+      await assert.rejects(handle({...down, id}));
+      await assert.rejects(handle({command: 'touch-cancel', id}));
+    }
+    assert.deepEqual(calls, []);
+    for (const id of [0, -1000000, -2147483648, 2147483647]) {
+      await handle({...down, id});
+      await handle({command: 'touch-cancel', id});
+      assert.deepEqual(calls.splice(0), [['down', id], ['cancel', id]]);
+    }
+    await handle({command: 'touch-cancel'});
+    assert.deepEqual(calls, [['cancel', undefined]]);
+  });
+
   check('managed protocol: authenticates navigation and serializes resources before launch', async () => {
     const messages = [], calls = [];
     const pending = Promise.withResolvers();
@@ -63,6 +84,11 @@ for (const {entry, check, variant} of checkouts) {
     assert.deepEqual(calls, ['resources', 'resources', 'configure', 'launch']);
     assert.equal(messages.at(-1).ok, true);
     assert.equal(messages.at(-1).epoch, 7);
+  });
+
+  if (multiplayer) check('managed protocol: multiplayer render scale must match an SDL option', () => {
+    for (const renderScale of [1, 2]) assert.equal(runtimeOptions({renderScale}).renderScale, renderScale);
+    for (const renderScale of [0, 1.5, 3, '1', true, null]) assert.throws(() => runtimeOptions({renderScale}));
   });
 
   check('managed protocol: reconfiguration preserves an omitted display limit', async () => {

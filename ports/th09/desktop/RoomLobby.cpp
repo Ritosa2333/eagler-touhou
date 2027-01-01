@@ -8,6 +8,7 @@
 #include <thread>
 
 #include <SDL3/SDL_stdinc.h>
+#include <algorithm>
 #include <array>
 #include <random>
 #include <string_view>
@@ -223,7 +224,8 @@ void RoomLobby::Adopt(const Json& options) {
     const auto client = field(options,"lobbyClientId",std::string{});
     const auto member = query(url,"member"), id = query(url,"room");
     if (id.rfind("th09mp-",0) || !validMember(client) || !validMember(member)) return;
-    const auto run = std::make_pair(id.substr(7),field(options,"run",0u));
+    const auto code = id.substr(7), instance = query(url,"roomInstance");
+    const auto run = std::make_tuple(code,instance,field(options,"run",0u));
     if (service && run == lastRun && client == service->Settings().client) return;
     const auto ticket = options.find("roomHandoffTicket");
     if (ticket != options.end()) {
@@ -240,7 +242,9 @@ void RoomLobby::Adopt(const Json& options) {
     snapshot = nullptr;
     startUpdate = false;
     lastRun = run;
-    service->Send({{"type","join"},{"code",run.first},{"spectator",field(options,"netplaySpectator",false)}});
+    Json join = {{"type","join"},{"code",code},{"spectator",field(options,"netplaySpectator",false)}};
+    if (!instance.empty()) join["roomInstance"] = instance;
+    service->Send(std::move(join));
 }
 
 void RoomLobby::QueueDirectStart(bool host, const std::string& endpoint) {
@@ -260,19 +264,32 @@ std::optional<RoomLobby::Start> RoomLobby::TakeStart() {
     if (!room.is_object() || !start.is_object() || field(room,"phase",std::string{}) == "lobby") return std::nullopt;
     const auto serial = field(start,"serial",0u);
     const bool spectator = field(start,"spectator",false);
-    const int side = spectator ? 0 : LocalSeat(room);
+    const int seat = LocalSeat(room);
+    const auto viewers = room.find("spectators");
+    const bool watching = viewers != room.end() && viewers->is_array() &&
+        std::any_of(viewers->begin(),viewers->end(),[&](const Json& viewer) {
+            return field(viewer,"clientId",std::string{}) == service->Settings().client;
+        });
+    if (spectator != watching || (spectator && seat >= 0)) return std::nullopt;
+    const int side = spectator ? 0 : seat;
     const auto code = field(snapshot,"code",std::string{});
-    const auto run = std::make_pair(code,serial);
-    if (!serial || run == lastRun || side < 0 || side > 1 || code.size() < 4 || code.size() > 8 ||
+    const auto instance = field(room,"roomInstance",std::string{});
+    if (!serial || side < 0 || side > 1 || code.size() < 4 || code.size() > 8 ||
         code.find_first_not_of("0123456789") != std::string::npos) return std::nullopt;
-    lastRun = run;
+    // Adopt may already know the run before this socket's first snapshot.
+    // Only two distinct, known instances let a reused code restart the counter.
+    const auto& [lastCode,lastInstance,lastSerial] = lastRun;
+    if (code == lastCode && serial <= lastSerial &&
+        (instance.empty() || lastInstance.empty() || instance == lastInstance)) return std::nullopt;
+    lastRun = {code,instance,serial};
     try {
         const auto& config = service->Settings();
         const auto& runtime = room_runtime();
         if (field(room,"runtimeGeneration",std::string{}) != runtime.runtimeGeneration)
             return Start{{},"房间与本机联机版本不一致"};
         const auto url = config.relay + (config.relay.find('?') == std::string::npos ? "?" : "&") +
-            "room=th09mp-" + code + "&run=" + std::to_string(serial) +
+            "room=th09mp-" + code + (instance.empty() ? "" : "&roomInstance=" + instance) +
+            "&run=" + std::to_string(serial) +
             "&member=" + config.member + "&runtimeGeneration=" + runtime.runtimeGeneration;
         const auto gameplay = url + (spectator ? "&spectator=" + config.client : "&player=" + std::to_string(side));
         const auto signal = gameplay + "&players=2" + (spectator ? "" : "&signal=1");

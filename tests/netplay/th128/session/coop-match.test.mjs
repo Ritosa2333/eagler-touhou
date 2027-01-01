@@ -117,3 +117,63 @@ for (const players of [2, 3]) {
     }
   });
 }
+
+for (const waitForPeers of [false, true]) {
+  test(`3P pause and restart with delayed control packets (waitForPeers=${waitForPeers})`, async t => {
+    const rules = makeCoopRules({
+      schema: 'th128-coop/1', mode: 'same-stage-coop', matchId: 'delayed-third', epoch: 1,
+      players: 3, route: 'A', difficulty: 1, challengeMode: false,
+      inputDelay: 0, rollbackWindow: 2, seed: 17,
+      coreSHA256: 'a'.repeat(64), resourceSHA256: 'b'.repeat(64),
+    });
+    let time = 0;
+    const now = performance.now.bind(performance);
+    t.mock.method(performance, 'now', () => now() + time);
+    const peers = [], packets = [];
+    t.after(() => peers.forEach(peer => peer.close()));
+    for (let seat = 0; seat < rules.players; seat++) {
+      peers.push(await createCoopMatch({
+        createTimeline, rules, localPlayer: seat, allowedMask: 763, waitForPeers,
+        send(packet) { packets.push([seat, packet]); },
+        openEngine: () => ({step() {}, checkpoint: () => ({}), restore() {}, release() {}, close() {}}),
+      }));
+    }
+    function deliver() {
+      for (const [from, packet] of packets) {
+        peers.forEach((peer, to) => { if (to !== from) peer.receive(packet, from); });
+      }
+      packets.length = 0;
+      peers.forEach(peer => peer.flush());
+    }
+    peers.forEach(peer => peer.announceStart());
+    deliver();
+    peers.forEach(peer => peer.tick(64));
+    deliver();
+    peers[2].togglePause();
+    time += 31000;
+    if (!waitForPeers) {
+      assert.throws(() => peers[2].flush(), /pause frontier timed out/);
+      // Seat 1 has not received the pause. Its own pending restart also retains the old deadline.
+      assert.equal(peers[0].requestRestart(), true);
+      time += 31000;
+      assert.throws(() => peers[0].flush(), /restart did not reach a common frame/);
+      return;
+    }
+    assert.equal(peers[2].requestFinish(), false);
+    assert.equal(peers[2].flush().history.nextFrame, 1);
+    deliver();
+    assert.ok(peers.every(peer => peer.status().phase === 'paused'));
+    peers[0].togglePause();
+    deliver();
+    assert.ok(peers.every(peer => peer.status().phase === 'running'));
+    peers.forEach(peer => peer.tick(128));
+    deliver();
+    peers[2].requestRestart();
+    time += 31000;
+    assert.deepEqual(peers[2].flush().history, {nextFrame: 2, end: null});
+    assert.equal(peers[2].previousReplay(), null);
+    deliver();
+    await finishRestart(peers, deliver);
+    assert.ok(peers.every(peer => peer.status().epoch === 2 && peer.status().phase === 'running'));
+  });
+}

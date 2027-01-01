@@ -7,7 +7,7 @@ import {ownsShot,confirmedAudioCommands,synthesizeConfirmedAudio} from './native
 const RECOVERY_STEPS=4,RECOVERY_MS=5;
 const POSE_DELAY=4,POSE_UNITS=8;
 
-export function createRollbackMatch({seat,core,channel,engine,sample,options={},onFrame=()=>{},onConfirmedInput=()=>{},onShot,confirmedAudio,onError=()=>{},now=()=>performance.now(),schedule=callback=>setTimeout(callback,0)}){
+export function createRollbackMatch({seat,core,channel,engine,sample,observeInput,options={},onFrame=()=>{},onConfirmedInput=()=>{},onShot,confirmedAudio,onError=()=>{},now=()=>performance.now(),schedule=callback=>setTimeout(callback,0)}){
   const input=createMatchInput(engine,options), pause=input.pause;
   const outputs=new Map(),proofs=new Map(),remoteProofs=new Map();let running=true,lastProgress=now(),confirmedInput=[0,0];
   const metadata=()=>({scene:engine._th03_classic_scene(),round:engine._th03_semantic_round?.()??-1,serial:engine._th03_classic_match_serial?.()??0,characters:[engine._th03_selection_index?.(0)??-1,engine._th03_selection_index?.(1)??-1],winner:engine._th03_classic_match_winner?.()??-1});
@@ -84,6 +84,7 @@ export function createRollbackMatch({seat,core,channel,engine,sample,options={},
   },confirm(frame){
     const output=outputs.get(frame);outputs.delete(frame);
     if(!output)throw Error('确认帧音频缺失');
+    observeInput?.(false,now());
     if(output.needsCharge)remoteCharge.confirm(frame);else remoteCharge.skip(frame);
     localCharge.delete(frame);chargeBoundaries.delete(frame);confirmedInput=output.lanes;
     const commands=confirmedAudioCommands(output.commands,seat,earlyShots.get(frame));
@@ -99,7 +100,13 @@ export function createRollbackMatch({seat,core,channel,engine,sample,options={},
   // The native snapshot API also covers reversible round banners. Whether
   // surrender is allowed governs the menu/charge rules, not presentation.
   const canPredict=()=>inBattleScene()&&pause.state.owner===null&&!engine._th03_classic_paused();
-  function fail(error){running=false;sync.close();confirmedAudio?.stop();onError(error);}
+  function stop(){
+    running=false;sync.close();confirmedAudio?.stop();
+    earlyShots.clear();remoteCharge.clear();localCharge.clear();chargeBoundaries.clear();
+    outputs.clear();proofs.clear();remoteProofs.clear();
+    observeInput?.(false,now());
+  }
+  function fail(error){stop();onError(error);}
   function scheduleDrain(){
     if(scheduled)return;
     scheduled=true;
@@ -168,9 +175,14 @@ export function createRollbackMatch({seat,core,channel,engine,sample,options={},
   channel.onmessage=event=>receive([event.data]);
   channel.oninputbatch=receive;
   channel.onclose=()=>{if(running)fail(Error('另一位玩家已断开'));};
-  return {tick(){if(!running)return;if(now()-lastProgress>(sync.frame===0?45000:10000)){fail(Error('另一位玩家连接超时'));return;}
+  return {tick(){
+    if(!running)return;
+    if(!observeInput&&now()-lastProgress>(sync.frame===0?45000:10000)){
+      fail(Error('另一位玩家连接超时'));
+      return;
+    }
     return batchInputs(forwardTick);
-  },stop(){running=false;sync.close();confirmedAudio?.stop();earlyShots.clear();remoteCharge.clear();localCharge.clear();chargeBoundaries.clear();outputs.clear();proofs.clear();remoteProofs.clear();},get recovering(){return sync.frame<replayThrough;},get pacing(){return {paintTicks,paintStall,confirmationStall,recoveryFrames:Math.max(0,replayThrough-sync.frame),transport:channel.transportStats};},get predictionLimit(){return sync.maxPrediction;},get snapshotStats(){return {captures,restores};},get pause(){return pause;},get frame(){return sync.frame;},get confirmed(){return sync.confirmed;},get confirmedInput(){return confirmedInput;},get rollbacks(){return sync.rollbacks;},get running(){return running;}};
+  },stop,get recovering(){return sync.frame<replayThrough;},get pacing(){return {paintTicks,paintStall,confirmationStall,recoveryFrames:Math.max(0,replayThrough-sync.frame),transport:channel.transportStats};},get predictionLimit(){return sync.maxPrediction;},get snapshotStats(){return {captures,restores};},get pause(){return pause;},get frame(){return sync.frame;},get confirmed(){return sync.confirmed;},get confirmedInput(){return confirmedInput;},get rollbacks(){return sync.rollbacks;},get running(){return running;}};
   function forwardTick(){
     paintTicks++;
     const recovering=sync.frame<replayThrough;
@@ -189,6 +201,13 @@ export function createRollbackMatch({seat,core,channel,engine,sample,options={},
     confirmationStall=paintStall==='prediction-window'?
       !sync.remote.has(sync.confirmed)?'input':sync.confirmed>=correction?'correction':
       needsCharge(sync.confirmed)&&!remoteCharge.get(sync.confirmed)?'charge':undefined:undefined;
+    if(observeInput){
+      // A later packet or a replay of an old prediction cannot fill the first gap.
+      const at=sync.confirmed;
+      const stalled=!advanced&&sync.local.has(at)&&
+        (!sync.remote.has(at)||(needsCharge(at)&&!remoteCharge.get(at)));
+      observeInput(stalled,now());
+    }
     if(correction!==Infinity)scheduleDrain();
     return !inBattleScene()||advanced;
   }

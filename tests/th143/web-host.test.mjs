@@ -33,6 +33,46 @@ const checks = {
     assert.deepEqual([3100, 3100 + frame].map(wake), [0, 1]);
   },
 
+  async 'ordinary-clock-rounded'({command, tick, canvas, runtime}) {
+    let steps = 0;
+    runtime._boot_step = () => ++steps;
+    await command('configure', {music: 'none', options: {limitPresentationTo60: true}});
+    await command('launch');
+    tick(0);
+    let start = 0;
+    for (const hz of [60, 120, 144]) for (const units of [1, 10]) {
+      const before = steps;
+      for (let i = 1; i <= hz; i++) {
+        const now = start + Math.round(i * 1000 * units / hz) / units;
+        const previous = steps;
+        tick(now);
+        assert.ok(steps - previous <= 1);
+        const after = steps;
+        tick(now);
+        assert.equal(steps, after);
+      }
+      assert.equal(steps - before, 60, hz + ' Hz with rounded timestamps');
+      assert.equal(canvas.draws, steps);
+      start += 1000;
+    }
+    const before = steps;
+    tick(start + 16);
+    tick(start + 32);
+    assert.equal(steps, before + 1);
+    tick(start + 33);
+    assert.equal(steps, before + 2);
+    runtime._stage_replay_mode = () => 2;
+    await command('keyboard', {code: 'ControlLeft', down: true});
+    tick(start + 33 + 1000 / 60);
+    assert.equal(steps, before + 10, 'an early ordinary tick cannot reduce replay fast-forward');
+    runtime._stage_replay_mode = () => 0;
+    await command('keyboard', {code: 'ControlLeft', down: false});
+    tick(start + 33 + 1000 / 60);
+    assert.equal(steps, before + 10);
+    tick(start + 33 + 2000 / 60);
+    assert.equal(steps, before + 11);
+  },
+
   async 'recording-clock'({command, tick, canvas, runtime}) {
     let count = 0;
     runtime._boot_step = () => ++count;

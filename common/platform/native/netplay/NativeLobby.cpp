@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <deque>
 #include <future>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <random>
@@ -138,6 +139,7 @@ struct NativeLobby::State {
         close(room);
         ++roomRevision;
         code.clear();
+        expectedInstance.clear();
         view["code"] = "";
         view["room"] = nullptr;
         view["chat"] = Json::array();
@@ -161,7 +163,13 @@ struct NativeLobby::State {
             next = std::to_string(std::uniform_int_distribution<unsigned>(10000000, 99999999)(entropy));
         }
         if (!validCode(next)) throw std::runtime_error("房间号应为 4 至 8 位数字");
+        std::string instance;
+        if (!create && action.contains("roomInstance")) {
+            instance = action.value("roomInstance", std::string{});
+            if (!validQueryIdentity(instance,1,64)) throw std::runtime_error("房间实例无效");
+        }
         clearRoom();
+        expectedInstance = std::move(instance);
         view.erase("roomHandoffResult");
         code = next;
         view["code"] = code;
@@ -171,6 +179,7 @@ struct NativeLobby::State {
         auto query = "room=" + config.product + "-" + code + "&lobby=" + config.client +
             "&member=" + config.member + "&intent=" + (create ? "create" : "join");
         if (create) query += "&visibility=public&players=" + std::to_string(config.players);
+        if (!expectedInstance.empty()) query += "&roomInstance=" + expectedInstance;
         room = std::make_unique<NativeRoomSocket>(withQuery(config.relay, query));
     }
 
@@ -209,7 +218,8 @@ struct NativeLobby::State {
             view.erase("roomHandoffResult");
             auto query = "room=" + config.product + "-" + code + "&lobby=" + config.client +
                 "&member=" + config.member + "&intent=handoff";
-            if (!config.adoptedInstance.empty()) query += "&roomInstance=" + config.adoptedInstance;
+            expectedInstance = config.adoptedInstance;
+            if (!expectedInstance.empty()) query += "&roomInstance=" + expectedInstance;
             room = std::make_unique<NativeRoomSocket>(withQuery(config.relay,query));
         } else if (type == "create" || type == "join") {
             if (config.relay.empty()) throw std::runtime_error("尚未配置联机服务器");
@@ -228,6 +238,39 @@ struct NativeLobby::State {
         publish();
     }
 
+    // The same socket carries several runs. Filter before both consumers:
+    // the launcher sees callbacks, the game HUD sends using the snapshot.
+    bool matchesRound(const Json& message, std::string_view type) const {
+        const auto& current = view.at("room");
+        const auto serial = message.find("serial");
+        if (type == "quick-chat" || type == "free-chat")
+            return current.contains("startSerial") && serial != message.end() &&
+                serial->is_number_unsigned() && *serial == current["startSerial"];
+        if (type != "state" && type != "start" && type != "spectator-start") return true;
+
+        const auto incoming = message.find("room");
+        if (incoming == message.end() || !incoming->is_object()) return false;
+        // Older rooms may omit the instance throughout. Once known, it
+        // cannot disappear or change until a different connection is opened.
+        const auto instance = incoming->find("roomInstance");
+        if (instance != incoming->end() && (!instance->is_string() ||
+            !validQueryIdentity(instance->get_ref<const std::string&>(),1,64))) return false;
+        if (current.contains("roomInstance")) {
+            if (instance == incoming->end() || *instance != current["roomInstance"]) return false;
+        } else if (!expectedInstance.empty() && (instance == incoming->end() || *instance != expectedInstance))
+            return false;
+        const auto run = incoming->find("startSerial");
+        if (run == incoming->end() || !run->is_number_unsigned() ||
+            *run > std::numeric_limits<std::uint32_t>::max()) return false;
+        if (type != "state" && (serial == message.end() || !serial->is_number_unsigned() || *serial != *run))
+            return false;
+        if (!current.contains("startSerial") || *run > current["startSerial"]) return true;
+        // Returning to the lobby closes this serial. Only a new allocation
+        // may leave it, while same-serial seat and settings updates continue.
+        return *run == current["startSerial"] &&
+            (current.value("phase",std::string{}) != "lobby" || incoming->value("phase",std::string{}) == "lobby");
+    }
+
     void read(const Socket& socket, bool lobby) {
         for (unsigned i = 0; i < 32; ++i) {
             auto packet = socket->Receive();
@@ -237,6 +280,7 @@ struct NativeLobby::State {
             auto message = Json::parse(*text, nullptr, false);
             if (!message.is_object() || !message.contains("type") || !message["type"].is_string()) continue;
             const auto type = message["type"].get<std::string>();
+            if (lobby && !matchesRound(message,type)) continue;
             if (lobby && config.roomFrame && type != "room-handoff-ready")
                 config.roomFrame(message);
             if (!lobby) {
@@ -270,19 +314,21 @@ struct NativeLobby::State {
                     const auto key = message.value("accountChallenge", std::string{});
                     if (!key.empty() && key.size() <= 1024) challenge = key;
                 }
-                if (message.contains("room") && message["room"].is_object()) {
-                    view["room"] = std::move(message["room"]);
-                    view["status"] = "";
-                }
+                auto& snapshot = view["room"];
+                snapshot = std::move(message["room"]);
+                view["status"] = "";
                 if (type == "state" && (autoPlayer || autoWatch)) {
                     if (autoPlayer) send(room, {{"type", "take-seat"}, {"seat", 0}, {"loadout", 0}, {"nativeRuntime", true}});
                     else send(room, {{"type", "spectate"}});
                     autoPlayer = autoWatch = false;
                 }
-                if ((type == "start" || type == "spectator-start") && message.contains("serial")) {
-                    view["start"] = {{"serial", message["serial"]}, {"spectator", type == "spectator-start"}};
-                } else if (type == "state" && view["room"].is_object() && view["room"].value("phase", std::string{}) == "starting") {
-                    view["start"] = {{"serial", view["room"].value("startSerial", 0u)}, {"spectator", false}};
+                const auto& serial = snapshot.at("startSerial");
+                const auto phase = snapshot.value("phase", std::string{});
+                if (phase != "lobby" && (type != "state" || phase == "starting")) {
+                    view["start"] = {{"serial",serial},{"spectator",type == "spectator-start"}};
+                } else if (phase == "lobby" || (view.contains("start") && view["start"]["serial"] != serial)) {
+                    // Keep an unconsumed start while this run enters gameplay.
+                    view.erase("start");
                 }
             } else if (type == "chat-status") {
                 view["registered"] = message.value("registered", false);
@@ -428,7 +474,7 @@ struct NativeLobby::State {
     Json view = {{"rooms", Json::array()}, {"room", nullptr}, {"chat", Json::array()},
                  {"status", ""}, {"directoryStatus", "正在连接大厅…"}, {"code", ""}};
     Socket directory, room;
-    std::string code, challenge, handoffTicket;
+    std::string code, expectedInstance, challenge, handoffTicket;
     std::future<Json> identityRequest;
     std::future<SignInResult> signInRequest;
     std::shared_ptr<NativeHttpSession> directAccount;

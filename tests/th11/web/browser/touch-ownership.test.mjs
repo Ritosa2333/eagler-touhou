@@ -43,11 +43,18 @@ test('TH11 keeps outside touch ownership until release or cancellation', () => {
   assert.equal(calls[1][3], 60 / 640);
   assert.equal(calls[1][4], 48 / 480);
 
-  // A canceled outside gesture resets transient controls rather than becoming
-  // an artificial release (which could otherwise trigger a tap action).
-  assert.equal(emit('pointerdown', letterbox, 3, 120, 75), 2);
-  assert.equal(emit('pointercancel', canvas, 3, 130, 80), 2);
-  assert.deepEqual(calls.at(-1), ['cancel']);
+  for (const reason of ['pointercancel','lostpointercapture']) {
+    assert.equal(emit('pointerdown', letterbox, 3, 120, 75), 2);
+    const primary = calls.at(-1)[2];
+    assert.equal(emit('pointerdown', letterbox, 4, 160, 80), 2);
+    const secondary = calls.at(-1)[2];
+    assert.equal(emit(reason, canvas, 4, 164, 80), 2);
+    assert.deepEqual(calls.at(-1), ['touch', 3, secondary, 0, 0]);
+    assert.equal(emit('pointerup', canvas, 4, 164, 80), 0);
+    assert.equal(emit('pointermove', canvas, 3, 152, 75), 2);
+    assert.equal(emit('pointerup', canvas, 3, 152, 75), 2);
+    assert.deepEqual(calls.slice(-2).map(c => c.slice(1,3)), [[1, primary], [2, primary]]);
+  }
   cancel();
   assert.deepEqual(calls.at(-1), ['cancel']);
 });

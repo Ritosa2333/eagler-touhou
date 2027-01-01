@@ -369,12 +369,12 @@ void pump() {
 }
 
 void pause(bool paused) {
+    if (host.paused != paused && !eagler::audio::SetPlaybackPaused(
+            host.stream, paused, [](bool state) { host.paused = state; })) {
+        host.error = 2;
+        return;
+    }
     web_sfx::suspend(paused);
-    if (!host.stream) { host.paused = paused; return; }
-    if (host.paused == paused) return;
-    host.paused = paused;
-    if (paused) SDL_PauseAudioStreamDevice(host.stream);
-    else SDL_ResumeAudioStreamDevice(host.stream);
 }
 void shutdown() {
     eagler::audio::ClosePlayback(host.stream);

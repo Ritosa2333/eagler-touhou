@@ -20,7 +20,17 @@ const inputActive=()=>(launched||roomPreview&&options.netplayMode!=='lan')&&!doc
 const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:inputActive,reset:clearKeyboard},accept:code=>!!scanCodes[code],send:(code,down)=>core?._th17_key(scanCodes[code],+down)});
 function clearKeyboard(){invalidateTouchGeometry();keyboard.clear();core?._th17_keys_clear();}
 const err=()=>{const p=core._th17_error(),end=core.HEAPU8.indexOf(0,p);return new TextDecoder().decode(core.HEAPU8.subarray(p,end<0?p+256:end));};
-const fatal=e=>{const message=e?.message||String(e);$('#error').textContent=message;core?._th17_loop_pause(1);emit('error',{error:message});};
+const displayError='图形环境失效，请退出后重新开始。';
+let displayErrorReported=false;
+const fatal=e=>{
+ const message=e?.message||String(e);
+ // An internal return and the browser loss event can report the same lost display in either order.
+ if(message===displayError&&!display.confirmed()){
+  if(displayErrorReported)return;
+  displayErrorReported=true;
+ }
+ $('#error').textContent=message;core?._th17_loop_pause(1);emit('error',{error:message});
+};
 export const temporarySaveVersion=1;
 const storage=createSaveMount(()=>core,{query,game,epoch,host:parent});
 const {sync}=storage;
@@ -235,6 +245,8 @@ if(validEpoch)Object.defineProperty(window,'__eaglerDirectInputBridge',{configur
 async function command(m){
  storage.checkCommand(m.command);
  if(dispatchInput(m))return {};
+ // A browser restore cannot recreate the existing title's native resources.
+ if((display.lost||roomPreview||launched)&&['launch','prepare-room','return-room','playback','spectator-playback'].includes(m.command))display.requireCurrent();
  switch(m.command){
 case 'configure':{
  if(launched)throw Error('游戏已启动');
@@ -252,8 +264,10 @@ case 'prepare-room':
  if(!roomRuntime||!configured||launched||options.netplayMode==='lan')throw Error('请先配置多人游戏');
  if(!roomPreview){
   initializeGame();
-  if(!core._th17_room_preview())throw Error(err()||'TH17 房间预览加载失败');
-  display.requireCurrent();roomPreview=true;$('#loading').textContent='';core._th17_loop_start();
+  const presented=core._th17_room_preview();
+  display.requireCurrent();
+  if(!presented)throw Error(err()||'TH17 房间预览加载失败');
+  roomPreview=true;$('#loading').textContent='';core._th17_loop_start();
  }
  display.requireCurrent();return {presented:true};
 case 'resources':for(const r of m.resources||[])await resource(r);return {};
@@ -276,9 +290,11 @@ case 'return-room':
    globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
  }
  roomOwned=true;roomHud?.close();spectatorPlayback.stop();clearKeyboard();core._th17_loop_stop();
- if(!core._th17_room_return()||!core._th17_room_preview())throw Error(err()||'房间标题恢复失败');
- globalThis.__eaglerNetplayLanActive=false;
- display.requireCurrent();roomPreview=true;launched=false;first=false;core._th17_loop_start();return {presented:true};
+ const presented=core._th17_room_return()&&core._th17_room_preview();
+ if(presented)globalThis.__eaglerNetplayLanActive=false;
+ display.requireCurrent();
+ if(!presented)throw Error(err()||'房间标题恢复失败');
+ roomPreview=true;launched=false;first=false;core._th17_loop_start();return {presented:true};
 case 'launch':
  if(!configured)throw Error('请先配置游戏');
  if(!launched){
@@ -327,7 +343,12 @@ document.addEventListener('visibilitychange',()=>{if(launched||roomPreview){clea
 window.addEventListener('blur',()=>{clearKeyboard();cancelCanvasPointers();});
 // Keyboard events in the child realm do not bubble to the launcher. SDL's
 // canvas listener alone misses keys when the child BODY owns focus.
-for(const event of ['keydown','keyup'])window.addEventListener(event,e=>{if(!inputActive()||e.altKey||e.metaKey||roomHud?.ownsKey(e))return;if(keyboard.mapNative(e,event==='keydown')){e.preventDefault();e.stopImmediatePropagation();return;}if(keyboard.event(e,event==='keydown')){e.preventDefault();e.stopPropagation();}},{capture:true});
+for(const event of ['keydown','keyup'])window.addEventListener(event,e=>{
+ const down=event==='keydown';
+ if(!inputActive()||roomHud?.ownsKey(e)||(down&&(e.altKey||e.metaKey)))return;
+ if(keyboard.mapNative(e,down)){e.preventDefault();e.stopImmediatePropagation();return;}
+ if(keyboard.rawNative(e,down)){e.preventDefault();e.stopPropagation();}
+},{capture:true});
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,()=>core?.SDL3?.audioContext?.resume().catch(()=>{}),{capture:true});
 const canvasPointers=new Set();
 function cancelCanvasPointers(){
@@ -356,7 +377,7 @@ for(const [name,type] of [['pointermove',1],['pointerup',2]])window.addEventList
 for(const event of ['pointercancel','lostpointercapture'])window.addEventListener(event,e=>{
  if(canvasPointers.delete(e.pointerId))core?._th17_touch(3,e.pointerId,0,0);
 }, {capture:true});
-const display=bindWebGLPresentation(canvas,'图形环境失效，请退出后重新开始。',message=>fatal(Error(message)));
+const display=bindWebGLPresentation(canvas,displayError,message=>fatal(Error(message)));
 window.addEventListener('pagehide',()=>{if(launched||roomPreview){core._th17_loop_stop();if(launched)try{void save().catch(fatal);}catch(e){fatal(e);}core._th17_room_close?.();closeAudio();}});
 // A mobile browser may terminate a hidden page before pagehide's IDB callback.
 // Persist during play as well, with writes serialized by the sync chain.

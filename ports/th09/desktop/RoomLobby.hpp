@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 namespace Netplay { class NativeLobby; }
@@ -34,7 +35,7 @@ public:
 private:
     std::unique_ptr<Netplay::NativeLobby> service;
     nlohmann::json snapshot;
-    std::pair<std::string, unsigned> lastRun;
+    std::tuple<std::string, std::string, unsigned> lastRun;
     std::string directStart;
     bool startUpdate = false;
     unsigned initialRoute = 0;

@@ -94,10 +94,13 @@ function fixture(config = {}) {
         for (const kind of ['input', 'control']) {
             const dc = path[kind + 'Dc'];
             dc.onmessage = event => routes[seat].receivePrimary(kind, event.data);
-            if (!config.startup) dc.readyState = 'open';
+            if (!config.startup && (kind !== 'control' || config.lateControl !== seat)) dc.readyState = 'open';
         }
         if (config.startup) routes[seat].beginStartup();
-        else {routes[seat].opened('control'); routes[seat].start();}
+        else {
+            if (path.controlDc.readyState === 'open') routes[seat].opened('control');
+            routes[seat].start();
+        }
     });
     const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
     return {
@@ -394,12 +397,59 @@ for (const choice of [0, 1, 'outage']) {
     assert.equal(f.pcs.size, 4, 'one replacement, not a connection creation loop');
     f.close();
 }
+// Either receiver may still be connecting when the first control hello
+// arrives. The other direction already works. Do not delay the game's first
+// control, or let a route envelope escape into the game decoder.
+for (const late of [0, 1]) for (const singleHello of [false, true]) {
+    const early = 1 - late;
+    const f = fixture({iceServers: [], lateControl: late});
+    const replies = [0, 0];
+    for (const [seat, path] of f.paths.entries()) {
+        const dc = path.controlDc, send = dc.send.bind(dc);
+        dc.send = data => {
+            if (typeof data === 'string' && JSON.parse(data.slice(5)).kind === 'hello') {
+                // Older endpoints advertise capabilities just once.
+                if (singleHello && seat === early) return;
+                ++replies[seat];
+            }
+            send(data);
+            // Deliver each reliable control twice to check sequence deduplication.
+            if (typeof data !== 'string' && seat === early) send(data);
+        };
+    }
+    await f.advance(25);
+    f.paths[late].controlDc.readyState = 'open';
+    f.routes[late].opened('control');
+    assert(f.routes[late].send(new Uint8Array([1]), true));
+    await f.advance(25);
+    assert.deepEqual(f.deliveries[early], [[1]]);
+    assert(f.routes[early].snapshot().supported);
+    assert(f.routes[early].send(new Uint8Array([2]), true));
+    assert(f.routes[early].send(new Uint8Array([3]), true));
+    f.paths[late].controlDc.bufferedAmount = 40000;
+    await f.advance(100);
+    assert.equal(f.routes[early].snapshot().pendingControl, 2);
+    f.paths[late].controlDc.bufferedAmount = 0;
+    await f.advance(250);
+    assert.deepEqual(f.deliveries[late], [[2], [3]]);
+    assert.equal(f.routes[early].snapshot().pendingControl, 0);
+    assert.equal(f.routes[late].snapshot().supported, !singleHello,
+        'incoming envelopes alone cannot negotiate route switching');
+    assert.equal(replies[early], singleHello ? 0 : 1);
+    assert(replies[late] <= 2, 'a repeated hello does not start a reply loop');
+    assert.deepEqual(f.errors, []);
+    f.close();
+}
 {
     const f = fixture({enabled: [true, false]}); await f.advance(6000);
     assert.equal(f.pcs.size, 0, 'an endpoint without route support retains the original protocol');
     f.routes[0].send(new Uint8Array([7, 8]), true); await f.advance(50);
     assert.deepEqual(f.deliveries[1], [[7, 8]], 'legacy control bytes are unchanged');
     assert.equal(f.routes[0].snapshot().pendingControl, 0);
+    const marker = new Uint8Array([69, 84, 82, 49, 1, 0, 0, 0, 9]);
+    assert(f.routes[1].send(marker, true));
+    await f.advance(50);
+    assert.deepEqual(f.deliveries[0], [[...marker]], 'explicitly disabled routes retain unframed control bytes');
     f.close();
 }
 {

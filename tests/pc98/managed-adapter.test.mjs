@@ -14,7 +14,10 @@ const { IDBFactory } = require('fake-indexeddb');
 // Keep the authored shell, input adapters and shared keyboard bridge. Substitute
 // the native engine and DOM widgets that expect a built browser runtime.
 const engine = `
+import {openRoom, takeRoomWait} from './pc98-web-room.mjs';
   const boundary = globalThis.boundary;
+  boundary.openRoom = openRoom;
+boundary.takeRoomWait = takeRoomWait;
   export const managedAPI = boundary.api;
   export function createNativeSolo({input}) { boundary.input = input; return managedAPI; }
   export const createNativeRoom = createNativeSolo;
@@ -27,6 +30,8 @@ const boundaries = {
   './managed-native-solo.mjs': engine,
   './native/soew-full.mjs': 'export default () => globalThis.boundary.createModule();',
   './managed-native-room.mjs': engine,
+  './pc98-browser-bindings.mjs': 'export function browserBindings(){return {};}',
+
   './managed-solo.mjs': engine,
   './managed-data.mjs': `
     export const ManagedContent = {open: async () => ({files: new Set(), install(){}})};
@@ -52,6 +57,8 @@ async function compileShell(game) {
           if (path === './native/soew-full.mjs') return {path, namespace: 'boundary'};
           if (path === './native/runtime-fonts.mjs') return {path: resolve(root, 'common/browser/runtime-fonts.mjs')};
           if (path === './story-languages.mjs') return {path: resolve(root, 'common/contracts/th03/story-languages.mjs')};
+          if (path === './pc98-web-room.mjs') return {path: resolve(root, 'common/families/pc98/room/WebRoom.mjs')};
+          if (path === './pc98-browser-bindings.mjs') return {path, namespace: 'boundary'};
           const shared = resolve(root, 'common/browser', path);
           if (!existsSync(resolve(resolveDir, path)) && existsSync(shared)) return {path: shared};
         });
@@ -84,7 +91,8 @@ async function fixture(source, game, multiplayer) {
       async sync() {
         calls.push('sync');
       },
-      async start() {
+      async start({options}) {
+        boundary.options = options;
         calls.push('start');
       },
       stop() {
@@ -310,6 +318,72 @@ for (const game of ['th01', 'th02', 'th03', 'th04']) {
       ]);
       assert.equal(f.submit('keyboard-clear'), false);
     });
+    if (multiplayer) test(`${game} only reports input waits from the authorized Web launch`, async () => {
+      const f = await setup();
+      const peer = f.context.boundary;
+      const options = {netplayPlayer: 1, netplayPlayerCount: 2,
+        netplayUrl: 'ws://test.invalid/?room=' + game + 'mp-1234&run=7&player=1&member=b&roomInstance=r'};
+      assert.equal((await f.configure(options)).ok, true);
+      assert.equal((await f.rpc('launch', {launchSerial: 82, netplayWaitOnInputLoss: true})).ok, true);
+      const observe = peer.takeRoomWait(peer.options);
+      assert.equal(typeof observe, 'function');
+      observe(true, 0);
+      observe(true, 14999);
+      const waits = () => f.messages.filter(m => m.event === 'runtime-info' && 'netplayInputWaiting' in m);
+      assert.deepEqual(waits(), []);
+      observe(true, 15000);
+      observe(true, 30001);
+      observe(false, 30100);
+      assert.deepEqual(waits().map(m => [m.launchSerial, m.netplayInputWaiting]), [[82, true], [82, false]]);
+      assert.equal((await f.rpc('network-cancel')).ok, true);
+      assert.equal((await f.configure(options)).ok, true);
+      assert.equal((await f.rpc('launch', {launchSerial: 83})).ok, true);
+      assert.equal(peer.takeRoomWait(peer.options), undefined);
+    });
+
+    if (multiplayer && game !== 'th04') test(`${game} only reports input waits from the authorized mixed launch`, async () => {
+      const f = await setup();
+      const peer = f.context.boundary;
+      const url = new URL('ws://test.invalid/?room=' + game + 'mp-1234&run=1&pc98Native=1&player=0&member=m&roomInstance=r');
+      url.searchParams.set('runtimeGeneration', 'a'.repeat(64));
+      const options = {netplayPlayer: 0, netplayPlayerCount: 2, netplaySeed: 12, netplayLoadouts: [{}, {}]};
+      const launch = {netplayWaitOnInputLoss: true, launchSerial: 72};
+      f.context.__eaglerPeerTransport = {};
+      for (const [netplayUrl, command, expected] of [
+        [url.href, launch, 1],
+        [url.href, {launchSerial: 73}, 0],
+        [url.href, {...launch, launchSerial: 0}, 0],
+        [url.href + '&spectator=other', launch, 0],
+        [url.href + '&lobby=other', launch, 0],
+        [url.href.replace('player=0', 'player=1'), launch, 0],
+        [url.href.replace('member=m', 'member='), launch, 0],
+        [url.href.replace('roomInstance=r', 'roomInstance='), launch, 0],
+      ]) {
+        assert.equal((await f.configure({...options, netplayUrl})).ok, true);
+        assert.equal((await f.rpc('launch', command)).ok, true);
+        let capability, state = 1;
+        const room = peer.openRoom({title: Number(game.slice(2)), options: peer.options, instantiate: () => ({
+          memory: {buffer: new ArrayBuffer(8192)}, pc98_room_identity: () => 1, pc98_room_text: () => 0,
+          pc98_room_connect(...args) { capability = args.at(-1); return 1; },
+          pc98_room_pump: () => state, pc98_room_close() {},
+        })});
+        assert.equal(capability, expected);
+        assert.equal(room.pump(), true);
+        if (expected) {
+          state = 3;
+          assert.equal(room.pump(), true);
+          state = 2;
+          assert.equal(room.pump(), false);
+          state = 1;
+          assert.equal(room.pump(), true);
+        }
+        room.close();
+        assert.equal((await f.rpc('network-cancel')).ok, true);
+      }
+      const waits = f.messages.filter(m => m.event === 'runtime-info' && 'netplayInputWaiting' in m);
+      assert.deepEqual(waits.map(m => [m.launchSerial, m.netplayInputWaiting]), [[72, true], [72, false]]);
+    });
+
     test(`${game}/${variant} pc98 touch: validates sensitivity and applies scaled motion`, async () => {
       const f = await setup();
       for (const value of [99, 301, NaN, Infinity, '150'])

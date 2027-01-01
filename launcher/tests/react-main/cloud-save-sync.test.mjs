@@ -72,9 +72,10 @@ function environment(){
   };
   globalThis.__cloudRequest=backend;
   return {storage,reads,requests,uploaded,get current(){return current;},set current(value){current=value;},set available(value){available=value;},set unauthorized(value){unauthorized=value;},
-    makeSync({files=[],playerLock,user='alice',decide,decideStart=async kind=>kind==='other-device',restore:restorePort,isRunning=()=>false,store=storage}={}){
+    makeSync({files=[],download,playerLock,user='alice',decide,decideStart=async kind=>kind==='other-device',restore:restorePort,isRunning=()=>false,store=storage,
+      saveLanguage,read=async(_product,names)=>{reads.push([...names]);return files;}}={}){
       api.setAccountSession({status:'member',user:{username:user,name:user}});
-      const sync=api.createCloudSaveSync({storage:store,playerLock,read:async(_product,names)=>{reads.push([...names]);return files;},isRunning,notify:key=>requests.push({notify:key}),
+      const sync=api.createCloudSaveSync({storage:store,download,playerLock,read,saveLanguage,isRunning,notify:key=>requests.push({notify:key}),
         decide:decide??(async()=>'local'),decideStart,closeForHandoff:async()=>false,retirePrepared:async()=>true,restore:restorePort??(async()=>{})});
       services.add(sync);return sync;
     }};
@@ -168,6 +169,152 @@ for (const game of ['th16','th17']) test(game+' discovers save support through t
   assert.equal(await sync.beforeStart(game,signal()), 'continue');
   assert.ok(f.requests.some(request=>request.path==='v1/me/cloud-saves'));
   assert.ok(f.reads.some(names=>names.includes(score)));
+});
+
+async function localizedQueue({legacy=false,ja=22,chs=33}={}){
+  const f=environment(),name='scoreth16.dat',sent=[],game='th16';
+  const key='eagler-cloud-sync-v1:save:'+game;
+  f.current={...f.current,products:[{id:game,game,multiplayer:false,revision:0,files:[name],requiredFiles:[name]}]};
+  const accountRequest=globalThis.__cloudRequest;
+  globalThis.__cloudRequest=async(path,body,options)=>{
+    if(path!=='v1/me/cloud-saves/th16')return accountRequest(path,body,options);
+    const file=body.get('files'),bytes=new Uint8Array(await file.arrayBuffer());
+    sent.push([options.cacheOwner,file.name,...bytes]);
+    const save=snapshot([manifestFile(file.name,bytes)]);
+    return {...save,product:game,statistics:{...save.statistics,game}};
+  };
+  let language='ja';
+  const ports={
+    saveLanguage:()=>language,
+    read:async(product,names,selected=language)=>{
+      const byte=selected==='ja'?ja:chs;
+      return byte===null?[]:[makeFile(name,[byte])];
+    },
+  };
+  const playing=f.makeSync(ports);
+  startRun(playing,game);
+  await until(()=>JSON.parse(f.storage.getItem(key))?.runId);
+  playing.dispose();
+  const record=()=>JSON.parse(f.storage.getItem(key));
+  assert.equal(record().language,'ja');
+  if(legacy)f.storage.setItem(key,JSON.stringify({...record(),language:undefined}));
+  language='lang_zh-hans';
+  return {f,game,ports,sent,record,name,setLanguage:value=>{language=value;}};
+}
+
+test('TH16 sends the queued language after reopening and never gives another account that upload',async()=>{
+  const {f,ports,sent,name,record}=await localizedQueue();
+  const other=f.makeSync({...ports,user:'bob'});
+  await other.flush();
+  assert.deepEqual(sent,[]);
+  other.dispose();
+  const reopened=f.makeSync(ports);
+  await reopened.flush();
+  assert.deepEqual(sent,[['alice',name,22]]);
+  assert.equal(record().runId,null);
+  assert.equal(record().language,'ja');
+});
+
+test('two different TH16 saves with no recorded language wait across restarts for an explicit choice',async()=>{
+  const {f,game,ports,sent,record,name,setLanguage}=await localizedQueue({legacy:true});
+  const original=record(),first=f.makeSync(ports);
+  await first.flush();
+  assert.deepEqual(sent,[]);
+  assert.equal(first.getSnapshot()?.error,'cloudSave.checkLanguage');
+  assert.equal(first.hasLocalPending(game),true);
+  first.dispose();
+  const reviewed=[];
+  const reopened=f.makeSync({...ports,decide:async(_kind,_product,_signal,_comparison,context,language)=>{
+    reviewed.push([context,language]);
+    return reviewed.length===1?'cancel':'local';
+  }});
+  await reopened.flush();
+  await reopened.resolve(game,signal());
+  await reopened.flush();
+  assert.deepEqual(sent,[]);
+  assert.deepEqual(record(),original);
+  setLanguage('ja');
+  await reopened.resolve(game,signal());
+  assert.deepEqual(reviewed,[['manual','lang_zh-hans'],['manual','ja']]);
+  assert.deepEqual(sent,[['alice',name,22]]);
+  assert.equal(record().language,'ja');
+  assert.equal(reopened.hasLocalPending(game),false);
+});
+
+for(const [ja,chs,byte,language] of [[22,null,22,'ja'],[null,33,33,'lang_zh-hans'],[22,22,22,'lang_zh-hans']])
+  test('TH16 unambiguous old journal uses the only distinct save ('+ja+', '+chs+')',async()=>{
+    const {f,ports,sent,record,name}=await localizedQueue({legacy:true,ja,chs});
+    const reopened=f.makeSync(ports);
+    await reopened.flush();
+    assert.deepEqual(sent,[['alice',name,byte]]);
+    assert.equal(record().language,language);
+    assert.equal(record().runId,null);
+  });
+
+test('starting offline in the other language cannot silently replace a pending TH16 upload',async()=>{
+  const {f,game,ports,sent,record}=await localizedQueue();
+  const original=record(),reopened=f.makeSync(ports);
+  startRun(reopened,game);
+  await until(()=>reopened.getSnapshot()?.error||record().runId!==original.runId);
+  reopened.finished();
+  await reopened.flush();
+  assert.deepEqual(record(),original);
+  assert.deepEqual(sent,[]);
+});
+
+test('changing language during a TH16 comparison invalidates the choice',async()=>{
+  const {f,game,ports,sent,record,setLanguage}=await localizedQueue({legacy:true});
+  const original=record(),reopened=f.makeSync({...ports,decide:async()=>{setLanguage('ja');return 'local';}});
+  await reopened.flush();
+  await reopened.resolve(game,signal());
+  assert.deepEqual(sent,[]);
+  assert.deepEqual(record(),original);
+  assert.equal(reopened.hasLocalPending(game),true);
+});
+
+test('a failed second directory read cannot grant permission to upload the first TH16 save',async()=>{
+  const {f,game,ports,sent,record}=await localizedQueue({legacy:true});
+  const original=record(),reopened=f.makeSync({...ports,read:(product,names,language)=>{
+    if(language==='ja')throw new Error('storage unavailable');
+    return ports.read(product,names,language);
+  }});
+  await reopened.flush();
+  assert.deepEqual(sent,[]);
+  assert.deepEqual(record(),original);
+  assert.equal(reopened.hasLocalPending(game),true);
+});
+
+test('permission to replace another device does not choose a language for a legacy TH16 journal',async()=>{
+  const {f,game,ports,sent,record}=await localizedQueue({legacy:true});
+  const original=record(),seen=[];
+  f.current.pending=[{...oldMarker(),product:game}];
+  const sync=f.makeSync({...ports,
+    decideStart:async kind=>{seen.push(kind);return true;},
+    decide:async(_kind,_product,_signal,_comparison,context,language)=>{seen.push([context,language]);return 'cancel';},
+  });
+  sync.prepareLocalLaunch();
+  assert.equal(await sync.beforeStart(game,signal()),'continue');
+  sync.started(game);
+  sync.finished();
+  await sync.flush();
+  assert.deepEqual(seen,['other-device',['launch','lang_zh-hans']]);
+  assert.deepEqual(record(),original);
+  assert.deepEqual(sent,[]);
+  assert.equal(sync.hasLocalPending(game),true);
+});
+
+test('a run records its mounted TH16 directory even when the setting has already changed',async()=>{
+  const {f,game,ports,sent,record,name}=await localizedQueue();
+  f.storage.removeItem('eagler-cloud-sync-v1:save:'+game);
+  const sync=f.makeSync(ports);
+  sync.prepareLocalLaunch();
+  sync.started(game,'ja');
+  await until(()=>record()?.runId);
+  assert.equal(record().language,'ja');
+  sync.finished();
+  await sync.flush();
+  assert.deepEqual(sent,[['alice',name,22]]);
+  assert.equal(record().language,'ja');
 });
 
 test('pending saves stay idle while a multiplayer room owns preparation', async () => {
@@ -762,7 +909,7 @@ for (const choice of ['cancel','local']) test('manual preview expires on '+choic
   assert.equal(f.reads.length,1);
 });
 
-for (const outcome of ['unchanged','restored','partial','silent','missing','unreadable','sync-failure'])
+for (const outcome of ['unchanged','restored','partial','silent','missing','unreadable','malformed','sync-failure','failed-sync-changed'])
   test('a rejected first write and rollback require confirmed original bytes: '+outcome, async()=>{
     const f=environment(), original=[1,0,255];
     f.current=listing({revision:2,files:[manifestFile(scoreName,[9])]});
@@ -774,6 +921,7 @@ for (const outcome of ['unchanged','restored','partial','silent','missing','unre
           if(syncs){
             reads++;
             if(outcome==='unreadable')throw Error('device unavailable');
+            if(outcome==='malformed')return {bytes:[256]};
             if(outcome==='missing')throw Object.assign(Error('missing'),{errno:44});
           }
           return {bytes:[...bytes]};
@@ -785,10 +933,10 @@ for (const outcome of ['unchanged','restored','partial','silent','missing','unre
           throw Error('first write failed');
         }
         if(outcome==='silent')return {};
-        if(outcome!=='partial')bytes=[...input];
+        if(outcome!=='partial' && outcome!=='failed-sync-changed')bytes=[...input];
         throw Error('rollback write failed');
       },
-      async sync(){syncs++;if(outcome==='sync-failure')throw Error('sync failed');},
+      async sync(){syncs++;if(outcome==='sync-failure' || outcome==='failed-sync-changed')throw Error('sync failed');},
       async retire(){},
     };
     const sync=f.makeSync({files:[makeFile(scoreName,original)],decide:async()=> 'cloud',
@@ -799,8 +947,10 @@ for (const outcome of ['unchanged','restored','partial','silent','missing','unre
     assert.equal(syncs,1);
     assert.equal(reads,1,'the rollback must be read back even after a write error');
     assert.equal(result,confirmed?'continue':'cancel');
+    assert.deepEqual(sync.getRecoveries().map(entry=>entry.names),confirmed?[]:[[scoreName]]);
     if(confirmed)assert.deepEqual(bytes,original);
-    const warning=confirmed?'cloudSave.restoreFailed':'cloudSave.restoreUnverified';
+    const mismatch=['partial','silent','missing'].includes(outcome);
+    const warning=confirmed?'cloudSave.restoreFailed':mismatch?'cloudSave.restoreIncomplete':'cloudSave.restoreUnverified';
     assert.deepEqual(f.requests.filter(item=>item.notify).map(item=>item.notify),[warning]);
     assert.deepEqual(sync.getSnapshot(),{product:'th06',error:warning});
     assert.ok(f.storage.getItem('eagler-cloud-sync-v1:review:th06'));
@@ -823,6 +973,48 @@ test('a failed creation must also verify the removal of the new file', async()=>
     },
     async sync(){},async retire(){},
   };
-  await assert.rejects(api.writeCloudSaveArchive(access,{[scoreName]:Uint8Array.of(9)},signal(),[scoreName]),{name:'CloudSaveRecoveryError'});
+  await assert.rejects(api.writeCloudSaveArchive(access,{[scoreName]:Uint8Array.of(9)},signal(),[scoreName]),
+    {name:'CloudSaveRecoveryError',recovery:'incomplete'});
   assert.equal(removed,true);
+});
+
+test('repeated failed cloud restores keep independent local downloads only until account or page exit',async()=>{
+  const f=environment(), downloads=[];
+  f.current=listing({revision:2,files:[manifestFile(scoreName,[9])]});
+  let original=[0,1,255];
+  const sync=f.makeSync({files:[makeFile(scoreName,original)],decide:async()=> 'cloud',
+    download(name,bytes,mime){downloads.push([name,[...new Uint8Array(bytes)],mime]);new Uint8Array(bytes).fill(0);},
+    restore:(_product,_snapshot,signal,names)=>{
+      let changed=false;
+      return api.writeCloudSaveArchive({
+        async send(command,{path}){
+          if(path!==scoreName)throw Object.assign(Error('absent'),{errno:44});
+          if(command==='read')return {bytes:changed?[99]:original};
+          changed=true;
+          throw Error('failed write');
+        },
+        async sync(){},async retire(){},
+      },{[scoreName]:Uint8Array.of(9)},signal,names);
+    }});
+  await sync.resolve('th06',signal());
+  original=[4,5,6];
+  await sync.resolve('th06',signal());
+  const [first,second]=sync.getRecoveries();
+  assert.notEqual(first.id,second.id);
+  assert.equal(downloads.length,0);
+  for(const item of [second,first,first])await sync.downloadRecovery(item.id);
+  assert.deepEqual(downloads,[[4,5,6],[0,1,255],[0,1,255]].map(bytes=>[scoreName,bytes,'application/octet-stream']));
+  assert.ok(!JSON.stringify([...f.storage.values]).includes('0,1,255'));
+  assert.deepEqual(f.uploaded,[]);
+  api.setAccountSession({status:'member',user:{username:'bob',name:'Bob'}});
+  api.setAccountSession({status:'member',user:{username:'alice',name:'Alice'}});
+  assert.deepEqual(sync.getRecoveries(),[]);
+  await sync.downloadRecovery(first.id);
+  await sync.resolve('th06',signal());
+  const [third]=sync.getRecoveries();
+  assert.notEqual(third.id,first.id);
+  sync.dispose();
+  assert.deepEqual(sync.getRecoveries(),[]);
+  await sync.downloadRecovery(third.id);
+  assert.equal(downloads.length,3);
 });

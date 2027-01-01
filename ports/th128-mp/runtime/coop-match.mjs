@@ -5,7 +5,7 @@ import {createCoopLockstep} from './coop-lockstep.mjs';
 const barrier='th128-coop-barrier/2';
 // R is a shared restart request; peers acknowledge the same last frame, without asking
 // each human to vote or manufacturing remote inputs for a machine which is behind.
-export async function createCoopMatch({rules,localPlayer,allowedMask,openEngine,createTimeline,send,signal,onConfirmed=()=>{}}){
+export async function createCoopMatch({rules,localPlayer,allowedMask,openEngine,createTimeline,send,signal,waitForPeers=false,onConfirmed=()=>{}}){
  const n=rules.players,owner=new AbortController(),live=signal?AbortSignal.any([signal,owner.signal]):owner.signal;
  let current,restart=null,closed=false,error=null,previous=null;
  function check(){live.throwIfAborted();if(closed)throw Error('Closed co-op room');if(error)throw error;}
@@ -16,14 +16,14 @@ export async function createCoopMatch({rules,localPlayer,allowedMask,openEngine,
     if(effects?.cleared||effects?.teamOver)result.reason=effects.cleared?'cleared':'team-over';
     else if(row.frame+1===TH128_COOP_FRAME_LIMIT)result.reason='time-limit';
     if(result.reason){tape.seal('completed');previous=tape;}
-  }});const pause=createCoopPause({players:n,seat:localPlayer,epoch:r.epoch,key,send,position:()=>round.status().next,confirmed:()=>tape.status().nextFrame});return {r,key,tape,round,pause,result};}catch(e){engine.close();throw e;}
+  }});const pause=createCoopPause({players:n,seat:localPlayer,epoch:r.epoch,key,send,waitForPeers,position:()=>round.status().next,confirmed:()=>tape.status().nextFrame});return {r,key,tape,round,pause,result};}catch(e){engine.close();throw e;}
  }
  current=await open(rules);
  function packet(phase,frame,action){return {schema:barrier,phase,action,seat:localPlayer,epoch:current.r.epoch,key:current.key,frame};}
  function freeze(action='restart'){if(restart)return;const fence=current.tape.status().end?current.tape.status().nextFrame:current.round.status().next;
   restart={actions:new Map([[localPlayer,action]]),cause:null,frontiers:new Map([[localPlayer,fence]]),prepared:new Map(),target:null,opening:false,next:null,early:new Map(),since:performance.now()};send(packet('fence',fence,action));}
  function progress(){const b=restart;if(!b)return;
-  if(performance.now()-b.since>30000)throw Error('Cooperative restart did not reach a common frame');
+  if(!waitForPeers&&performance.now()-b.since>30000)throw Error('Cooperative restart did not reach a common frame');
   if(b.frontiers.size===n&&b.target===null){b.cause=[...b.actions.values()].includes('left')?'left':'restart';b.target=Math.max(...b.frontiers.values());if(b.target-Math.min(...b.frontiers.values())>60)throw Error('Cooperative restart peers are too far apart');}
   if(b.target===null)return;
   const frame=current.tape.status().nextFrame;if(b.target<frame)throw Error('Confirmed history passed the restart fence');

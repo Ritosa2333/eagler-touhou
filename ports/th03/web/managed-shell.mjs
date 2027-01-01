@@ -75,6 +75,8 @@ async function command(message){
     case 'prepare-room':if(!multiplayer||!configured||launched)throw Error('房间预载状态无效');return preview.prepare(language);
     case 'launch':
       if(!configured||launched)throw Error('游戏启动状态无效');
+      if(multiplayer&&options.netplayUrl)
+        (await import('./pc98-web-room.mjs')).bindRoomWait(options,message,emit);
       await preview?.sync();preview?.stop();input.clear();launchSerial=message.launchSerial??0;firstFrame=false;launched=true;
 
       api=multiplayer&&options.multiplayerPreflight?(await import('./managed-native-solo.mjs')).managedAPI:playerApi;

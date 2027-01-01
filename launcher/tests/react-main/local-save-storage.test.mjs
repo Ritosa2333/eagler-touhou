@@ -198,7 +198,7 @@ for (const product of ['th10','th10mp']) test(product + ' never reads the legacy
   const [legacy] = await readLocalManagedFiles(product, language, indexedDB, 'scoreth10c.dat');
   assert.deepEqual([...legacy.bytes], [99], 'explicit management still sees the original');
   const order = [];
-  const runtime = runtimeFor({game:'th10', variant:mp?'multiplayer':'normal', session:async (_game, operation) =>
+  const runtime = runtimeFor({game:'th10', saveLanguage:language, variant:mp?'multiplayer':'normal', session:async (_game, operation) =>
     operation({sync:async () => order.push('sync'), send:async (_type, {path}) => {
       order.push(path);
       return {bytes:[path === 'scoreth10.dat' ? 21 : 12]};
@@ -233,12 +233,22 @@ test('test features read saves from the shared IDBFS database', async () => {
   assert.deepEqual((await factory.databases()).map(database => database.name), ['/savesth06']);
 });
 
-function runtimeFor({game = 'th06', variant = 'normal', epoch = 7, session} = {}) {
+function runtimeFor({game = 'th06', variant = 'normal', epoch = 7, saveLanguage, session} = {}) {
   return {
-    getSnapshot: () => ({ready: true, game, runtimeVariant: variant, epoch}),
+    getSnapshot: () => ({ready: true, game, runtimeVariant: variant, epoch, saveLanguage}),
     withFileSession: async (receivedGame, operation, options) => session(receivedGame, operation, options),
   };
 }
+
+for (const game of ['th10','th16','th20']) test(game + ' never syncs a file session mounted in the other language during review', async () => {
+  const indexedDB = new IDBFactory(), name = 'score' + game + '.dat';
+  await seededDb(indexedDB, '/saves' + game, [
+    ['jp/' + name, Uint8Array.of(22)], ['chs/' + name, Uint8Array.of(33)],
+  ]);
+  const runtime = runtimeFor({game, saveLanguage:'ja', session:() => assert.fail('wrong save directory')});
+  const files = await collectLocalSaveFiles({product:game, names:[name], language:'lang_zh-hans', indexedDB, runtime});
+  assert.deepEqual([...await fileBytes(files[0])], [33]);
+});
 
 test('a matching ready runtime is synced first, read-only, and receives unsigned bytes', async () => {
   const factory = countingFactory(new IDBFactory()), order = [];

@@ -182,6 +182,47 @@ test('TH12 multiplayer inspects an empty replay viewer before playback presents 
   assert.equal(f.service.getSnapshot().firstFrame, true);
 });
 
+for (const tagged of [true, false]) test(`TH09 ${tagged ? 'tagged' : 'legacy'} match reports stay with a live launch`, async () => {
+  const f = fixture();
+  const plan = managedPlan('th09', {netplayMode: 'lan', netplayPlayer: 0, netplayUrl: 'wss://relay.invalid/?room=th09mp-1234&run=2&player=0'});
+  plan.runtimeVariant = 'multiplayer';
+  await f.prepare(plan, {roomReturn: true, matchLaunchSerial: !tagged});
+  const previous = f.service.launch();
+  const retired = f.ack('launch');
+  await previous;
+  f.event('exit', {status: 'success', launchSerial: retired.launchSerial});
+  assert.equal(f.service.getSnapshot().phase, 'exited');
+  await f.prepare(plan, {roomReturn: true, ...(tagged ? {matchLaunchSerial: true} : {})});
+  const launch = f.service.launch();
+  const {launchSerial} = f.ack('launch');
+  await launch;
+  const match = {th09Match: {start: 0, frames: 120, winner: 1}};
+  const reports = () => f.eventContexts.filter(({message}) => message.th09Match).length;
+  assert.equal(launchSerial, retired.launchSerial);
+  f.event('runtime-info', {...match, launchSerial, epoch: retired.epoch});
+  f.event('exit', {status: 'success', launchSerial, epoch: retired.epoch});
+  assert.equal(f.service.getSnapshot().launched, true);
+  assert.equal(reports(), 0, 'a replacement document may reuse the same launch number');
+  f.event('runtime-info', {...match, launchSerial: String(launchSerial)});
+  assert.equal(reports(), 0, 'a serial must be a number');
+  f.event('runtime-info', match);
+  assert.equal(reports(), tagged ? 0 : 1);
+  f.event('runtime-info', {...match, launchSerial});
+  assert.equal(reports(), tagged ? 1 : 2);
+  f.event('room-menu', {launchSerial});
+  await flush();
+  f.ack('configure');
+  await flush();
+  assert.equal(f.service.getSnapshot().roomPreview, true);
+  f.event('runtime-info', match);
+  f.event('runtime-info', {...match, launchSerial});
+  f.event('exit', {status: 'success', launchSerial});
+  assert.equal(reports(), tagged ? 1 : 2);
+  assert.equal(f.service.getSnapshot().roomPreview, true, 'run-scoped callbacks end with the run');
+  f.event('exit', {status: 'success'});
+  assert.equal(f.service.getSnapshot().phase, 'exited', 'the document itself can still exit');
+});
+
 test('room return keeps the same engine, synchronizes first and rejects first frames from an older launch', async () => {
   const f=fixture(), plan=managedPlan();plan.runtimeVariant='multiplayer';
   plan.configure.language='lang_zh-hans';
@@ -800,6 +841,37 @@ test('runtime: offline local package resolves the owning worker program before e
   assert.equal(f.service.getSnapshot().ready, true);
 });
 
+test('runtime: file-only maps a non-Chinese translation to the Japanese save directory at ready', async () => {
+  const f = fixture(), plan = {...managedPlan('th16'), fileOnly: true};
+  plan.configure.language = 'lang_en';
+  const preparing = f.service.prepare(plan);
+  await flush();
+  const url = new URL(f.navigations.at(-1));
+  f.event('ready');
+  const ready = f.service.getSnapshot();
+  await preparing;
+  assert.deepEqual(url.searchParams.getAll('language'), ['ja']);
+  assert.equal(ready.saveLanguage, 'ja');
+  assert.equal(f.outbound.some(message => message.command === 'configure'), false);
+  const closing = f.service.close(); await flush(); f.ack('sync');
+  assert.equal(await closing, true);
+  assert.equal(f.service.getSnapshot().saveLanguage, undefined);
+});
+
+for (const [language, directory] of [['lang_zh-hans', 'lang_zh-hans'], ['lang_en', 'ja']])
+  test('runtime: save directory follows the final ' + language + ' configure after native ready', async () => {
+    const f = fixture(), initial = managedPlan('th20');
+    initial.configure.language = directory === 'ja' ? 'lang_zh-hans' : 'ja';
+    const preparing = f.service.prepareWithReady(initial, async () => ({
+      ...initial, configure: {...initial.configure, language},
+    }));
+    await flush();
+    f.event('ready'); await flush();
+    assert.equal(f.service.getSnapshot().saveLanguage, undefined);
+    assert.equal(f.ack('configure').language, language);
+    assert.equal((await preparing).saveLanguage, directory);
+  });
+
 test('runtime: file-only readiness skips configure/resources and cannot launch gameplay', async () => {
   // Main ensureRuntime(false) is a filesystem carrier, not startGame's
   // configure/language/music pipeline. No native game claim is made here.
@@ -808,6 +880,8 @@ test('runtime: file-only readiness skips configure/resources and cannot launch g
   assert.equal(f.service.getSnapshot().fileOnly, true, 'file-only role is derived at synchronous token allocation');
   await flush(); f.event('ready'); await prepared;
   assert.equal(f.service.getSnapshot().fileOnly, true);
+  assert.equal(new URL(f.navigations.at(-1)).searchParams.has('language'), false);
+  assert.equal(f.service.getSnapshot().saveLanguage, undefined);
   assert.equal(f.service.getSnapshot().phase, 'prepared'); assert.equal(f.outbound.some(item => item.command === 'configure'), false);
   await assert.rejects(f.service.launch(), /Prepare the Runtime before launch/);
   const read = f.service.withFileSession('th06', async access => {

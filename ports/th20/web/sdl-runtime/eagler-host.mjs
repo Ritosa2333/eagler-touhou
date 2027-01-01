@@ -28,7 +28,7 @@ export function bindOutsideTouches(doc,canvas,getCore,isEnabled) {
   const touch=active.get(event.pointerId);if(!touch)return;
   active.delete(event.pointerId);
   // Cancellation must not turn an interrupted tap into a menu/bomb gesture.
-  if(event.type==='pointercancel'||event.type==='lostpointercapture')cancel();
+  if(event.type==='pointercancel'||event.type==='lostpointercapture')cancelTouch(getCore(),touch.id);
   else getCore()?.sdl_touch(2,touch.id,...(coordinates(event)||touch.point));
   consume(event);
  };
@@ -85,10 +85,16 @@ export async function resumeRuntimeAudio(Module,core,isForeground=()=>true) {
  core.sdl_loop_pause?.(0);
  return true;
 }
+const validTouchId=id=>Number.isInteger(id)&&(id|0)===id;
+export function cancelTouch(core,id) {
+ if(validTouchId(id))core?.sdl_touch(3,id,0,0);
+}
 export function directTouch(core,canvas,message,viewport) {
- const type={down:0,move:1,up:2,cancel:2}[message.type??message.action];
- const x=Number(message.x),y=Number(message.y),id=Number(message.id);
- if(type===undefined||!Number.isFinite(x)||!Number.isFinite(y)||!Number.isSafeInteger(id))return;
+ const action=message.type??message.action;
+ if(action==='cancel'){cancelTouch(core,message.id);return;}
+ const type={down:0,move:1,up:2}[action];
+ const x=Number(message.x),y=Number(message.y),id=message.id;
+ if(type===undefined||!Number.isFinite(x)||!Number.isFinite(y)||!validTouchId(id))return;
  const rect=canvas.getBoundingClientRect();
  if(rect.width<=0||rect.height<=0)return;
  core.sdl_touch(type,id,(x*viewport.width-rect.left)/rect.width,(y*viewport.height-rect.top)/rect.height);

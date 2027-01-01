@@ -286,6 +286,9 @@ RenderResult GameWindow::Render()
         {
             chainRes = Netplay::Th07LanStageProbe::RunCalcChain();
             lastSimulationTickAdvanced = Netplay::Th07LanStageProbe::LastTickAdvanced();
+#ifdef EAGLER_CALLBACK_HOST
+            Controller::FinishRoomTick(lastSimulationTickAdvanced);
+#endif
         }
         else
         {

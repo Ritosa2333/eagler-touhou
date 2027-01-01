@@ -101,7 +101,18 @@
       const emit = (event, payload = {}) => {
         if (hosted) window.parent.postMessage({ protocol, game, epoch, event, ...(event==='first-frame'?{launchSerial}:{}), ...payload }, location.origin);
       };
+      let waitingForInput = false;
+      const reportInputWait = missing => {
+        // Only a terminal disconnect replaces the wait with the connection-ended view.
+        const waiting = missing && globalThis.__eaglerPeerTransport?.disconnected !== true;
+        if (waitingForInput === waiting || !hosted || !Number.isSafeInteger(launchSerial) || launchSerial < 1) return;
+        if (waiting && (!launched || Module.eaglerOptions.netplayMode !== "lan" ||
+            Module.eaglerOptions.netplaySpectator || Module.eaglerOptions.replayViewer)) return;
+        waitingForInput = waiting;
+        emit("runtime-info", {launchSerial, netplayInputWaiting: waiting});
+      };
       globalThis.EaglerTouhouGameExited = result => {
+        reportInputWait(false);
         spectatorPlayback.stop();
         const finish = () => emit("exit", {
           status: result === 1 && !globalThis.__eaglerNetplayFailed ? "success" : "failure",
@@ -1194,6 +1205,7 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
       });
 
       window.Module = {
+        eaglerInputWaiting: reportInputWait,
         canvas: document.getElementById("canvas"),
         locateFile: path => assetVersion ? `${path}?v=${encodeURIComponent(assetVersion)}` : path,
         // Empty means original auto-detection for standalone builds. The host
@@ -1337,7 +1349,7 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
         if (!active) { cancelAllTouches(); clearBrowserKeyboard(); }
       });
       window.addEventListener("blur", () => { cancelAllTouches(); clearBrowserKeyboard(); });
-      window.addEventListener("pagehide", () => { setWebAudioActive(false); cancelAllTouches(); clearBrowserKeyboard(); });
+      window.addEventListener("pagehide", () => { reportInputWait(false); setWebAudioActive(false); cancelAllTouches(); clearBrowserKeyboard(); });
       window.addEventListener("pageshow", () => setWebAudioActive(true));
       Module.canvas.addEventListener("webglcontextlost", event => {
         event.preventDefault();

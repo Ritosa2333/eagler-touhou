@@ -17,6 +17,18 @@ if(ANDROID)
     target_link_libraries(th19-mp PRIVATE EGL)
 else()
     add_executable(th19-mp Main.cpp "${EAGLER_COMMON_ROOT}/platform/native/netplay/RoomHost.cpp")
+    # th19_sdl already supplies the ImGui core and its GLES backend. Keep
+    # the room UI out of that library, which also serves the ordinary game.
+    include("${EAGLER_COMMON_ROOT}/cmake/RoomChat.cmake")
+    eagler_add_room_chat(th19-mp)
+    target_sources(th19-mp PRIVATE
+        "${EAGLER_COMMON_ROOT}/src/overlay/RoomHud.cpp"
+        "${EAGLER_COMMON_ROOT}/src/overlay/SdlImGuiOverlay.cpp")
+    target_include_directories(th19-mp PRIVATE
+        "${EAGLER_COMMON_ROOT}/third_party/imgui"
+        "${EAGLER_COMMON_ROOT}/third_party/imgui/backends")
+    target_compile_definitions(th19-mp PRIVATE IMGUI_IMPL_OPENGL_ES3 EAGLER_NATIVE_TOUCH=1)
+    eagler_link_native_gles(th19-mp TH19_GLES)
     target_link_libraries(th19-mp PRIVATE eagler::native_peer_transport eagler::native_room_services)
 endif()
 target_link_libraries(th19-mp PRIVATE th19_versus)

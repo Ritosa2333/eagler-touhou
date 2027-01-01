@@ -155,6 +155,12 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         get captured(){return nextCapture-delay;},
         get rollback(){return limit>0;},
         get confirmedFrame(){return settled;},
+        get waitingForInput(){
+            // A late row can trigger a correction while an earlier gap is
+            // still outstanding. Only the first unconfirmed row matters.
+            if(!ready()||!rows[seat].has(settled)||complete(settled))return false;
+            return limit ? finished||frame-settled>=limit : frame<nextCapture-delay;
+        },
         get corrections(){return corrections;},
         get finished(){return finished&&settled===frame;},
     };

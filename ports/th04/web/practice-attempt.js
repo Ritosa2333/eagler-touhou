@@ -66,7 +66,16 @@ export function createSoloAttempt({canvas,practice,settings,replay=null,standby=
       let externalReplay=null;
       if(replay){
         const identity=await fingerprint(sources);
-        const previousSources={
+        // Playback consumes the recorded clocks. Keep the exact previous
+        // sources for both the managed and standalone practice adapters.
+        const beforePacing={
+          '../practice-attempt.js':sources.includes('../managed-gameover.mjs')
+            ?'f1c9d215a952b5624d27773259c4ce0355cfd8343d402b175ca117de0b23b4f0'
+            :'cdbbf70ee77d88e78eb89b596e09066327bf832f8d804aa3d3d32a116aac88d4',
+          '../dosbox-adapter.js':'1bb1de7d34a856dc56ff48c83b9a2dcc2bc09e1167d9fcc2e05590fe13617529',
+          './external-host.js':'7e21ceb137676a12b3f2743f3c6dfbae6d252b645c131b6995c48adc9308fd84',
+        };
+        const previousSources={...beforePacing,
           '../practice-attempt.js':'26d784d106e358aa5e3437da0185bde05fc1124cd327d21ddcb908504721399c',
           './external-host.js':'2fe7aa28a3455126f6b31237a81cf2b26ec913cf6d26bfca227dce5119d31a59',
           './external-codec.js':'68f341b34017ed413b30900d32af0e99ae1ffdd6241b68f5594e6ae3477dca5f',
@@ -78,7 +87,8 @@ export function createSoloAttempt({canvas,practice,settings,replay=null,standby=
           './external-host.js':'a8ccea815c47f0ab5ae478f2af4e7a9365a22d12bcf9337fe5e6faa7610a4bbf',
           '../solo-worker.js':'c606d752e295310d381628ec109960c1f9661b7b9dbdbf352fd46c176b60d48e',
         };
-        if((identity!==replay.header.identity&&await fingerprint(sources,previousSources)!==replay.header.identity&&
+        if((identity!==replay.header.identity&&await fingerprint(sources,beforePacing)!==replay.header.identity&&
+          await fingerprint(sources,previousSources)!==replay.header.identity&&
           await fingerprint(sources,earlierSources)!==replay.header.identity)||replay.header.runtime!==runtime||replay.header.boundaryMode!=='sleep')throw Error('Replay 与当前游戏或模拟器版本不一致');
         externalReplay={mode:'playback',boundaryMode:'sleep',clocks:replay.clocks,events:replay.events,endBoundary:replay.header.endBoundary,endReason:replay.header.result.endReason,endPhase:replay.header.result.endPhase,timeline:replay.header.result.timeline,memoryScope:replay.header.result.memoryScope,
           onEnd:value=>{const matches=value.memoryHash===replay.header.result.memoryHash&&value.memorySha256===replay.header.result.memorySha256;emit('onPlaybackEnd',matches);},onError:fail};

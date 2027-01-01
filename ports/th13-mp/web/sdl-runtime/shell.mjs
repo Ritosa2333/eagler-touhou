@@ -1,6 +1,7 @@
 import {installStartupBranding, finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th13-sdl.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
+import {bindWebGLPresentation} from './webgl-presentation.mjs';
 import {installContextAttributes} from './context-attributes.mjs';
 import {installLanguagePack} from './language-pack.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -193,8 +194,19 @@ function offerMultiplayerReport(message, stack) {
   });
   errorBox.append(download);
 }
-const fatal = e => {
-  const message = e?.message || String(e);
+const displayError = '图形环境失效，请退出后重新开始。';
+let displayErrorReported = false;
+let disconnectedRun = null;
+const fatal = (e, disconnected = false) => {
+  let message = e?.message || String(e);
+  // The SDL swap and the browser event can report the same lost context in either order.
+  if ((message === displayError || message === 'WebGL context lost') && !display.confirmed()) {
+    if (displayErrorReported) return;
+    displayErrorReported = true;
+    message = displayError;
+  }
+  disconnectedRun = disconnected && launched && options.netplayMode === 'lan' &&
+    !options.netplaySpectator && !options.replayViewer ? launchSerial : null;
   $('#error').textContent = message;
   try { core?._th13_loop_pause(1); } catch {}
   offerMultiplayerReport(message, e?.stack);
@@ -556,15 +568,28 @@ async function initializeTitle() {
   performance.mark('eagler-startup-image');
   await new Promise(requestAnimationFrame);
   await new Promise(requestAnimationFrame);
+  display.requireCurrent();
   if (!core._th13_initialize()) throw Error(err());
   apply();
-  await finishStartupAnimation(startupImageAt, frames => core._th13_draw_startup(frames));
+  await finishStartupAnimation(startupImageAt, frames => {
+    display.requireCurrent();
+    const ok = core._th13_draw_startup(frames);
+    if (!ok) {
+      const reason = err();
+      if (reason) throw Error(reason);
+    }
+    return ok;
+  });
+  display.requireCurrent();
   performance.mark('eagler-startup-menu-ready');
   first = false;
   $('#loading').textContent = '';
 }
 
 async function command(m) {
+  if ((display.lost || launched || roomPreview) &&
+      ['prepare-room', 'return-room', 'launch', 'spectator-playback'].includes(m.command))
+    display.requireCurrent();
   switch (m.command) {
     case 'prepare-room':
       roomOwned = true;
@@ -573,10 +598,12 @@ async function command(m) {
       if (!roomPreview) {
         await initializeTitle();
         if (!core._th13_room_preview()) throw Error(err() || '房间标题呈现失败');
+        display.requireCurrent();
         roomPreview = true;
         core._th13_loop_start();
         await new Promise(requestAnimationFrame);
       }
+      display.requireCurrent();
       return {presented: true};
     case 'configure':
       if (launched) throw Error('不能配置正在运行的游戏');
@@ -622,6 +649,13 @@ async function command(m) {
     }
     case 'return-room':
       if (!runtimeBuild.multiplayer) throw Error('此 Runtime 不支持返回房间');
+      if (m.leaveRun === true) {
+        // The retained document may already have a different seat or run.
+        if (!launched || !Number.isSafeInteger(launchSerial) || launchSerial < 1 || m.launchSerial !== launchSerial)
+          throw Error('本次离开请求所属的对局已结束');
+        if (options.netplayMode === 'lan' && !options.netplaySpectator && !options.replayViewer)
+          globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
+      }
       roomOwned = true;
       roomHud?.close();
       spectatorPlayback?.stop();
@@ -630,14 +664,22 @@ async function command(m) {
       multiplayerBridge.retire();
       if (!core._th13_room_return() || !core._th13_room_preview())
         throw Error(err() || '返回房间失败');
+      display.requireCurrent();
       roomPreview = true;
       launched = first = false;
       core._th13_loop_start();
       await new Promise(requestAnimationFrame);
+      display.requireCurrent();
+      // A peer can disconnect while the launcher is saving. Only a successful
+      // return retires that run's alert and its report button on this document.
+      if (disconnectedRun === launchSerial) {
+        $('#error').textContent = '';
+        disconnectedRun = null;
+      }
       return {presented: true};
     case 'launch':
-      launchSerial = Number(m.launchSerial) || 0;
       if (!launched) {
+        launchSerial = Number(m.launchSerial) || 0;
         if (roomPreview) core._th13_loop_stop();
         else await initializeTitle();
         launched = true;
@@ -653,6 +695,7 @@ async function command(m) {
             startPlaybackReports('replay/' + options.replayPath.split('/').pop());
           } else if (await multiplayerBridge.launch()) loopStarted = true;
         }
+        display.requireCurrent();
         if (loopStarted) core._th13_loop_start();
         if (runtimeBuild.multiplayer && options.replayViewer === true && !loopStarted) {
           first = true;
@@ -676,6 +719,7 @@ async function command(m) {
         if (!bytes) throw Error('文件不存在');
         return inspectReplay(bytes);
       }
+      display.requireCurrent();
       if (m.action === 'pause' || m.action === 'play') {
         if (!core._th13_mp_replay_pause(m.action === 'pause' ? 1 : 0))
           throw Error('回放暂停控制失败');
@@ -702,6 +746,7 @@ async function command(m) {
       const name = target.slice(7), bytes = readReplayFile(name);
       if (!bytes) throw Error('文件不存在');
       await multiplayerBridge.openReplay(name, m.stage, bytes);
+      display.requireCurrent();
       core._th13_loop_start();
       startPlaybackReports(target);
       return {};
@@ -786,7 +831,7 @@ window.addEventListener('message', e => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (launched) {
+  if (launched && display.confirmed()) {
     clearKeyboard();
     cancelTouch();
     if (!runtimeBuild.multiplayer) core._th13_loop_pause(+document.hidden);
@@ -828,10 +873,7 @@ for (const event of ['keydown', 'keyup']) window.addEventListener(event, e => {
 }, {capture: true});
 
 for (const event of ['pointerdown', 'keydown']) window.addEventListener(event, () => core?.SDL3?.audioContext?.resume().catch(() => {}), {capture: true});
-canvas.addEventListener('webglcontextlost', e => {
-  e.preventDefault();
-  fatal(Error('图形环境失效，请退出后重新开始。'));
-});
+const display = bindWebGLPresentation(canvas, displayError, message => fatal(Error(message)));
 canvas.addEventListener('webglcontextrestored', () => console.warn('[th13] 图形上下文已恢复，请重新启动游戏。'));
 window.addEventListener('error', event => {
   if (launched && runtimeBuild.multiplayer && options.netplayMode === 'lan' &&
@@ -851,7 +893,12 @@ const initialized = (async () => {
     canvas,
     printErr: console.error,
     onGameFrame(ok, ms, count) {
-      if (!ok) { fatal(Error(err())); return; }
+      if (!ok) {
+        const peer = globalThis.__eaglerPeerTransport;
+        fatal(Error(err()), peer?.disconnected === true && !peer.failed && !peer.closed);
+        return;
+      }
+      if (!display.confirmed()) return;
       ticks += count;
       presents++;
       maxFrameMs = Math.max(maxFrameMs, ms);

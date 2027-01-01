@@ -202,8 +202,8 @@ void stalled_cadence(){
  // Budget yields retain debt too; long outages retain no more than 100 ms.
  clock.accumulate(10.);assert(clock.debt<=.1&&clock.due()==4);
  clock.reset();assert(clock.due()==0);
- // Ordinary play still consumes all scheduled ticks using its original API.
- assert(clock.advance(2./60.)==2&&clock.due()==0);
+ // Leaving a room restores ordinary single-step dispatch.
+ assert(clock.advance(2./60.)==1&&clock.due()==0);
  std::puts("PASS: peer waits and budget yields retain bounded cadence debt");
 }
 void input_latch(){

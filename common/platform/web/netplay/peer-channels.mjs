@@ -155,7 +155,7 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
         async schedulePeerRecovery(peerId, immediate = false, silentStall = false) {
             const peer = this.peers.get(peerId);
             if (!peer || this.closed || this.disconnected || this.relayReleased || this.route !== 'rtc' || this.rtcReplacing ||
-                this.rtcReplaceRequested || peer.recoveryTimer || peer.restartInFlight) return;
+                this.gameplayStopped || this.rtcReplaceRequested || peer.recoveryTimer || peer.restartInFlight) return;
             const failed = peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed';
             const disconnected = peer.pc.connectionState === 'disconnected' || peer.pc.iceConnectionState === 'disconnected';
             const inputStalled = () => {

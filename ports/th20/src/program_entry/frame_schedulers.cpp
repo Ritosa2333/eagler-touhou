@@ -1,8 +1,5 @@
 #include "program_entry.hpp"
 #include "unrecovered_dependencies.hpp"
-#ifdef TH_SDL3
-#include "platform/Time.hpp"
-#endif
 #include <cstring>
 #include <emmintrin.h>
 
@@ -87,30 +84,28 @@ int run_unlimited_frame(WindowStatePrefix& w) {
     return 0;
 }
 
-// 0x00419de0: software-paced path. Keep strict '<', exact operation order and
-// one-millisecond Sleep threshold (1.5 ms), including the no-update branch.
+// 0x00419de0: only the standalone loop still owns a software deadline.
+// SDL calls this after sampling the input for an already scheduled tick.
+// Its frame clock can include work from the previous callback.
 int run_timed_frame(WindowStatePrefix& w) {
     w.current_time = u::read_clock(w);
     if (w.current_time < w.previous_time) w.next_update_time = w.current_time;
     w.previous_time = w.current_time;
-#ifdef TH_SDL3
-    if (1.5 <= mul64(sub64(w.next_update_time, w.current_time), 1000.0)) web::time::sleep(1);
-#else
+#ifndef TH_SDL3
     if (1.5 <= mul64(sub64(w.next_update_time, w.current_time), 1000.0)) Sleep(1);
+    if (!(w.next_update_time < w.current_time)) return 0;
 #endif
-    if (w.next_update_time < w.current_time) {
-        while (w.next_update_time < w.current_time)
-            w.next_update_time = add64(div64(1.0, 60.0), w.next_update_time);
-        const auto status = update_frame();
-        if (status != 0) return status;
-        increment_draw_counter(w);
-        if (static_cast<int>(graphics_state.configuration.frame_skip) + 1 <= static_cast<int>(w.draw_counter)) {
-            draw_frame();
-            w.draw_counter = 0;
-            u::fn_004199a0(w);
-        }
-        finish_update(w);
+    while (w.next_update_time < w.current_time)
+        w.next_update_time = add64(div64(1.0, 60.0), w.next_update_time);
+    const auto status = update_frame();
+    if (status != 0) return status;
+    increment_draw_counter(w);
+    if (static_cast<int>(graphics_state.configuration.frame_skip) + 1 <= static_cast<int>(w.draw_counter)) {
+        draw_frame();
+        w.draw_counter = 0;
+        u::fn_004199a0(w);
     }
+    finish_update(w);
     return 0;
 }
 

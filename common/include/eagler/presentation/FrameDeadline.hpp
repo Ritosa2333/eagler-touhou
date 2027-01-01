@@ -53,6 +53,17 @@ inline std::int64_t AlignedRefreshStart(std::int64_t now, std::int64_t next,
     return start <= now + 2 * period ? start : 0;
 }
 
+// A stale callback must not move the baseline back and credit the same
+// interval a second time. A negative previous sample marks a new timeline.
+// Keep the caller's units so existing clocks retain their rounding order.
+inline double SampleDisplayElapsed(double timestamp, double& previous) noexcept
+{
+    if (!std::isfinite(timestamp) || timestamp <= previous) return 0.;
+    const double elapsed = previous < 0. ? 0. : timestamp - previous;
+    previous = timestamp;
+    return elapsed;
+}
+
 // Allow a browser callback that lands just before a logical deadline to serve
 // it now. Callers subtract the full interval so this advance is carried to
 // subsequent callbacks and does not increase the long-term simulation rate.

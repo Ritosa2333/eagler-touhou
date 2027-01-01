@@ -46,6 +46,7 @@
 #include <eagler/thprac/PracticeMobilePanels.hpp>
 #endif
 #include "../../../portable/sdl/FrameCadence.hpp"
+#include <eagler/presentation/FrameDeadline.hpp>
 #include "../../../portable/sdl/PresentationCadence.hpp"
 #include "../game/HighRefresh.hpp"
 #include "../../../portable/input/TouchController.hpp"
@@ -482,6 +483,7 @@ touhou::input::TouchState touch_state(){
     if(session.state.replay){s.context=3;return s;}
     const auto& player=*session.battle->player;const auto& p=player.motion.state;
     s.context=session.battle->dialogue&&session.battle->dialogue->active?2:1;s.instance=int(session.state.stage);s.ready=player.state.life_state==1;
+    s.respawning=player.state.life_state==0;
     s.x=p.position.x;s.y=p.position.y;s.fast=float(p.normal_speed)/128;s.slow=float(p.focus_speed)/128;
     s.min_x=-184;s.max_x=184;s.min_y=32;s.max_y=432;return s;
 }
@@ -509,6 +511,14 @@ void touch_event(int type,int id,float x,float y){
 #ifdef EAGLER_NATIVE_TOUCH
     sync_touch();
 #endif
+    if(type==3){
+#ifdef TH_ENABLE_THPRAC
+        if(practice_pointers.route(1,id,false))browser::ThpracUi::cancel_pointer();
+#endif
+        practice_pointers.cancel(id);
+        gestures.cancel_pointer(id);
+        return;
+    }
     if(unsigned(type)>2||!std::isfinite(x)||!std::isfinite(y))return;
 #ifdef TH_ENABLE_THPRAC
     // Same normalized direct-touch -> native ImGui bridge as TH08/TH10.
@@ -554,8 +564,12 @@ bool sample_and_tick(){
         if(event.type==SDL_EVENT_QUIT){app.session.state.phase=GameSessionPhase::finished;return true;}
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
+        if(event.type==SDL_EVENT_FINGER_CANCELED&&eagler::touch::Configured()){
+            if(const int id=eagler::touch::CancelFinger(event.tfinger))touch_event(3,id,0,0);
+            continue;
+        }
         if(eagler::touch::ProcessEvent(event,touch_event,cancel_touch))continue;
-        if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
+        if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
             eagler::touch::Cancel();cancel_touch();continue;
         }
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::touch::Cancel();
@@ -570,7 +584,7 @@ bool sample_and_tick(){
         {
             // Canvas gestures belong to SDL; the host bridge handles only gestures
             // originating outside it. Match TH08/TH10's native finger-event path.
-            if(event.type==SDL_EVENT_FINGER_CANCELED){cancel_touch();continue;}
+            if(event.type==SDL_EVENT_FINGER_CANCELED){touch_event(3,int(event.tfinger.fingerID),0,0);continue;}
             if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)
                 touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
                             int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
@@ -704,7 +718,7 @@ static bool display_frame(double time,bool follow_vsync=false){
 #ifdef __EMSCRIPTEN__
     const double begin=emscripten_get_now();
 #endif
-    const double delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+    const double delta=eagler::presentation::SampleDisplayElapsed(time,previous_frame)/1000.;
     if(suspended){cadence.reset();
 #ifdef TH_ENABLE_THPRAC
         practice_cadence.reset();
@@ -974,6 +988,7 @@ int run(){
     th11_always_hitbox(config.always_hitbox);
 #ifdef __ANDROID__
     app.graphics.backend.display_timing.SetEnabled(!config.logic_only&&(!config.playback()||config.pace_replay),config.limit);
+    if(eagler::touch::Configured())SDL_SetHint("EAGLER_ANDROID_CANCEL_POINTER","1");
 #endif
     int result=0;
     if(!config.playback()){
@@ -1014,6 +1029,7 @@ int run(){
         }
     }else result=run_replay();
 #ifdef __ANDROID__
+    SDL_ResetHint("EAGLER_ANDROID_CANCEL_POINTER");
     lifecycle.Stop();
     app.graphics.backend.display_timing.SetEnabled(false);
 #endif

@@ -56,6 +56,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     const memory = new WebAssembly.Memory({initial: 1});
     const stats = new Uint32Array(memory.buffer, 128, 6);
     const pauses = [];
+    const contacts = [];
     const core = {
       sdl_stats: () => stats.byteOffset, application_error: () => 0, sdl_audio_stats: () => 192,
       memory, allocate: () => 32, graphics_allocate: () => 32, deallocate() {}, graphics_free() {},
@@ -67,7 +68,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
       th11_loop_start() { ++loopStarts; }, th11_loop_stop() {}, th11_audio_close() {}, sdl_touch_options() {},
       sdl_key(_, down) { actions.push(down ? 'down' : 'up'); },
       sdl_keys_clear() { actions.push('clear'); },
-      sdl_touch() { actions.push('touch'); },
+      sdl_touch(type, id) { contacts.push([type,id]); actions.push('touch'); },
       sdl_touch_controls() { actions.push('controls'); },
       sdl_touch_cancel() { actions.push('cancel'); },
     };
@@ -181,7 +182,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
       assert.equal(firstFrames().length, 1);
       if (multiplayer) assert.equal(firstFrames()[0].launchSerial, 19);
     });
-    if (game === 'th08' || game === 'th10') checkKeyboardOwnership(globalThis, window, () => actions);
+    if (game === 'th08' || game === 'th10' || game === 'th20') checkKeyboardOwnership(globalThis, window, () => actions);
     replies.length = actions.length = 0;
     holdSave = true;
     postCommand('save', 'sync');
@@ -196,18 +197,29 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     postCommand('down', 'keyboard', {...keyboard, down: true});
     postCommand('up', 'keyboard', {...keyboard, down: false});
     postCommand('clear', 'keyboard-clear');
+    if (game === 'th20') {
+      contacts.length = 0;
+      const contact = (type, id) => postCommand(undefined, 'direct-touch', {type, id, x: .2, y: .4});
+      contact('down', 1);
+      contact('down', 2);
+      postCommand(undefined, 'touch-cancel', {id: 2});
+      contact('move', 1);
+      assert.deepEqual(contacts, [[0,1], [0,2], [3,2], [1,1]]);
+      assert.deepEqual(actions.splice(3), ['touch', 'touch', 'touch', 'touch']);
+    }
     postCommand('touch', 'direct-touch', {id: 4, type: 'down', x: .3, y: .4});
     postCommand('controls', 'touch-controls', {controls: {fireEnabled: true}});
     postCommand('cancel', 'touch-cancel');
     postCommand('read', 'read', {path: game + '.cfg'});
     const immediate = ['down', 'up', 'clear'], touch = ['touch', 'controls', 'cancel'];
-    if (game === 'th11') immediate.push(...touch);
+    const liveTouch = game === 'th11' || game === 'th20';
+    if (liveTouch) immediate.push(...touch);
     assert.deepEqual(actions, immediate);
     await settle();
     assert.deepEqual(replies.map(({message}) => message.request), immediate);
     finish(Object.assign(new Error('save failed'), {errno: 17}));
     await settle();
-    const delayed = game === 'th11' ? [] : touch;
+    const delayed = liveTouch ? [] : touch;
     assert.deepEqual(actions, [...immediate, ...delayed, 'read']);
     const ok = request => ({...identity, request, ok: true});
     const expected = [...immediate.map(ok),
@@ -245,11 +257,20 @@ for (const game of ['th08', 'th10', 'th11']) {
   });
 }
 
-for (const lostAt of ['none', 'manifest', 'connection']) {
-  test('TH17 rechecks the room display across asynchronous startup, loss=' + lostAt, {timeout: 5000}, async t => {
-    const {window, parent, location, ready, send} = hostedRuntime('th17');
+for (const [variant, lostAt] of [
+  ['normal', 'none'], ['multiplayer', 'auto-return'], ['multiplayer', 'none'], ['multiplayer', 'manifest'], ['multiplayer', 'connection'],
+  ['multiplayer', 'preview'], ['multiplayer', 'return-ok'], ['multiplayer', 'return'], ['multiplayer', 'return-swap'],
+]) {
+  const multiplayer = variant === 'multiplayer';
+  const name = multiplayer ? 'TH17 rechecks the room display across startup and return, loss=' + lostAt
+    : 'TH17 ordinary shell keeps editor input and shortcuts outside gameplay';
+  test(name, {timeout: 5000}, async t => {
+    const {window, parent, location, ready, send, events} = hostedRuntime('th17');
+    if (!multiplayer) location.searchParams.delete('runtimeVariant');
+    const keys = [];
     location.searchParams.set('managedData', '1');
-    const canvas = Object.assign(new EventTarget(), {getContext: () => ({isContextLost: () => false})});
+    let lost = false;
+    const canvas = Object.assign(new EventTarget(), {getContext: () => ({isContextLost: () => lost})});
     const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => canvas});
     parent.__eaglerPrepareManagedRuntimeDataV1 = () => ({buffer: new ArrayBuffer(16)});
     const entered = Promise.withResolvers(), release = Promise.withResolvers();
@@ -267,25 +288,34 @@ for (const lostAt of ['none', 'manifest', 'connection']) {
         await release.promise;
         return Response.json({product: 'th17mp', features: {multiplayer: true}, execution: {sha256: '1'.repeat(64)}});
       },
-      makeModule: async () => ({
+      makeModule: async ({onGameFrame}) => ({
+        onGameFrame, _th17_phase: () => 4, _th17_room_rollback: () => 0,
+        _th17_mp_replay_save: () => 1, _th17_save_scores: () => 1,
         IDBFS: {}, FS: {mkdirTree() {}, symlink() {}, mount() {}, writeFile() {}, syncfs(_, done) { done(); }},
         HEAPU8: new Uint8Array(1024), HEAPU32: new Uint32Array(256), _malloc: () => 128, _free() {},
         _th17_music_enabled() {}, _th17_always_hitbox() {}, _th17_touch_options() {}, _th17_render_scale() {},
-        _th17_initialize: () => 1, _th17_room_preview: () => 1, _th17_loop_stop() {}, _th17_loop_pause() {},
-        _th17_room_open() {
+        _th17_initialize: () => 1, _th17_error: () => 0, _th17_keys_clear() {}, _th17_loop_stop() {}, _th17_loop_pause() {},
+        _th17_room_return() { operations.push('return'); return 1; },
+        _th17_room_preview() {
+          operations.push('present');
+          lost = lostAt === 'preview' || (['auto-return', 'return-swap'].includes(lostAt) && operations.includes('return'));
+          return !lost;
+        },
+        _th17_key(_, down) { keys.push(down ? 'down' : 'up'); },
+        _th17_room_open: multiplayer ? () => {
           operations.push('connect');
           if (lostAt === 'connection') queueMicrotask(loseDisplay);
           return 1;
-        },
+        } : undefined,
         _th17_loop_start() { operations.push('start'); },
       }),
     });
     t.mock.method(globalThis, 'setInterval', () => {});
-    const [target] = targets({game: 'th17', variant: 'multiplayer'});
+    const [target] = targets({game: 'th17', variant});
     const shell = new URL('../../' + target.directory + '/web/sdl-runtime/shell.mjs?lost=' + lostAt, import.meta.url);
     const hooks = registerHooks({resolve(name, context, next) {
       if (context.parentURL === shell.href) {
-        if (name === './th17.mjs') return {url: 'data:text/javascript,export default globalThis.makeModule%3B#' + lostAt, shortCircuit: true};
+        if (name === './th17.mjs') return {url: 'data:text/javascript,export default globalThis.makeModule%3B#' + variant + lostAt, shortCircuit: true};
         if (name === './room-hud-bridge.mjs') return {url: 'data:text/javascript,export function createRoomHudBridge(){}', shortCircuit: true};
         if (['./save-sync.mjs', './webgl-presentation.mjs', './direct-input-bridge.mjs', './local-replay-native.mjs', './spectator-playback.mjs'].includes(name))
           return {url: new URL('../../common/browser/' + name, import.meta.url).href, shortCircuit: true};
@@ -296,17 +326,63 @@ for (const lostAt of ['none', 'manifest', 'connection']) {
     await import(shell);
     await ready;
     await send('configure', {music: 'none', options: {}});
-    await send('prepare-room');
-    assert.deepEqual(operations.splice(0), ['start']);
+    if (lostAt === 'preview') {
+      const reply = await send('prepare-room', {}, false);
+      assert.match(reply.error, /图形环境/);
+      loseDisplay();
+      lost = false;
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+      await send('prepare-room', {}, false);
+      await send('launch', {launchSerial: 1}, false);
+      assert.deepEqual(operations, ['present']);
+      assert.ok(!events.some(e => e.event === 'first-frame'));
+      return;
+    }
+    await send(multiplayer ? 'prepare-room' : 'launch');
+    assert.deepEqual(operations.splice(0), multiplayer ? ['present', 'start'] : ['start']);
+    if (lostAt === 'none') checkKeyboardOwnership(globalThis, window, () => keys);
+    if (!multiplayer) return;
+    if (lostAt.startsWith('return')) {
+      await send('configure', {music: 'none', options: {replayViewer: true}});
+      await send('launch', {launchSerial: 1});
+      if (lostAt === 'return') {
+        loseDisplay();
+        canvas.dispatchEvent(new Event('webglcontextrestored'));
+      }
+      const reply = await send('return-room', {}, lostAt === 'return-ok');
+      if (lostAt === 'return-ok') {
+        assert.equal(reply.presented, true);
+        assert.deepEqual(operations, ['return', 'present', 'start']);
+      } else {
+        assert.match(reply.error, /图形环境/);
+        assert.deepEqual(operations, lostAt === 'return' ? [] : ['return', 'present']);
+      }
+      assert.equal(events.filter(e => e.event === 'first-frame').length, 1);
+      return;
+    }
     await send('configure', {music: 'none', options: {
       netplayMode: 'lan', netplayPlayer: 0, netplayPlayerCount: 2, netplaySeed: 1, netplayDifficulty: 0,
       netplayUrl: 'ws://relay.invalid/?room=th17mp-test&run=1', netplayLoadouts: [{character: 0, shot: 0}, {character: 1, shot: 0}],
     }});
-    const launch = send('launch', {launchSerial: 1}, lostAt === 'none');
+    const launch = send('launch', {launchSerial: 1}, lostAt === 'none' || lostAt === 'auto-return');
     await entered.promise;
     if (lostAt === 'manifest') loseDisplay();
     release.resolve();
     const result = await launch;
+    if (lostAt === 'auto-return') {
+      window.Module.onGameFrame(true, 1, 1, true);
+      await new Promise(setImmediate);
+      assert.deepEqual(operations, ['connect', 'start', 'return', 'present']);
+      loseDisplay();
+      const errors = () => events.filter(e => e.event === 'error').map(e => e.error);
+      assert.equal(errors().length, 1);
+      assert.match(errors()[0], /图形环境/);
+      assert.ok(!events.some(e => e.event === 'room-menu'));
+      window.Module.HEAPU8.set(new TextEncoder().encode('other failure\0'));
+      window.Module.onGameFrame(false);
+      assert.equal(errors()[1], 'other failure');
+      return;
+    }
     if (lostAt !== 'none') assert.match(result.error, /图形环境/);
     assert.deepEqual(operations, {none: ['connect', 'start'], manifest: [], connection: ['connect']}[lostAt]);
   });

@@ -6,7 +6,7 @@ import {checkouts} from './checkouts.mjs';
 
 // Exercise the real bootstrap, managed message queue and input handlers. Only
 // browser IO, downloaded data and the native host are replaced by test doubles.
-for (const {entry, check} of checkouts) {
+for (const {entry, variant, check} of checkouts) {
   const {readSdlHostState} = await import(new URL('src/sdl-host-state.mjs', entry));
   const {ManagedInput, keyboardCode} = await import(new URL('src/managed-input.mjs', entry));
   const {TouchInput} = await import(new URL('src/touch-input.mjs', entry));
@@ -14,6 +14,7 @@ for (const {entry, check} of checkouts) {
   const {sdlPointerPosition} = await import(new URL('src/sdl-input.mjs', entry));
   async function fixture(rect = {left: 0, top: 0, width: 640, height: 480}, width = 640, height = 480) {
     const handlers = new Map(), events = [], audio = [], keys = [], controls = [], pointers = [], saves = [];
+    const pressed = [], clears = [];
     const files = new Map([['/game/music/th12_01.ogg', Uint8Array.of(1)]]);
     const snapshot = {kind: 'game', scene: 'playing', instance: 1, ready: true, x: 0, y: 8192, track: 'th12_01'};
     const canvas = {addEventListener() {}, getBoundingClientRect: () => rect}, notice = {textContent: ''};
@@ -21,7 +22,7 @@ for (const {entry, check} of checkouts) {
     const core = {
       FS: {analyzePath: path => ({exists: files.has(path)}), unlink: path => files.delete(path),
         writeFile: (path, bytes) => files.set(path, bytes), readdir: () => []},
-      _th12_host_key: (...args) => keys.push(args), _th12_host_clear() {}, _th12_host_pressed() {},
+      _th12_host_key: (...args) => keys.push(args), _th12_host_clear: n => clears.push(n), _th12_host_pressed: n => pressed.push(n),
       _th12_host_controls: (...args) => controls.push(args),
       _th12_host_pointer(...args) { pointers.push(args); return 0; },
       _th12_host_audio: value => audio.push(value),
@@ -67,7 +68,7 @@ for (const {entry, check} of checkouts) {
       const reply = events.find(event => event.request === request);
       assert.equal(reply?.ok, true, reply?.error ?? command);
     }
-    return {host, send, context, handlers, events, audio, keys, controls, pointers, files, saves, notice,
+    return {host, send, context, handlers, events, audio, keys, controls, pointers, files, saves, notice, snapshot, pressed, clears,
       refreshes: () => refreshes};
   }
 
@@ -76,6 +77,101 @@ for (const {entry, check} of checkouts) {
     await f.send('direct-touch', {type: 'down', id: 7, x: .5, y: .5});
     await f.send('direct-touch', {type: 'move', id: 7, x: .5, y: .375});
     assert.deepEqual(f.pointers, [[0, 7, 320, 240, 0], [1, 7, 320, 80, 0]]);
+  });
+
+  if (variant === 'multiplayer') check('the wait prompt still owns its touch while chat is offline', async () => {
+    const f = await fixture();
+    runInContext('roomHud={active:false}', f.context);
+    const gestures = [];
+    f.context.testCore._eagler_room_hud_touch = (type, id, x, y) => {
+      gestures.push([type, id, x, y]);
+      return id === 7;
+    };
+    for (const type of ['down', 'up']) await f.send('direct-touch', {type, id: 7, x: .75, y: .125});
+    assert.deepEqual(gestures, [[0, 7, .75, .125], [2, 7, .75, .125]]);
+    assert.deepEqual(f.pointers, []);
+    await f.send('direct-touch', {type: 'down', id: 8, x: .5, y: .5});
+    assert.deepEqual(f.pointers, [[0, 8, 320, 240, 0]]);
+  });
+
+  const direct = (f, type, id, x = 320, y = 240) => f.send('direct-touch', {type, id, x: x / 640, y: y / 480});
+
+  check('cancelling a second finger preserves the drag and cannot prime a double-tap Bomb', async () => {
+    const f = await fixture(), main = -1000000, second = -1000001;
+    f.host.touch.configure({touchEnabled: true, doubleTapBombEnabled: true});
+    await direct(f, 'down', main);
+    await direct(f, 'down', second, 400);
+    f.host.beforeFrame();
+    assert.deepEqual(f.controls.at(-1), [8, 2, 0, 8192]);
+    await f.send('touch-cancel', {id: second});
+    await direct(f, 'up', second, 400);
+    await direct(f, 'move', main, 340);
+    f.host.beforeFrame();
+    assert.deepEqual(f.controls.at(-1), [0, 2, 3840, 8192]);
+    assert.deepEqual(f.clears, []);
+    await direct(f, 'down', second, 400);
+    f.host.beforeFrame();
+    assert.equal(f.pressed.at(-1), 0);
+    await direct(f, 'up', second, 400);
+    await direct(f, 'down', second, 400);
+    f.host.beforeFrame();
+    assert.equal(f.pressed.at(-1), 2);
+    await f.send('touch-cancel', {id: main});
+    assert.deepEqual([...f.host.touch.points.keys()], [second]);
+    await f.send('touch-cancel');
+    assert.equal(f.host.touch.points.size, 0);
+    assert.deepEqual(f.clears, [1]);
+    assert.deepEqual(f.controls.at(-1), [0, 0, 0, 0]);
+  });
+
+  check('interrupted menu gesture cannot confirm or back out on a late release', async () => {
+    const f = await fixture();
+    f.snapshot.kind = 'menu';
+    f.host.frame();
+    f.host.touch.configure({touchEnabled: true});
+    await direct(f, 'down', -7);
+    await direct(f, 'down', -8);
+    await f.send('touch-cancel', {id: -7});
+    assert.deepEqual([...f.host.touch.points.keys()], [-8]);
+    await direct(f, 'up', -7);
+    await direct(f, 'up', -8);
+    f.host.beforeFrame();
+    assert.equal(f.pressed.at(-1), 0);
+    await direct(f, 'down', -7);
+    await direct(f, 'up', -7);
+    f.host.beforeFrame();
+    assert.equal(f.pressed.at(-1), 1);
+  });
+
+  check('cancellation drops only the matching deferred practice panel contact', async () => {
+    const f = await fixture();
+    f.host.touch.configure({touchEnabled: true});
+    f.context.testCore._th12_host_pointer = (type, id) => {
+      f.pointers.push([type, id]);
+      return type === 0 ? 2 : type === 1 ? 3 : 1;
+    };
+    await direct(f, 'down', -7);
+    await direct(f, 'down', -8);
+    await f.send('touch-cancel', {id: -7});
+    assert.deepEqual(f.pointers.at(-1), [3, -7]);
+    await direct(f, 'move', -7, 340);
+    await direct(f, 'move', -8, 340);
+    assert.deepEqual([...f.host.touch.points.keys()], [-8]);
+  });
+
+  if (variant === 'multiplayer') check('cancel reaches the room prompt and a game drag even when the prompt absorbs input', async () => {
+    const f = await fixture(), gestures = [];
+    f.host.touch.configure({touchEnabled: true});
+    await direct(f, 'down', -1);
+    f.context.testCore._eagler_room_hud_touch = (type, id) => { gestures.push([type, id]); return true; };
+    f.context.testCore._eagler_room_hud_cancel_touch = () => gestures.push('all');
+    await direct(f, 'down', -2, 400, 264);
+    await f.send('touch-cancel', {id: -1});
+    assert.equal(f.host.touch.points.size, 0);
+    await f.send('touch-cancel', {id: -2});
+    assert.deepEqual(gestures, [[0, -2], [3, -1], [3, -2]]);
+    await f.send('touch-cancel');
+    assert.equal(gestures.at(-1), 'all');
   });
 
   check('THPrac mouse uses CSS pixels while hosted touch follows the viewport', async () => {

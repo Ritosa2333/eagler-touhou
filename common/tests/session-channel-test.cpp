@@ -45,14 +45,14 @@ struct Mesh {
         for(std::uint8_t seat=0;seat<count;++seat)peers.emplace_back(new Peer(*this,seat));
         for(std::uint8_t seat=0;seat<count;++seat)begin(seat,100);
     }
-    void begin(std::uint8_t seat,std::uint64_t id){
+    void begin(std::uint8_t seat,std::uint64_t id,bool pendingHandoff=false){
         auto& peer=*peers[seat];SessionConfig session{};
         session.sessionId=id;session.gameId=10;session.gameplayAbi=0x543210;session.seed=1234;
         session.playerCount=static_cast<std::uint8_t>(peers.size());session.localPlayer=seat;
         CoreConfig core{};core.sessionId=id;core.playerCount=session.playerCount;core.localPlayer=seat;
         core.maxRollbackFrames=12;core.predictableButtons=0xf5;core.directionButtons=0xf0;core.maxDirectionPredictionFrames=3;
         core.allowPrediction=!exactPhase;
-        SessionChannelConfig policy;policy.adonisPhase=exactPhase;
+        SessionChannelConfig policy;policy.adonisPhase=exactPhase;policy.pendingRoomHandoff=pendingHandoff;
         CHECK(peer.gate.Reset(session));CHECK(peer.core.Reset(core));CHECK(peer.channel.BeginSession(session,now,policy));
     }
     bool route(std::uint8_t from,std::uint8_t to,bool reliable,const std::uint8_t* bytes,std::size_t size){
@@ -363,6 +363,159 @@ void backpressured_total_outage_still_times_out(){
     }
 }
 
+void room_retains_first_unacknowledged_input(){
+    for(std::uint8_t count : {2,3})for(unsigned first : {0u,2u})for(bool delay : {false,true}){
+        const auto policy=SessionChannelConfig::ForRoom(delay ? AdonisMode::Delay : AdonisMode::Rollback);
+        Mesh mesh(count,delay);
+        for(auto& p:mesh.peers){
+            p->channel.Clear();
+            CHECK(p->channel.BeginSession(p->gate.Config(),mesh.now,policy));
+        }
+        mesh.barrier();
+        auto& host=*mesh.peers.front();
+        const auto remote=mesh.peers.back()->link.seat;
+        // Only the last seat's ACK of P1 is lost. Deliver its real inputs
+        // on both lanes, including the other pair's independent progress.
+        InputPacket last;
+        mesh.drop=[&](auto from,auto to,auto,const auto& wire){
+            InputPacket p;
+            if(!DecodeInputPacket(wire.data(),wire.size(),&p))return false;
+            if(from==0&&to==remote)last=p;
+            if(from!=remote||to!=0||p.ackFrame==INVALID_FRAME||p.ackFrame<first)return false;
+            p.ackFrame=INVALID_FRAME;
+            std::vector<std::uint8_t> filtered;
+            CHECK(EncodeInputPacket(p,&filtered));
+            host.link.inbox.push_back(std::move(filtered));
+            return true;
+        };
+        constexpr unsigned frames=INPUT_HISTORY_SIZE+60;
+        std::array<unsigned,MAX_PLAYERS> checked{};
+        const auto tick=[&]{
+            for(auto& p:mesh.peers)if(next(p->core)<frames)capture(*p,next(p->core),mesh.now);
+            mesh.pump(true,17);
+            for(auto& p:mesh.peers){
+                reconcile(*p);
+                const auto frame=next(p->core);
+                const auto confirmed=p->core.ConfirmedThroughAllRemotes();
+                auto& cursor=checked[p->link.seat];
+                while(cursor<frame&&confirmed!=INVALID_FRAME&&cursor<=confirmed){
+                    std::array<FrameInput,MAX_PLAYERS> used;
+                    CHECK(p->core.ConfirmedInputs(cursor,&used));
+                    for(std::uint8_t seat=0;seat<count;++seat)CHECK(used[seat]==sample(seat,cursor));
+                    ++cursor;
+                }
+                if(frame==frames)continue;
+                const auto step=p->core.PrepareFrame(frame);
+                if(step.canAdvance)CHECK(p->core.MarkSimulated(frame,step));
+            }
+        };
+        for(unsigned i=0;i<frames;++i)tick();
+        mesh.pump(true,policy.confirmedTimeoutMs+1);
+        CHECK(last.firstInputFrame==first&&last.inputCount==MAX_REDUNDANT_INPUTS);
+        CHECK(last.inputs[0]==sample(0,first)&&host.core.HasLocalCapture(first));
+        const auto ack=first ? first-1 : INVALID_FRAME;
+        CHECK(host.core.AcknowledgedLocalThrough(remote)==ack);
+        last={};
+        CHECK(host.channel.FlushRetirementFence(host.core,host.core.LastSimulatedFrame(),mesh.now));
+        CHECK(last.firstInputFrame==first&&last.inputs[0]==sample(0,first));
+        CHECK(host.channel.WaitingForConfirmedInput()&&host.gate.CanStart());
+        if(count==3)CHECK(atLeast(host.core.AcknowledgedLocalThrough(1),first+MAX_REDUNDANT_INPUTS));
+        const auto frozen=next(host.core),captures=host.captures;
+        InputPacket stale;
+        stale.sessionId=99;stale.playerCount=count;stale.senderPlayer=remote;stale.ackFrame=first;
+        std::vector<std::uint8_t> wire;
+        CHECK(EncodeInputPacket(stale,&wire));host.link.inbox.push_back(wire);
+        const auto ignored=host.channel.PacketsIgnored();
+        tick();
+        CHECK(host.channel.PacketsIgnored()==ignored+1&&host.core.AcknowledgedLocalThrough(remote)==ack);
+        CHECK(next(host.core)==frozen&&host.captures==captures);
+        mesh.drop={};
+        for(unsigned i=0;i<frames*2;++i)tick();
+        for(auto& p:mesh.peers){
+            CHECK(next(p->core)==frames&&p->captures==frames&&p->channel.CanRetire(p->core,frames-1));
+            CHECK(checked[p->link.seat]==frames);
+        }
+    }
+}
+
+void rolling_tail_without_startup_ack(bool room){
+    // A room can attach its channel after ring wrap. A default channel
+    // still rolls the tail even when frame zero has not yet expired.
+    Mesh mesh(2);
+    const auto policy=room ? SessionChannelConfig::ForRoom(AdonisMode::Rollback) : SessionChannelConfig{};
+    for(auto& p:mesh.peers){
+        p->channel.Clear();
+        CHECK(p->channel.BeginSession(p->gate.Config(),mesh.now,policy));
+    }
+    mesh.barrier();
+    const auto frame=static_cast<std::uint32_t>((room ? INPUT_HISTORY_SIZE : MAX_REDUNDANT_INPUTS)+8);
+    for(auto& p:mesh.peers){
+        const auto local=p->link.seat;
+        for(unsigned i=0;i<=frame;++i){
+            CHECK(p->core.ScheduleLocalInput(i,sample(local,i)));
+            CHECK(p->core.SubmitRemoteInput(1-local,i,sample(1-local,i))==RemoteInputResult::Accepted);
+            CHECK(p->core.MarkSimulated(i,p->core.PrepareFrame(i)));
+        }
+        CHECK(p->core.HasLocalCapture(0)==!room);
+    }
+    auto& host=*mesh.peers[0];
+    CHECK(host.channel.LocalCaptured(host.core,frame,mesh.now));
+    const auto& wire=mesh.peers[1]->link.inbox.back();
+    InputPacket packet;
+    CHECK(DecodeInputPacket(wire.data(),wire.size(),&packet));
+    CHECK(packet.latestFrame==frame&&packet.inputCount==MAX_REDUNDANT_INPUTS);
+    CHECK(mesh.peers[1]->channel.LocalCaptured(mesh.peers[1]->core,frame,mesh.now));
+    mesh.pump(true);
+    for(auto& p:mesh.peers)CHECK(p->channel.CanRetire(p->core,frame));
+}
+
+void room_handoff_enables_waiting_only_on_the_bound_run(){
+    Mesh mesh(2);
+    auto& host=*mesh.peers[0];
+    CHECK(!host.channel.EnableRoomWaiting(host.core,100)); // direct connection
+    const auto start=[&](unsigned run){
+        for(auto& p:mesh.peers){
+            p->link.inbox.clear();
+            p->channel.Clear();
+            CHECK(!p->channel.EnableRoomWaiting(p->core,run));
+            mesh.begin(p->link.seat,run,true);
+        }
+        mesh.barrier();
+    };
+    start(101);
+    const auto captureWithoutAck=[&](unsigned frames){
+        for(unsigned frame=0;frame<frames;++frame){
+            CHECK(host.core.ScheduleLocalInput(frame,sample(0,frame)));
+            CHECK(host.core.SubmitRemoteInput(1,frame,sample(1,frame))==RemoteInputResult::Accepted);
+            CHECK(host.core.MarkSimulated(frame,host.core.PrepareFrame(frame)));
+            CHECK(host.channel.LocalCaptured(host.core,frame,++mesh.now));
+        }
+    };
+    captureWithoutAck(MAX_REDUNDANT_INPUTS+8);
+    const auto& bytes=mesh.peers[1]->link.inbox.back();
+    InputPacket packet;
+    CHECK(DecodeInputPacket(bytes.data(),bytes.size(),&packet));
+    CHECK(packet.firstInputFrame==0 && packet.inputCount==MAX_REDUNDANT_INPUTS);
+    CHECK(!host.channel.EnableRoomWaiting(mesh.peers[1]->core,101));
+    CHECK(!host.channel.EnableRoomWaiting(host.core,100));
+    CHECK(host.channel.EnableRoomWaiting(host.core,101));
+    CHECK(host.channel.Pump(host.gate,host.core,mesh.now,true));
+    mesh.now+=ConfirmedInputWatchdog::DefaultTimeoutMs;
+    CHECK(host.channel.Pump(host.gate,host.core,mesh.now,true));
+    CHECK(host.channel.WaitingForConfirmedInput());
+    start(102);
+    CHECK(!host.channel.EnableRoomWaiting(host.core,101));
+    captureWithoutAck(1);
+    CHECK(host.channel.Pump(host.gate,host.core,mesh.now,true));
+    mesh.now+=ConfirmedInputWatchdog::DefaultTimeoutMs;
+    CHECK(!host.channel.Pump(host.gate,host.core,mesh.now,true));
+    CHECK(host.channel.Error()==SessionChannel::Failure::ConfirmedTimeout);
+    CHECK(!host.channel.EnableRoomWaiting(host.core,102));
+    start(103);
+    captureWithoutAck(INPUT_HISTORY_SIZE+1);
+    CHECK(!host.channel.EnableRoomWaiting(host.core,103)); // frame zero expired
+}
+
 void room_input_stall_preserves_epoch(){
     for (auto mode : {AdonisMode::Rollback, AdonisMode::Delay, AdonisMode::Hybrid}) {
         const auto policy = SessionChannelConfig::ForRoom(mode, mode == AdonisMode::Hybrid ? 2 : 0);
@@ -483,6 +636,13 @@ void timeouts_and_invalid_ack(){
         std::vector<std::uint8_t> wire;CHECK(EncodeInputPacket(packet,&wire));p.link.inbox.push_back(wire);
         CHECK(!p.channel.Pump(p.gate,p.core,mesh.now,false));CHECK(p.channel.Error()==SessionChannel::Failure::MalformedPacket);
         CHECK(p.core.AcknowledgedLocalThrough(1)==INVALID_FRAME);CHECK(p.core.ConfirmedThrough(1)==INVALID_FRAME);
+    }
+    {
+        Mesh mesh(3);mesh.barrier();auto& p=*mesh.peers[0];capture(p,0,mesh.now);
+        InputPacket packet{};packet.sessionId=100;packet.playerCount=3;packet.senderPlayer=0;packet.ackFrame=0;
+        std::vector<std::uint8_t> wire;CHECK(EncodeInputPacket(packet,&wire));p.link.inbox.push_back(wire);
+        CHECK(!p.channel.Pump(p.gate,p.core,mesh.now,true));CHECK(p.channel.Error()==SessionChannel::Failure::InvalidPeer);
+        CHECK(p.core.AcknowledgedLocalThrough(1)==INVALID_FRAME&&p.core.AcknowledgedLocalThrough(2)==INVALID_FRAME);
     }
     {
         Mesh mesh(2);mesh.barrier();auto& p=*mesh.peers[0];p.link.broken=true;
@@ -752,6 +912,10 @@ int main(){
     short_repair_policy();
     reliable_repairs_survive_fast_lane_backpressure();
     backpressured_total_outage_still_times_out();
+    room_retains_first_unacknowledged_input();
+    room_handoff_enables_waiting_only_on_the_bound_run();
+    rolling_tail_without_startup_ack(true);
+    rolling_tail_without_startup_ack(false);
     room_input_stall_preserves_epoch();
     room_input_wait_survives_route_recovery();
     capture_send_coalesces_without_sequence_holes();

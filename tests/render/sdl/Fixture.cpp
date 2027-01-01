@@ -28,5 +28,5 @@ EX("fixture_draw") void fixture_draw(u32 primitive,u32 count,const u8* data,u32 
  if(indices){u32 n=primitive==4?count*3:count+2;expanded.resize(n*stride);for(u32 i=0;i<n;i++){u32 ix=format==101?static_cast<const uint16_t*>(indices)[i]:static_cast<const u32*>(indices)[i];std::memcpy(expanded.data()+i*stride,data+ix*stride,stride);}data=expanded.data();}renderer->draw(legacy::topology(primitive),count,data,stride);
 }
 EX("fixture_read") u8* fixture_read(){renderer->flush();renderer->read(1);return images.at(1).bytes.data();}
-EX("fixture_present") void fixture_present(){renderer->present(1);}
+EX("fixture_present") decltype(renderer->present(1)) fixture_present(){return renderer->present(1);}
 EX("fixture_destroy") void fixture_destroy(){renderer.reset();images.clear();}

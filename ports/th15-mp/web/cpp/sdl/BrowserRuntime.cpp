@@ -594,6 +594,12 @@ void poll_events(){
 #ifdef EAGLER_NATIVE_TOUCH
   if(event.type==SDL_EVENT_KEY_DOWN&&eagler::overlay::RoomChatCapturesKeyboard())
    eagler::input::Keyboard().CaptureTextKey(event.key.scancode);
+  // Resolve room commands before the prompt interprets a remapped key.
+  if(event.type==SDL_EVENT_KEY_DOWN&&event.key.scancode>=SDL_SCANCODE_F7&&
+     event.key.scancode<=SDL_SCANCODE_F12&&eagler::overlay::RoomAbandonPromptOpen()){
+   if(!desktop::event(event))eagler::overlay::HandleRoomChatEvent(event);
+   continue;
+  }
 #endif
 #endif
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)

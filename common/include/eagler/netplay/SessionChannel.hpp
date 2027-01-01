@@ -26,6 +26,9 @@ struct SessionChannelConfig
     bool adonisPhase = false;
     unsigned adonisPredictionFrames = 0;
     bool waitOnConfirmedTimeout = false;
+    // A launcher may finish handing off its room after capture has begun.
+    // Keep the startup window while it verifies the local exit controls.
+    bool pendingRoomHandoff = false;
 
     // Interactive rooms retain the current epoch and repair its captured
     // inputs until progress resumes or a participant explicitly leaves.
@@ -53,6 +56,8 @@ public:
     void Clear();
     bool BeginSession(const SessionConfig &session, std::uint64_t nowMs,
                       const SessionChannelConfig &config = {});
+    // Enables waiting only for this live session, never the next one.
+    bool EnableRoomWaiting(const RollbackCore &core, std::uint64_t sessionId);
     bool Pump(SessionGate &gate, RollbackCore &core, std::uint64_t nowMs,
               bool expectsInput, bool deferOrdinaryInput = false);
     // Opt-in Pump deferral lasts only until the immediately following local
@@ -105,6 +110,7 @@ private:
     bool Fail(Failure failure);
     bool ObserveClock(std::uint64_t nowMs);
     bool SendSession(const SessionGate &gate);
+    InputPacket BuildInputs(const RollbackCore &core, std::uint8_t peer);
     bool SendInputs(const RollbackCore &core, std::uint64_t nowMs, bool force,
                     bool deferOrdinaryInput = false);
     bool SendRetired(std::uint64_t nowMs);
@@ -125,7 +131,7 @@ private:
     std::array<std::uint32_t, MAX_PLAYERS> peerFrame_{}, repairFrontier_{};
     std::array<std::uint64_t, MAX_PLAYERS> lastRepair_{};
     std::array<bool, MAX_PLAYERS> peerNeedsAck_{};
-    std::array<ConfirmedInputWatchdog, MAX_PLAYERS> watchdog_{};
+    ConfirmedInputWait inputWait_;
     SessionPacing pacing_;
     AdonisPhase adonis_;
     std::vector<std::uint8_t> incoming_, outgoing_;

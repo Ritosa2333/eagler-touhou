@@ -2,6 +2,7 @@
 #include "../../desktop/DesktopOverlay.hpp"
 #endif
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
 #ifdef __ANDROID__
 #include <eagler/presentation/AndroidSurface.hpp>
@@ -523,10 +524,7 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
 #endif
 {
  TH09_PERF_SCOPE(swap_cost,WindowSwap);
-#ifdef __EMSCRIPTEN__
- SDL_GL_SwapWindow(window);
-#else
- if(!SDL_GL_SwapWindow(window)){
+ if(!eagler::presentation::SwapSdlWindow(window)){
 #ifdef __ANDROID__
   // Pause/resume can replace the window between drawing and swapping. The
   // main loop pumps lifecycle events before drawing again. Skip this frame
@@ -536,7 +534,6 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
   failure=SDL_GetError();
   return false;
  }
-#endif
 }
 stats.presentations++;return true;}
 }

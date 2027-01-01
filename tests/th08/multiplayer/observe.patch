@@ -10,11 +10,11 @@
  #include <emscripten.h>
 @@ -368,4 +371,7 @@
  }
- void Renderer::present(u32 id){flush();pending=id;stats.frames++;
+ bool Renderer::present(u32 id){flush();pending=id;stats.frames++;
 +#ifdef TH_MULTIPLAYER_FIXTURES
 + if(version==8)th08::multiplayer::motion_probe::Present();
 +#endif
-  if(!defer)commit();}
+  return defer||commit();}
  bool Renderer::commit(){
 @@ -405,4 +411,7 @@
   if(measure_present)present_ns+=SDL_GetTicksNS()-started;
