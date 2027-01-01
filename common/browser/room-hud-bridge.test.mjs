@@ -55,7 +55,8 @@ test('the game observes its own room, drops old actions and discards a late path
   assert.deepEqual(first.sent,[]);
   first.receive({type:'chat-status',registered:true,authorId:'local'});
   send(7,1,'  发送测试  ');
-  assert.deepEqual(first.sent,[{type:'free-chat',serial:7,text:'发送测试'}]);
+  assert.match(first.sent[0].chatRequest, /^[0-9-]+$/);
+  assert.deepEqual(first.sent,[{type:'free-chat',serial:7,text:'发送测试',chatRequest:first.sent[0].chatRequest}]);
   assert.deepEqual(messages,[]);
   first.receive({type:'free-chat',room:'ROOM',serial:7,name:'本地',seat:0,
     clientId:'a',authorId:'local',messageId:1,text:'发送测试'});

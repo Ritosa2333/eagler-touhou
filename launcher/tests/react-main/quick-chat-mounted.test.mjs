@@ -391,7 +391,7 @@ test('guest room UI keeps quick chat and shared history; registered chat can sen
   setter.call(input,'  mounted message  ');
   await act(()=>input.dispatchEvent(new env.window.Event('input',{bubbles:true})));
   await act(()=>query('#mpRoomChat button[aria-label="Send"]').click());
-  assert.deepEqual(calls.at(-1),['send',{type:'free-chat',text:'mounted message',serial:7}]);
+  assert.deepEqual(calls.at(-1),['send',{type:'free-chat',text:'mounted message',serial:7,chatRequest:model.getSnapshot().entries.at(-1).chatRequest}]);
   assert.equal(input.value,'');
   assert.ok(query('#mpRoomChat .chat-sending'));
   await act(()=>model.receive(free(30,'account-1','a',0,'Local','mounted message')));
@@ -609,7 +609,7 @@ test('openComposer focuses the quick panel and typing hides slots while Enter an
   await act(()=>input.dispatchEvent(enter));
   assert.equal(enter.defaultPrevented,false,'ordinary Enter remains available for form submission');
   await act(()=>form.dispatchEvent(new env.window.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:send})));
-  assert.deepEqual(calls.at(-1),['send',{type:'free-chat',text:'mounted message',serial:7}]);
+  assert.deepEqual(calls.at(-1),['send',{type:'free-chat',text:'mounted message',serial:7,chatRequest:model.getSnapshot().entries.at(-1).chatRequest}]);
 
   const composingEscape=new env.window.KeyboardEvent('keydown',{key:'Escape',isComposing:true,bubbles:true,cancelable:true});
   await act(()=>input.dispatchEvent(composingEscape));
@@ -970,7 +970,7 @@ test('actual RoomSession routes valid socket chat into React and UI sends throug
     setter.call(input,'  room session message  ');
     await act(()=>input.dispatchEvent(new env.window.Event('input',{bubbles:true})));
     await act(()=>query('#mpRoomChat button[aria-label="Send"]').click());
-    assert.deepEqual(socket.sent.at(-1),{type:'free-chat',text:'room session message',serial:7});
+    assert.deepEqual(socket.sent.at(-1),{type:'free-chat',text:'room session message',serial:7,chatRequest:session.quickChat.getSnapshot().entries.at(-1).chatRequest});
     await act(()=>socket.message({type:'chat-result',action:'free-chat',ok:false,code:'send-rate-limited'}));
     assert.ok(query('#mpRoomChat .chat-send-notice').textContent.trim());
     assert.deepEqual(notifications,[]);

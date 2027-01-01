@@ -41,6 +41,7 @@ export interface QuickChatEntry {
   readonly name: string;
   readonly phrase: QuickChatPhrase;
   readonly messageId?: number;
+  readonly chatRequest?: string;
   readonly authorId?: string;
   readonly at?: number;
   readonly rating?: RatingAnnouncement;
@@ -299,6 +300,8 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
       return;
     }
     if (message.type === 'chat-result') {
+      if (message.action === 'free-chat' && message.chatRequest !== undefined &&
+          !snapshot.entries.some(item => item.id === pendingId && item.chatRequest === message.chatRequest)) return;
       if (message.action === 'free-chat' && message.ok !== true && sendTimer !== undefined) {
         ports.timers.clearTimeout(sendTimer);
         sendTimer = undefined;
@@ -306,7 +309,8 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
       const code = typeof message.code === 'string' ? message.code : 'service-unavailable';
       if (message.action === 'free-chat' && message.ok !== true) failPending(code);
       if (message.ok !== true) {
-        if (message.code === 'sign-in-required') publish({ ...snapshot, registered: false, editingText: false });
+        if (message.action === 'free-chat' && message.code === 'sign-in-required')
+          publish({ ...snapshot, registered: false, editingText: false });
         if (message.action !== 'free-chat') ports.notify?.(code);
       } else if (message.action === 'chat-report') ports.notify?.('reported');
       return;
@@ -389,14 +393,21 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
       ...(Number.isSafeInteger(message.createdAt) ? {at: Number(message.createdAt)} : {}),
       ...(silent ? {expiredInGame: true} : {}),
     };
-    const pending = free && !silent && pendingId !== undefined && message.clientId === context.localClientId &&
-      message.authorId === snapshot.authorId && snapshot.entries.find(item => item.id === pendingId && item.phrase.zh === message.text);
-    if (pending) {
-      if (sendTimer !== undefined) ports.timers.clearTimeout(sendTimer);
-      sendTimer = undefined;
-      pendingId = undefined;
-      const confirmed = {...entry, id: pending.id};
-      publish({...snapshot, sending:false, entries:snapshot.entries.map(item => item.id === pending.id ? confirmed : item)});
+    // Legacy Relays echo only the text. A tagged echo may also confirm a timed-out row.
+    const sent = free && !silent && message.clientId === context.localClientId && message.authorId === snapshot.authorId &&
+      snapshot.entries.find(item => item.delivery && item.phrase.zh === message.text &&
+        (message.chatRequest === undefined ? item.id === pendingId : item.chatRequest === message.chatRequest));
+    if (sent) {
+      const current = sent.id === pendingId;
+      if (current) {
+        if (sendTimer !== undefined) ports.timers.clearTimeout(sendTimer);
+        sendTimer = undefined;
+        pendingId = undefined;
+      }
+      const confirmed = {...entry, id:sent.id};
+      const entries = snapshot.entries.map(item => item.id === sent.id ? confirmed : item);
+      const newerFailure = entries.some(item => item.id > sent.id && item.delivery === 'failed');
+      publish({...snapshot, entries, sending:!current && snapshot.sending, sendError:newerFailure ? snapshot.sendError : undefined});
       timers.set(confirmed.id, ports.timers.setTimeout(() => expire(confirmed.id), 10000));
       return;
     }
@@ -453,7 +464,9 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
       const text = (gameText === undefined ? snapshot.draft : gameText.slice(0, 500)).trim();
       if (!text) return;
       const local = context.localSeat == null ? context.spectators?.find(member => member.clientId === context.localClientId) : context.seats[context.localSeat];
-      const entry:QuickChatEntry = {id:++sequence, clientId:context.localClientId ?? '', seat:context.localSeat ?? -1,
+      // The lobby and the in-game HUD can send on the same socket with independent row IDs.
+      const chatRequest = crypto.getRandomValues(new Uint32Array(4)).join('-');
+      const entry:QuickChatEntry = {id:++sequence, chatRequest, clientId:context.localClientId ?? '', seat:context.localSeat ?? -1,
         spectator:context.localSeat == null, name:local?.name ?? '', authorId:snapshot.authorId, phrase:{id:'free-chat', zh:text, en:text}, delivery:'pending'};
       pendingId = entry.id;
       const entries = [...snapshot.entries, entry];
@@ -463,7 +476,7 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
         sendTimer = undefined;
         if (!disposed) failPending();
       }, 12000);
-      ports.send({ type: 'free-chat', text, serial: context.serial });
+      ports.send({ type: 'free-chat', text, serial: context.serial, chatRequest });
     },
     reportMessage(messageId: number, reason: string) {
       const context = snapshot.context;

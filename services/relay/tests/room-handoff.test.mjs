@@ -81,7 +81,9 @@ test('the th10mp room owner can move between the lobby and game without dropping
     assert.equal(delivered.authorId,'fixture-player');
     assert.equal(delivered.clientId,'handoff-player');
     assert.equal(delivered.seat,0);
-    await message(client,row => row.type === 'chat-result' && row.ok,'chat acknowledgement');
+    const ack = await message(client,row => row.type === 'chat-result' && row.ok,'chat acknowledgement');
+    assert.equal(ack.chatRequest,null);
+    assert.equal(delivered.chatRequest,null);
   }
   try {
     address = (await waitFor(() => /listening (ws:\/\/[^\s]+)/.exec(output),'Relay startup'))[1];
@@ -111,13 +113,20 @@ test('the th10mp room owner can move between the lobby and game without dropping
     assert.equal(lobby.socket.readyState,WebSocket.OPEN);
     await say(lobby,'before transfer',serial,guest);
 
-    send(lobby,{type:'free-chat',text:'pending during transfer',serial});
+    send(lobby,{type:'free-chat',text:'pending during transfer',serial,chatRequest:'request-7'});
     await waitFor(() => finishPendingMessage,'in-flight chat');
+    send(lobby,{type:'free-chat',text:'another send',serial,chatRequest:'request-8'});
+    const rejected = await message(lobby,row => row.type === 'chat-result' && !row.ok,'concurrent send rejected');
+    assert.equal(rejected.code,'send-rate-limited');
+    assert.equal(rejected.chatRequest,'request-8');
     const busy = await redeem(lobby.id,offer.ticket);
     assert.equal(busy.result.code,'busy');
     assert.equal(lobby.socket.readyState,WebSocket.OPEN);
     finishPendingMessage();
     await message(guest,row => row.type === 'free-chat' && row.text === 'pending during transfer','in-flight chat delivery');
+    const echo = await message(lobby,row => row.type === 'free-chat' && row.text === 'pending during transfer','sender echo');
+    assert.equal(echo.chatRequest,'request-7');
+    await message(lobby,row => row.type === 'chat-result' && row.ok && row.chatRequest === 'request-7','pending send accepted');
 
     const {candidate: game,result} = await redeem(lobby.id,offer.ticket);
     assert.deepEqual(result,{type:'room-handoff-result',ok:true,owner:'game',serial});
