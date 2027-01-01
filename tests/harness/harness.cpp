@@ -1644,7 +1644,8 @@ int main(int argc, char** argv) {
         start.shot[1] = 3;
         start.season[1] = 2;
         const ReplayArchive::Build build{1, 2, 3, 4};
-        constexpr u32 target = 14395;
+        constexpr u32 first_spell_end = 14462;
+        constexpr u32 target = first_spell_end + 51;
         {
             GameSession source;
             source.save_directory = argv[3];
@@ -1999,7 +2000,8 @@ int main(int argc, char** argv) {
         return 0;
     }
     const bool continue_test = command == "coop-continue" && argc == 5;
-    if (continue_test || ((command == "coop" || command == "coop-items" || command == "coop-visuals") && argc == 4)) {
+    if (continue_test || ((command == "coop" || command == "coop-items" || command == "coop-visuals" ||
+                           command == "coop-aim") && argc == 4)) {
         GameSession session;
         if (!session.open(dat.data(), u32(dat.size()))) return fail(session.failure.c_str());
         session.run_draw_chains = false;
@@ -2027,6 +2029,57 @@ int main(int argc, char** argv) {
             return globals.active_seat == 0;
         };
         if (!step(125)) return fail("coop stage");
+        if (command == "coop-aim") {
+            Enemy enemy;
+            enemy.globals = &globals;
+            enemy.player = &game.player;
+            const int last = start.count - 1;
+            auto& right = game.pilot(last);
+            const Vec3 origin{right.pos.x, 180, 0};
+            auto aims_at = [&](const Vec3& from, const Vec3& target) {
+                const auto seed = session.animations.game_rng.seed;
+                enemy.pos = from;
+                float x, y, angle;
+                EtShooter shot;
+                shot.pos = from;
+                game.bullets->shoot(shot);
+                const auto* bullet = game.bullets->active_head;
+                const float expected = atan2_f(target.y - from.y, target.x - from.x);
+                return enemy.floating(-9991, x) && enemy.floating(-9990, y) && enemy.floating(-9989, angle) &&
+                       x == target.x && y == target.y && angle == expected && bullet && bullet->angle == expected &&
+                       session.animations.game_rng.seed == seed;
+            };
+            if (!aims_at(origin, right.pos)) return fail("coop nearest target");
+            enemy.motion1.pos = {game.player.pos.x, 180, 0};
+            float angle;
+            if (!enemy.floating(-9956, angle) || angle != atan2_f(1, 0)) return fail("coop motion aim origin");
+            const auto& previous = game.pilot(last - 1).pos;
+            if (!aims_at({(previous.x + right.pos.x) / 2, 180, 0}, previous)) return fail("coop aim tie");
+            LineLaserArgs laser;
+            laser.origin = origin;
+            laser.target_length = 32;
+            laser.width = 6;
+            laser.ex[0].type = kExAccel;
+            laser.ex[0].a = 5;
+            laser.ex[0].r = 2;
+            laser.ex[0].s = 999;
+            const auto id = game.lasers->spawn_line(laser);
+            game.lasers->update(1);
+            const auto* beam = game.lasers->find_by_id(id);
+            if (!beam || beam->angle != atan2_f(1, 0)) return fail("coop laser aim");
+            right.hit(session.animations, nullptr);
+            if (!aims_at(origin, previous) || !step(110) || !aims_at(origin, right.pos)) return fail("coop aim respawn");
+            game.player.on_game_over();
+            if (!aims_at(origin, right.pos)) return fail("coop nearest after 1P out");
+            if (last == 2) {
+                session.coop_input[1].touch = {PlayerTouch::Unlimited, 0, 260 * 128};
+                if (!step(1) || !aims_at(origin, previous)) return fail("coop aim vertical distance");
+            }
+            for (int seat = 1; seat < start.count; ++seat) game.pilot(seat).on_game_over();
+            if (!aims_at(origin, {0, 400, 0})) return fail("coop aim with no players");
+            std::puts("ok");
+            return 0;
+        }
         if (continue_test) {
             auto& marisa = game.pilot(first_out);
             auto& input = session.coop_input[first_out];
