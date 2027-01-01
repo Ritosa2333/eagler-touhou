@@ -4595,6 +4595,51 @@ test('late starts after a successful spectator launch wait for a fresh choice or
   service.dispose();
 });
 
+for (const product of ['th01mp', 'th04mp', 'th10mp', 'th12mp'])
+test(`${product} can leave and rejoin a spectator stream in the same restarted run`, async () => {
+  const {service, sockets, identity, events} = roomFixture();
+  const id = identity.lobbyClientId(product);
+  service.enterRoom(product, '1234', false);
+  const socket = sockets[0];
+  socket.open();
+  const timing = multiplayerInputTimingPolicy(multiplayerConfigForProduct(product));
+  const room = roomState('host', {roomInstance: 'same_room', phase: 'running', spectatorTimeline: true,
+    seats: [{clientId: 'host', loadout: 0}, {clientId: 'guest12345', loadout: 0}],
+    predictionLimit: timing.predictionLimit, adonisMode: timing.rollback ? 0 : 1,
+    spectators: [{clientId: id, name: 'Viewer'}], startSerial: 1});
+  const next = {...room, startSerial: 2, restartFrom: 1};
+  const launches = () => events.filter(([kind]) => kind === 'launch').map(([, input]) => input.snapshot.startSerial);
+  const admit = (state) => socket.message({type: 'spectator-start', serial: state.startSerial, room: state});
+  socket.message({type: 'state', room});
+  admit(room);
+  await flush();
+  await service.leaveSpectator();
+  await service.spectate();
+  admit(room);
+  await flush();
+  assert.deepEqual(launches(), [1, 1]);
+  socket.message({type: 'start', serial: 2, room: next});
+  await flush();
+  admit(next);
+  await flush();
+  assert.deepEqual(launches(), [1, 1, 2]);
+  await service.leaveSpectator();
+  admit(next);
+  await service.spectate();
+  admit(room);
+  admit({...next, roomInstance: 'other_room'});
+  socket.message({type: 'start', serial: 2, room: next});
+  await flush();
+  assert.deepEqual(launches(), [1, 1, 2], 'a delayed start cannot renew spectator admission');
+  admit(next);
+  await flush();
+  admit(next);
+  await flush();
+  assert.deepEqual(launches(), [1, 1, 2, 2], 'one fresh admission reopens the same run');
+  assert.equal(service.getSnapshot().seat, null);
+  service.dispose();
+});
+
 test('late spectator messages cannot undo a departure or displace a new player on the same connection', async () => {
   const {service, sockets, identity, events, clock} = roomFixture();
   const id = identity.lobbyClientId('th09mp');

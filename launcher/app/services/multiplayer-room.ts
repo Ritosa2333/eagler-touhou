@@ -1107,7 +1107,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           return;
         }
         cancelSpectatorRetry();
-        if (room?.restartFrom) queueRestart(serial);
+        // A restart is applied once. Leaving the spectator seat permits a fresh
+        // admission to that same run without replaying its original start.
+        if (room?.restartFrom && serial > appliedStartSerial) queueRestart(serial);
         else if (serial !== launchedSpectatorSerial && !ports.isLaunched()) void launch();
       } else if (message.type === 'error' && message.error) {
         if (room?.spectatorTimeline && state.spectatorRequested &&
