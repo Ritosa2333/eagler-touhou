@@ -236,7 +236,7 @@ const initialized=(async()=>{
   if(!validEpoch||query.get('managedData')!=='1'||parent===window||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('Launch TH075 through eagler-touhou');
   const {buffer,blob,th075Resources}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch,preferBlob:true,th075Resources:1});
   bundle=th075Resources??await openContentBundle(blob??buffer);
-  core=await createModule({canvas,resourceFiles:new Set([...bundle.paths.map(path=>path.slice(1))]),
+  core=await createModule({canvas,th075OnDemandAssets:!!th075Resources,resourceFiles:new Set([...bundle.paths.map(path=>path.slice(1))]),
     async readAsset(path){if(path.startsWith('/music/')&&path.endsWith('.ogg')){try{return core.FS.readFile(path).buffer;}catch{if(!th075Resources)throw Error('Music must be installed through Package Store');}}const bytes=await bundle.read(path);return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);},
     onAbort:reason=>crashReporter?.fatal(new Error(String(reason)),{source:'wasm-abort'}),
     printErr:console.error,onAssetLoading(path,on){$('#loading').textContent=on?'正在准备场景…':'';
