@@ -7,14 +7,21 @@ import {extname,resolve,sep} from 'node:path';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
 
 const option=(name,fallback)=>process.argv.find(value=>value.startsWith('--'+name+'='))?.slice(name.length+3)??fallback;
-assert.ok(option('runtime')&&option('data')&&option('output'),'Use --runtime=DIR --data=TH14.DAT --output=DIR [--players=2|3] [--frames=N] [--delay=MS] [--relay=URL] [--observe] [--manual-delay]');
+assert.ok(option('runtime')&&option('data')&&option('output'),'Use --runtime=DIR --data=TH14.DAT --output=DIR [--players=2|3] [--frames=N] [--delay=MS] [--relay=URL] [--observe] [--manual-delay] [--slow-peer]');
 const runtime=resolve(option('runtime'));
 const data=resolve(option('data'));
 const output=resolve(option('output'));
+const fonts=resolve(import.meta.dirname,'../../../../common/fonts');
+const shared=new Map([
+ ['/msgothic.ttc',process.env.EAGLER_SHARED_GOTHIC||resolve(fonts,'msgothic.ttc')],
+ ['/unifont.otf',process.env.EAGLER_SHARED_UNIFONT||resolve(fonts,'unifont.otf')],
+]);
 const count=Number(option('players',2));
 const maxFrame=Number(option('frames',count===2?1800:2350));
 const delay=Number(option('delay',count===2?90:110));
 const mode=+process.argv.includes('--manual-delay');
+const slowPeer=process.argv.includes('--slow-peer');
+assert.ok(!slowPeer||!mode,'The slow peer test needs rollback');
 const watchAndReplay=process.argv.includes('--observe');
 assert.ok([2,3].includes(count)&&Number.isInteger(maxFrame)&&maxFrame>=500&&Number.isInteger(delay)&&delay>=0);
 await mkdir(output,{recursive:true});
@@ -29,6 +36,7 @@ const frame=document.querySelector('iframe');let serial=0;window.events=[];
 window.__eaglerPrepareManagedRuntimeDataV1=async()=>({buffer:await (await fetch('/retail.dat')).arrayBuffer()});
 addEventListener('message',event=>{if(event.source===frame.contentWindow)events.push(event.data);});
 window.command=(command,fields={})=>new Promise((resolve,reject)=>{
+ if(command==='configure')fields.sharedResources=${JSON.stringify([...shared.keys()].map(path=>({path,url:path})))};
  const request=String(++serial);
  const timeout=setTimeout(()=>{removeEventListener('message',receive);reject(Error('command timeout: '+command));},90000);
  const receive=event=>{if(event.source!==frame.contentWindow||event.data?.request!==request)return;
@@ -43,8 +51,11 @@ const server=createServer(async(req,res)=>{
  try{
   const pathname=new URL(req.url,'http://localhost').pathname;
   if(pathname==='/'){res.writeHead(200,{...cors,'Content-Type':'text/html'});res.end(hostPage);return;}
-  const file=pathname==='/retail.dat'?data:resolve(runtime,decodeURIComponent(pathname.slice('/runtime/'.length)));
-  if(pathname!=='/retail.dat'&&(!pathname.startsWith('/runtime/')||!file.startsWith(runtime+sep)))throw Error('outside runtime directory');
+  let file=pathname==='/retail.dat'?data:shared.get(pathname);
+  if(!file){
+   file=resolve(runtime,decodeURIComponent(pathname.slice('/runtime/'.length)));
+   if(!pathname.startsWith('/runtime/')||!file.startsWith(runtime+sep))throw Error('outside runtime directory');
+  }
   const size=(await stat(file)).size;
   res.writeHead(200,{...cors,'Content-Type':mime[extname(file)]||'application/octet-stream','Content-Length':size});
   createReadStream(file).on('error',e=>res.destroy(e)).pipe(res);
@@ -65,7 +76,7 @@ function next(socket,match,send){
 }
 async function makeClient(seat){
  const context=await browser.newContext({viewport:{width:800,height:650}});
- await context.addInitScript(({seat,delay})=>{
+ await context.addInitScript(({seat,delay,slowPeer})=>{
   const original=RTCDataChannel.prototype.send;
   globalThis.delayedPackets=0;
   globalThis.delayedAfter=60;
@@ -80,7 +91,12 @@ async function makeClient(seat){
   // simulation head rather than wall time to exercise short edges repeatedly.
   const read=(ptr,n)=>ptr?Array.from(new Uint32Array(Module.HEAPU8.buffer,ptr,n)):null;
   const stores=new Map();
+  const movement=[];
+  const slowRefreshMs=65,slowStartFrame=65,slowEndFrame=350;
+  const inputStartFrame=115,pressPeriodFrames=22,heldFrames=9;
+  let previous,lastRefresh=-Infinity,stalled=false;
   globalThis.traceRoom=()=>({frames:[...stores.values()],rollback:read(core.th14_room_rollback(),6),route:globalThis.__eaglerPeerTransport?.route,
+   ...(slowPeer&&seat===0?{movement,stalled}:{}),
    packets:delayedPackets,error:document.querySelector('#error')?.textContent||''});
   globalThis.watchAt=(target)=>{
    const ptr=core.th14_room_live_status(),row=read(ptr,8);
@@ -94,10 +110,28 @@ async function makeClient(seat){
      if(seat<0&&globalThis.watchTarget&&!globalThis.watchRow)watchAt(globalThis.watchTarget);
      const status=read(core.th14_room_rollback(),6);
      if(status&&seat>=0){
+      if(slowPeer&&seat===1&&status[0]>=slowStartFrame&&status[0]<slowEndFrame){
+       if(t!==lastRefresh&&t-lastRefresh<slowRefreshMs){requestAnimationFrame(callback);return;}
+       lastRefresh=t;
+      }
       for(let n=Math.max(1,status[1]-200);n<=status[1];n++)if(!stores.has(n)){
        const row=read(core.th14_room_confirmed(n),8);if(row)stores.set(n,row);
       }
-      const f=status[0],lane=(Math.floor((f+seat*23)/29)%4);
+      const f=status[0];
+      let lane=Math.floor((f+seat*23)/29)%4;
+      if(slowPeer&&seat===0&&f<slowEndFrame){
+       const phase=f-inputStartFrame;
+       lane=phase<0||phase%pressPeriodFrames>=heldFrames?1:Math.floor(phase/pressPeriodFrames)%2?0:2;
+       if(phase>=0&&f-status[1]===status[5])stalled=true;
+       const p=core.th14_room_pilot_status();
+       if(p&&previous?.f!==f){
+        const x=new Float32Array(Module.HEAPU8.buffer,p,1)[0];
+        if(previous?.edge&&previous.f+1===f)
+         movement.push({frame:f,direction:previous.direction,actual:Math.sign(x-previous.x)});
+        const direction=lane-1;
+        previous={x,f,direction,edge:phase>=0&&phase<10*pressPeriodFrames&&direction!==previous?.direction};
+       }
+      }
       core.th11_key(0x2c,1); // Z
       core.th11_key(0xcb,+(lane===0)); // left
       core.th11_key(0xcd,+(lane===2)); // right
@@ -111,7 +145,7 @@ async function makeClient(seat){
     callback(t);
    });
   };
- },{seat,delay});
+ },{seat,delay,slowPeer});
  const page=await context.newPage();
  page.on('pageerror',err=>console.log('page',seat,err.message));
  page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('status of 404'))console.log('console',seat,m.text());});
@@ -172,6 +206,13 @@ try{
   assert.ok(lastTraces.slice(1).every(t=>t.packets>0),'every guest delayed packets');
  }
  if(mode)assert.ok(lastTraces.every(t=>t.rollback[2]===0),'manual delay never speculates');
+ if(slowPeer){
+  const {movement,stalled}=lastTraces[0];
+  assert.ok(stalled,'host reached the prediction limit');
+  assert.ok(movement.length>=10,'sampled distinct single-step presses and releases');
+  for(const {frame,direction,actual} of movement)
+   assert.equal(actual,direction,'host responds on its next step at frame '+frame);
+ }
  assert.ok(lastTraces.every(t=>t.route==='rtc'),'every seat uses WebRTC');
  let viewers;
  if(watchAndReplay){
@@ -210,7 +251,7 @@ try{
   console.log('disk replay matched frame',target);
   viewers={spectatorFrame:target,replayFrame:target};
  }
- const report={version:manifest.version,wasm:manifest.execution.sha256,mode:mode?'manual-delay':'rollback',count,
+ const report={version:manifest.version,wasm:manifest.execution.singleThreaded.sha256,mode:mode?'manual-delay':'rollback',count,
   delay,jitter:24,compared,peakBullets,viewers,peers:lastTraces.map(({frames,rollback,...peer})=>{
    const [head,confirmed,corrections,resimulated,combatCorrections,prediction]=rollback;
    return {head,confirmed,corrections,resimulated,combatCorrections,prediction,...peer};
