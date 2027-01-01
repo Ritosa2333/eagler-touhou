@@ -375,8 +375,11 @@ export function createCloudSaveSync(ports: Ports) {
     };
     if (!files || !current()) return;
     if (files.size === 1) {
-      const [name, bytes] = files.entries().next().value!;
-      ports.download(name.split('/').at(-1)!, bytes.slice().buffer, 'application/octet-stream');
+      const [entry] = files;
+      if (!entry) return;
+      const [path, bytes] = entry;
+      const name = path.slice(path.lastIndexOf('/') + 1);
+      ports.download(name, bytes.slice().buffer, 'application/octet-stream');
     } else {
       const {zipSync} = await import('fflate');
       const entry = recoveries.find(item => item.id === id);
@@ -514,7 +517,8 @@ export function createCloudSaveSync(ports: Ports) {
           if (preparing) launchData = {product, user, language, revision: current.revision, pending: data.pending.filter(item => item.product === product)};
         };
         rememberMarkers();
-        const key = approvedKey(product, user) + (language ? ':' + language : '');
+        const baseKey = approvedKey(product, user);
+        const key = language ? `${baseKey}:${language}` : baseKey;
         const pendingRuns = preparing ? otherRunIds(data, product) : [];
         const approved = new Set(ports.storage.getItem(key)?.split('|'));
         const confirmOverwrite = pendingRuns.some(id => !approved.has(id));
