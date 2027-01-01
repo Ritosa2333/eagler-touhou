@@ -10,6 +10,7 @@
 #include "TitleState.hpp"
 
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace th13 {
@@ -17,7 +18,8 @@ namespace th13 {
 struct TitleReplayPlatform {
     virtual ~TitleReplayPlatform() = default;
     virtual i32 replay_count() const { return 0; }
-    virtual const ReplayFile* replay_entry(i32 index) const {
+    // Keep the recording shown on the stage list even if the catalog slot changes.
+    virtual std::shared_ptr<const ReplayFile> select_replay(i32 index) const {
         (void)index;
         return nullptr;
     }
@@ -27,7 +29,8 @@ struct TitleReplayPlatform {
     }
     virtual bool request_replay_file() { return false; }
     virtual std::string replay_import_error() const { return {}; }
-    virtual bool start_replay(i32 file_index, i32 stage_index) {
+    virtual bool start_replay(i32 file_index, std::shared_ptr<const ReplayFile> file, i32 stage_index) {
+        (void)file;
         (void)file_index;
         (void)stage_index;
         return false;
@@ -41,6 +44,8 @@ class TitleReplayMenu : public TitleFailure {
     TitleSceneResources resources;
     MenuCursor page;
     i32 selected_index = 0;
+    std::shared_ptr<const ReplayFile> selected_file;
+    std::string selected_header;
     i32 selected_stage_row = 0;
     i32 pages = 1;
     bool launch_queued = false;
@@ -53,11 +58,10 @@ class TitleReplayMenu : public TitleFailure {
     bool open();
     bool confirm_file();
     void consume_import_hint();
-    const ReplayFile* selected_file() const;
     const ReplayStage* stage_block(const ReplayFile& file, i32 number) const;
     static bool spell_practice(const ReplayFile& file);
     i32 stage_chain_index(const ReplayFile& file) const;
-    bool file_row_text(i32 index, std::string& out);
+    bool file_row_text(i32 index, const ReplayFile* file, std::string& out);
     bool stage_row_text(const ReplayFile& file, i32 row, std::string& out);
 
 public:
