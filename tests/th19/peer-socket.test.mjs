@@ -128,7 +128,8 @@ test('launcher peer exposes the live TH19 RTC connection across the route barrie
  }))Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});
  let game;
  try{
-  game=new Netplay({_th19_network_end(){}}, {onStatus(){},onClose(){},onResult(){}});
+  const notices=[];
+  game=new Netplay({_th19_network_end(){}}, {onClose:(message,disconnected)=>notices.push([message,disconnected])});
   await game.connect({netplayUrl:'ws://127.0.0.1:18142/?room=th19mp-1234&player=0&players=2&run=1',
    netplayPlayer:0,netplayPlayerCount:2,netplayLoadouts:[{character:0},{character:1}],netplayDifficulty:1});
   const transport=globalThis.__th19PeerTransport,exposed=transport.peers.get(1);
@@ -157,6 +158,7 @@ test('launcher peer exposes the live TH19 RTC connection across the route barrie
   signal.onmessage({data:JSON.stringify({type:'peer-disconnected',from:1})});
   await game.socket.serial;
   assert.equal(game.socket.error.message,'对手已退出对局');
+  assert.deepEqual(notices,[['对手已退出对局',true]]);
   assert.equal(signal.sent.some(text=>JSON.parse(text).type==='peer-disconnected'),false);
  }finally{
   game?.close();
@@ -195,15 +197,32 @@ test('TH19 RTC send observes closure before the queued close event',async t=>{
   });
   await t.test('without a departure the channel fails after the grace period',{timeout:3500},async()=>{
    const {peer,channel}=open(2);
-   const error=new Promise(resolve=>{peer.onerror=event=>resolve(event.error);});
+   const failure=new Promise(resolve=>{peer.onerror=resolve;});
    channel.readyState='closed';
    peer.send(packet);
    assert.equal(peer.readyState,2);
-   assert.equal((await error).message,'对手的数据通道已关闭');
+   const event=await failure;
+   assert.equal(event.error.message,'对手的数据通道已关闭');
+   assert.equal(event.disconnected,true);
    assert.equal(peer.readyState,3);
   });
+  await t.test('unrelated errors never identify a peer departure, even with the same text',async()=>{
+   for(const [i,text] of ['对手已退出对局','对手的数据通道已关闭'].entries()){
+    const {peer}=open(3+i);
+    let failure;peer.onerror=event=>{failure=event;};
+    peer.signal.onmessage({data:JSON.stringify({type:'error',error:text})});
+    await peer.serial;
+    assert.equal(failure.error.message,text);
+    assert.notEqual(failure.disconnected,true);
+   }
+   const {peer,channel}=open(5);
+   let failure;peer.onerror=event=>{failure=event;};
+   peer.signal.close();channel.onerror();
+   assert.equal(failure.error.message,'对局数据通道错误');
+   assert.notEqual(failure.disconnected,true);
+  });
   await t.test('a new open channel sends normally and surfaces real send errors',()=>{
-   const {peer,channel}=open(3);
+   const {peer,channel}=open(6);
    peer.send(packet);assert.deepEqual(channel.sent,[packet]);
    channel.bufferedAmount=256*1024+1;
    assert.throws(()=>peer.send(packet),/对局通道拥塞/);
