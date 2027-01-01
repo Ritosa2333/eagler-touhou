@@ -158,7 +158,7 @@ test('TH02 cancelled contacts do not complete a menu tap', () => {
   ios.iosEvent('directSurface', 'touchcancel', [contact]);
   assert.deepEqual(ios.sent.map(x => x.type ?? x.command), ['down', 'touch-cancel']);
 });
-const contactGames = ['th13', 'th15', 'th17'];
+const contactGames = ['th03', 'th04', 'th13', 'th143', 'th15', 'th17'];
 const cancellations = ['pointercancel', 'lostpointercapture', 'touchcancel'];
 test.each(contactGames.flatMap(game => cancellations.map(reason => [game, reason])))('%s %s retires just the matching finger', (game, reason) => {
   const ios = reason === 'touchcancel', f = fixture({game, ios});
