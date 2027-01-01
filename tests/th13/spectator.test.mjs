@@ -24,7 +24,8 @@ function pack(t) {
   t.after(() => rmSync(dir, {recursive: true, force: true}));
   const out = resolve(dir, 'out');
   const bytes = Buffer.from('0061736d01000000', 'hex');
-  writeFileSync(resolve(dir, 'th13-sdl.mjs'), 'export default async () => window.testGame;');
+  writeFileSync(resolve(dir, 'th13-sdl.mjs'),
+    'export default async ({onGameFrame}) => Object.assign(window.testGame, {onGameFrame});');
   writeFileSync(resolve(dir, 'th13-sdl.wasm'), bytes);
   writeFileSync(resolve(dir, 'build.json'), JSON.stringify({
     builtAt: new Date(0).toISOString(), sha256: createHash('sha256').update(bytes).digest('hex'),
@@ -55,6 +56,7 @@ test('th13 limits playback to the current spectator run and seekable frames', {t
   let lost = false, previews = 0, starts = 0;
   const game = {
     HEAPU8: heap, FS: {mkdirTree() {}, analyzePath: () => ({exists: false}), writeFile() {}},
+    _th13_error: () => 16384, _th13_loop_pause() {},
     _malloc(size) { next += size; return next - size; }, _free() {},
     _eagler_room_hud_buffer: () => 8192, _th13_music_enabled() {}, _th13_always_hitbox() {},
     _th13_touch_options() {}, _th13_render_scale() {}, _th13_prepare_loading: () => 1,
@@ -87,10 +89,19 @@ test('th13 limits playback to the current spectator run and seekable frames', {t
     getContext: type => type === 'webgl2' ? {isContextLost: () => lost}
       : {scale() {}, fillText() {}, getImageData: () => ({data: new Uint8Array()})},
   });
+  const error = {
+    set textContent(value) { this.message = value; this.report = null; },
+    append(report) { this.report = report; },
+  };
+  const button = () => Object.assign(new EventTarget(), {style: {}});
   createRequire(resolve(root, 'launcher/package.json'))('fake-indexeddb/auto');
   Object.assign(globalThis, {
     window, parent, location, visualViewport: null, addEventListener: window.addEventListener.bind(window),
-    document: Object.assign(new EventTarget(), {createElement: () => canvas, querySelector: () => canvas}),
+    devicePixelRatio: 1,
+    document: Object.assign(new EventTarget(), {
+      createElement: tag => tag === 'button' ? button() : canvas,
+      querySelector: selector => selector === '#error' ? error : canvas,
+    }),
     screen: {width: 800, height: 600}, matchMedia: () => ({matches: false}),
     requestAnimationFrame: queueMicrotask,
     fetch: async name => name === './manifest.json' ? Response.json(manifest) : new Response(null, {status: 404}),
@@ -158,20 +169,56 @@ test('th13 limits playback to the current spectator run and seekable frames', {t
   }
   assert.equal(previews, 1);
   assert.deepEqual(departures, []);
+  // A game failure can arrive while the launcher saves before returning.
+  const disconnect = 'TH13 gameplay transport disconnected';
+  function failFrame(message) {
+    heap.set(new TextEncoder().encode(message + '\0'), 16384);
+    game.onGameFrame(false, 0, 0);
+    assert.equal(events.at(-1).error, message);
+    assert.equal(error.message, message);
+    assert.match(error.report.textContent, /Download report/);
+  }
+  globalThis.__eaglerPeerTransport.disconnected = true;
+  failFrame(disconnect);
+  const reportButton = error.report;
+  await send('return-room', leave(1), false);
+  assert.equal(error.report, reportButton);
+  game._th13_room_return = () => 0;
+  await send('return-room', {}, false);
+  assert.equal(error.report, reportButton);
+  game._th13_room_return = () => 1;
   assert.equal((await send('return-room', leave(2))).presented, true);
+  assert.equal(error.message, '');
+  assert.equal(error.report, null);
   await send('return-room', leave(2), false);
   assert.deepEqual(departures, [1]);
 
-  // The preview can report success before webglcontextlost is dispatched.
   await send('launch', {launchSerial: 3});
+  assert.equal(error.message, '');
+  assert.equal(error.report, null);
+  failFrame(disconnect);
+  // A newer diagnostic during the preview is not the ended game's notice.
+  t.mock.method(globalThis, 'requestAnimationFrame', callback => queueMicrotask(() => {
+    failFrame('preview draw failed');
+    callback();
+  }), {times: 1});
+  await send('return-room');
+  assert.equal(error.message, 'preview draw failed');
+  assert.ok(error.report);
+
+  // The preview can report success before webglcontextlost is dispatched.
+  await send('launch', {launchSerial: 4});
+  failFrame(disconnect);
+  const lastReport = error.report;
   const playerStarts = starts;
-  assert.equal(previews, 2);
+  assert.equal(previews, 3);
   game._th13_room_preview = () => { ++previews; lost = true; return 1; };
   for (let i = 0; i < 2; ++i) {
     const result = await send('return-room', {}, false);
     assert.match(result.error, /图形环境失效/);
-    assert.equal(previews, 3);
+    assert.equal(previews, 4);
     assert.deepEqual(departures, [1]);
     assert.equal(starts, playerStarts);
+    assert.equal(error.report, lastReport);
   }
 });

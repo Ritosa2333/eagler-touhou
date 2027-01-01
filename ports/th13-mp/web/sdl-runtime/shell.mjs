@@ -185,6 +185,7 @@ function offerMultiplayerReport(message, stack) {
 }
 const displayError = '图形环境失效，请退出后重新开始。';
 let displayErrorReported = false;
+let disconnectedRun = null;
 const fatal = e => {
   let message = e?.message || String(e);
   // The SDL swap and the browser event can report the same lost context in either order.
@@ -193,6 +194,8 @@ const fatal = e => {
     displayErrorReported = true;
     message = displayError;
   }
+  disconnectedRun = launched && options.netplayMode === 'lan' && !options.netplaySpectator &&
+    !options.replayViewer && message === 'TH13 gameplay transport disconnected' ? launchSerial : null;
   $('#error').textContent = message;
   try { core?._th13_loop_pause(1); } catch {}
   offerMultiplayerReport(message, e?.stack);
@@ -656,6 +659,12 @@ async function command(m) {
       core._th13_loop_start();
       await new Promise(requestAnimationFrame);
       display.requireCurrent();
+      // A peer can disconnect while the launcher is saving. Only a successful
+      // return retires that run's alert and its report button on this document.
+      if (disconnectedRun === launchSerial) {
+        $('#error').textContent = '';
+        disconnectedRun = null;
+      }
       return {presented: true};
     case 'launch':
       if (!launched) {
