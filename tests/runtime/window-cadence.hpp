@@ -20,7 +20,9 @@ void checkRefreshBudget() {
 
 void sample(unsigned hz, bool limit, bool replay, unsigned gap) {
     screen.refresh_rate = hz;
-    g_GameWindow = {};
+    // All refresh-rate samples use the window that already showed the logo.
+    g_GameWindow.lastPerformanceCounter = 0;
+    g_GameWindow.accumulator = 0;
     g_WebStartupPhase = 0;
     g_LastPerfCounter = 0;
     g_GameManager.replay = g_GameManager.isInReplay = replay;
@@ -84,7 +86,12 @@ int main() {
     std::puts("");
 #ifdef TEST_WEB
     g_WebStartupPhase = 1;
-    g_GameWindow.Render();
+    graphics.acceptSwap = false;
+    assert(g_GameWindow.Render() == RENDER_RESULT_KEEP_RUNNING);
+    assert(g_WebStartupPhase == 1 && firstFrames == 0 && count.swaps == 0);
+    graphics.acceptSwap = true;
+    assert(g_GameWindow.Render() == RENDER_RESULT_KEEP_RUNNING);
+    assert(g_WebStartupPhase == 2 && firstFrames == 1 && firstSwap == 1);
 #endif
     runCases();
     std::printf("%u %u\n", firstFrames, firstSwap);

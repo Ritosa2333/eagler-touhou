@@ -6,6 +6,7 @@
 #include <vector>
 #ifdef TEST_WEB
 #define __EMSCRIPTEN__
+#include <eagler/presentation/WebCallbackPresentation.hpp>
 #endif
 #undef _WIN32
 #undef WIN32
@@ -58,7 +59,6 @@ bool SDL_GL_SetSwapInterval(int interval) { intervals.push_back(interval); retur
 void SDL_GL_GetSwapInterval(int* interval) { *interval = intervals.back(); }
 const char* SDL_GetError() { return ""; }
 #define SDL_LogError(...) std::abort()
-#define EM_ASM(...) report(#__VA_ARGS__)
 void report(const char* script) {
     if (std::strstr(script, "EaglerTouhouFirstFrame")) {
         ++firstFrames;
@@ -75,7 +75,8 @@ struct Graphics {
     void SetClearColor(float, float, float, float) {}
     void SetViewport(ZunViewport) {}
     void BindTexture(int) {}
-    void SwapBuffers() { ++count.swaps; }
+    bool acceptSwap = true;
+    void SwapBuffers();
 } graphics, *g_GfxBackend = &graphics;
 namespace utils { void DebugPrint(const char*, ...) {} }
 struct Supervisor {
@@ -121,6 +122,9 @@ struct {
 struct { bool enabled; u64 calcNs, drawNs, maxDrawNs, callbacks, updates, draws; } g_NativePerfTelemetry;
 void ReportNativePerfTelemetry(u64) {}
 struct GameWindow {
+#ifdef TEST_WEB
+    eagler::presentation::WebCallbackPresentation webPresentation;
+#endif
     bool isAppActive = true;
     int lastActiveAppValue = 1;
     SDL_Window* window = nullptr;
@@ -130,6 +134,13 @@ struct GameWindow {
     static void RememberWindowedState() {}
     RenderResult Render();
 } g_GameWindow;
+
+void Graphics::SwapBuffers() {
+#ifdef TEST_WEB
+    g_GameWindow.webPresentation.Submitted(acceptSwap);
+#endif
+    if (acceptSwap) ++count.swaps;
+}
 
 #ifdef TH_ENABLE_NETPLAY
 #include <eagler/netplay/FrameBudget.hpp>
