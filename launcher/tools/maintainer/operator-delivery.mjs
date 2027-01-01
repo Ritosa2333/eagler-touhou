@@ -38,6 +38,15 @@ const REQUIRED_OPERATOR_FILES = Object.freeze([
   "services/verify/verify-public-targeted-relay.mjs",
 ]);
 
+const OPERATOR_METADATA = new Set(["operator-manifest.json", "operator-checksums.txt"]);
+const OPERATOR_FILES = new Set([
+  ...REQUIRED_OPERATOR_FILES, ...OPERATOR_METADATA,
+  // Additional outputs of the Relay build and package scripts.
+  "services/relay/LICENSE",
+  "services/relay/server/anonymous-api.mjs",
+  "services/relay/server/netease-playlist-server.mjs",
+]);
+
 export async function copyOperatorPayload(source, output) {
   await cp(source, output, { recursive: true, async filter(path) {
     const name = relative(source, path).split(sep).join("/");
@@ -152,11 +161,12 @@ export async function inventoryOperatorFiles(root, excluded = new Set()) {
   async function visit(directory) {
     for (const entry of (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name, "en"))) {
       const path = resolve(directory, entry.name);
-      const name = relative(root, path).replaceAll("\\", "/");
-      if (excluded.has(name)) continue;
+      const name = relative(root, path).split(sep).join("/");
       if (entry.isSymbolicLink()) throw new Error(`Operator delivery must not contain symlinks: ${name}`);
+      if (excluded.has(name)) continue;
       if (entry.isDirectory()) await visit(path);
       else if (entry.isFile()) {
+        if (!name.startsWith("site/") && !OPERATOR_FILES.has(name)) throw new Error(`Unexpected Operator file: ${name}`);
         const bytes = await readFile(path);
         files.push({ path: name, bytes: bytes.length, sha256: sha256(bytes) });
       } else throw new Error(`unsupported Operator entry: ${name}`);
@@ -168,7 +178,7 @@ export async function inventoryOperatorFiles(root, excluded = new Set()) {
 
 export async function writeOperatorIntegrity(root, { formalReleaseId, siteReleaseId, profile }) {
   const profileBytes = await readFile(resolve(root, "operator-profile.json"));
-  const files = await inventoryOperatorFiles(root, new Set(["operator-manifest.json", "operator-checksums.txt"]));
+  const files = await inventoryOperatorFiles(root, OPERATOR_METADATA);
   const identity = {
     formalReleaseId,
     siteReleaseId,
@@ -201,7 +211,7 @@ export async function verifyOperatorDelivery(root) {
       JSON.stringify(capabilities) !== JSON.stringify(profile) || identity.profileSha256 !== sha256(profileBytes)) {
     throw new Error("Operator manifest identity mismatch");
   }
-  const files = await inventoryOperatorFiles(target, new Set(["operator-manifest.json", "operator-checksums.txt"]));
+  const files = await inventoryOperatorFiles(target, OPERATOR_METADATA);
   if (JSON.stringify(files) !== JSON.stringify(identity.files)) throw new Error("Operator file inventory mismatch");
   const paths = new Set(files.map(file => file.path));
   for (const required of REQUIRED_OPERATOR_FILES) {

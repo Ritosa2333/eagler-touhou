@@ -25,6 +25,8 @@ test("Operator templates exclude local drafts and unrelated packages", async ({o
   }
   await copyOperatorPayload(source, output);
   assert.deepEqual((await inventoryOperatorFiles(output)).map(file => file.path).sort(), selected.sort());
+  await writeFile(resolve(output, "services", "draft.env"), "draft");
+  await assert.rejects(inventoryOperatorFiles(output), /Unexpected Operator file: services\/draft\.env/);
 });
 
 test("operator delivery", async () => {
