@@ -403,10 +403,14 @@ export function createFileActions(options: FileActionsOptions) {
           'unsafe-path': 'file.zipUnsafePath', 'duplicate-path': 'file.zipDuplicatePath',
           'unsupported-format': 'file.chooseReplay', 'slots-exhausted': 'file.replaySlotsExhausted',
         }[plan.reason]));
+        // TH09 folds the file name while preserving the spelling of its match folder.
+        const matchKey = (path: string) => path.replace(/[^/]+$/, name => name.toLowerCase());
+        const sidecars = product === 'th09mp' ? new Map(Object.entries(archive)
+          .filter(([path]) => /\.json$/i.test(path)).map(([path, bytes]) => [matchKey(path), bytes])) : null;
         files = plan.entries.map(entry => {
           let replayMatch: Th09ReplayMatch | null = null;
-          const metadata = archive[entry.sourcePath.replace(/\.rpyx?$/i, '.json')];
-          if (product === 'th09mp' && metadata) {
+          const metadata = sidecars?.get(matchKey(th09ReplayMetadataPath(entry.sourcePath)));
+          if (metadata) {
             try {replayMatch = parseTh09ReplayMatch(JSON.parse(new TextDecoder().decode(metadata)));} catch {}
           }
           return {path: entry.targetPath, bytes: archive[entry.sourcePath], ...(replayMatch ? {replayMatch} : {})};

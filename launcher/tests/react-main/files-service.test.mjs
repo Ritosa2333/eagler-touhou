@@ -191,6 +191,22 @@ test('TH09 match archive exports matchup folders and restores names from its ZIP
   assert.deepEqual(g.stored.get('replay/xxx vs abdjfal/th9_ud0000.rpy'),[84,57,82]);
   assert.deepEqual(g.storedMatches.get('replay/xxx vs abdjfal/th9_ud0000.rpy'),match);
 });
+test('TH09 matches JSON names within the original folder before resolving a Replay slot collision', async () => {
+  const {zipSync} = await import('fflate');
+  const f = fixture({product: 'th09mp'});
+  const match = {schema: 'eagler-touhou/th09-match-replay/1', names: ['P1', 'P2'], startedAt: 100, frames: 600, winner: 1, roundStarts: [0, 120]};
+  const metadata = new TextEncoder().encode(JSON.stringify(match));
+  f.stored.set('replay/A/th9_01.rpy', [7]);
+  const archive = zipSync({
+    'replay/A/th9_01.rpyx': Uint8Array.of(1), 'replay/A/TH9_01.JSON': metadata,
+    'replay/B/th9_01.rpy': Uint8Array.of(2), 'replay/b/th9_01.json': metadata,
+  });
+  await f.actions.importFile('replay', new File([archive], 'match.zip'), 'th09mp');
+  assert.deepEqual(f.stored.get('replay/A/th9_01.rpy'), [7]);
+  assert.deepEqual(f.stored.get('replay/A/th9_ud0000.rpyx'), [1]);
+  assert.deepEqual([...f.storedMatches], [['replay/A/th9_ud0000.rpyx', match]]);
+});
+
 test('save import flushes active writer then writes/reopens/verifies before success', async () => {
   const f = fixture({launched: true});
   await f.actions.importFile('save', save(), 'th10');
