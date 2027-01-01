@@ -17,9 +17,6 @@ std::uint64_t clock_us(){
     return std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
 #endif
 }
-Netplay::SessionChannelConfig channel_policy(unsigned mode,unsigned allowance=0){
-    Netplay::SessionChannelConfig p;p.adonisPhase=mode!=0;p.adonisPredictionFrames=p.adonisPhase?allowance:0;p.inputResendMs=16;return p;
-}
 bool valid_input(const Netplay::FrameInput& input){
     const std::array<Netplay::FrameInput,3> wire{input,{}, {}};
     std::array<Input,3> native;
@@ -54,6 +51,7 @@ bool NetplayRuntime::Configure(const SessionSetup& setup,unsigned delay,bool rea
     pacing_statistics_={{1,8,0,0,0,1,1,0}};return true;
 }
 void NetplayRuntime::Clear(){
+    launcher_player_=false;
     capture_clock_.Reset();capture_now_us_=0;capture_ui_=false;
     transport_.Close();channel_.Clear();calibration_.Clear();gate_.Clear();core_.Clear();
     configured_=network_=playback_=spectator_=retired_=false;timing_ready_=timing_sent_=publish_failed_=spectator_publisher_started_=false;
@@ -64,17 +62,41 @@ void NetplayRuntime::Clear(){
     next_capture_=0;timeline_={};
 }
 bool NetplayRuntime::Reset(const SessionSetup& setup){Clear();base_session_=setup.session_id;return Configure(setup,setup.input_delay);}
-bool NetplayRuntime::Connect(const char* url){
+bool NetplayRuntime::BeginChannel(unsigned prediction){
+    Netplay::SessionChannelConfig policy;
+#ifdef TH12_NATIVE_ROOM
+    if(launcher_player_)policy=Netplay::SessionChannelConfig::ForRoom(Mode(),prediction);
+#elif defined(__EMSCRIPTEN__)
+    // Web transfers the room only after the game and its peer links are live.
+    launcher_player_=false;
+    policy.pendingRoomHandoff=true;
+#endif
+    policy.adonisPhase=setup_.mode!=0;
+    policy.adonisPredictionFrames=policy.adonisPhase?prediction:0;
+    policy.inputResendMs=16;
+    return channel_.BeginSession(gate_.Config(),now_ms_,policy);
+}
+bool NetplayRuntime::Connect(const char* url,bool launcherPlayer){
     if(!configured_||network_||ReadOnly()||!url||!*url)return Fail("Invalid TH12 player connection");
     // The initial native stage can spend several frames in a transition.
     // Do not create a synthetic frame-zero checkpoint there; publication is
     // initialized lazily from the first fully constructed stage world.
     spectator_stage_publisher_={};spectator_publisher_started_=false;publish_failed_=false;
-    if(!transport_.Connect(url,std::uint8_t(setup_.local_player),std::uint8_t(setup_.player_count),true))return Fail("TH12 transport could not connect");
+    const auto seat=std::uint8_t(setup_.local_player),count=std::uint8_t(setup_.player_count);
+#ifdef TH12_NATIVE_ROOM
+    // Only an active launcher handoff supplies the local wait and abandon UI.
+    auto room=Netplay::TransportConfig::Profile.room;
+    room.waitOnInputLoss=launcherPlayer;
+    if(!transport_.Connect(url,seat,count,true,room))return Fail("TH12 transport could not connect");
+    launcher_player_=launcherPlayer;
+#else
+    (void)launcherPlayer;
+    if(!transport_.Connect(url,seat,count,true))return Fail("TH12 transport could not connect");
+#endif
     transport_.BeginSpectatorSession(setup_.session_id,setup_.seed);
     now_ms_=clock_us()/1000;network_=true;
     if(setup_.mode==0){
-        if(!channel_.BeginSession(gate_.Config(),now_ms_,channel_policy(0)))return Fail("TH12 direct session bootstrap failed");
+        if(!BeginChannel())return Fail("TH12 direct session bootstrap failed");
         timing_ready_=true;
     }else calibration_.Prepare(gate_.Config(),Mode(),setup_.automatic,setup_.requested_delay,setup_.prediction_reserve);
     return true;
@@ -117,11 +139,16 @@ bool NetplayRuntime::Pump(bool ready,bool capture_follows){
         const auto choice=calibration_.Startup().Selected();
         if(setup_.mode==0||(setup_.mode==1&&choice.prediction)||choice.prediction>2||choice.delay>9||NextFrame()!=0||next_capture_)return Fail("TH12 received an invalid calibration result");
         auto setup=setup_;setup.input_delay=choice.delay;setup.measured_prediction=choice.prediction;
-        if(!Configure(setup,choice.delay)||!channel_.BeginSession(gate_.Config(),now_ms_,channel_policy(setup.mode,choice.prediction)))return Fail("TH12 calibration commit failed");
+        if(!Configure(setup,choice.delay)||!BeginChannel(choice.prediction))return Fail("TH12 calibration commit failed");
         calibration_.Applied();timing_ready_=true;
     }
     if(calibration_.Waiting())return true;
     const bool active=ready&&InitialInputsReady()&&!retired_;
+#ifdef __EMSCRIPTEN__
+    // A verified handoff survives a lobby outage for this run only.
+    if(active&&!launcher_player_&&EM_ASM_INT({return window.__eaglerRoomHud?.canWaitForPeer===true;}))
+        launcher_player_=channel_.EnableRoomWaiting(core_,setup_.session_id);
+#endif
     const bool defer=capture_follows&&active&&setup_.mode==0&&NeedsCapture();
     if(!channel_.Pump(gate_,core_,now_ms_,active,defer))return Fail(channel_.ErrorText());
     if(ready&&CanStart()&&!InitialInputsReady()){
@@ -336,7 +363,7 @@ bool NetplayRuntime::BeginNextRun(std::uint32_t seed){
     publish_tail_.Clear();publish_failed_=false;
     transport_.BeginSpectatorSession(setup_.session_id,setup_.seed);
     if(network_){
-        if(!setup_.mode){if(!channel_.BeginSession(gate_.Config(),now_ms_,channel_policy(0)))return Fail("TH12 next direct session failed");timing_ready_=true;}
+        if(!setup_.mode){if(!BeginChannel())return Fail("TH12 next direct session failed");timing_ready_=true;}
         else calibration_.Prepare(gate_.Config(),Mode(),setup.automatic,setup.requested_delay,setup.prediction_reserve,&previous);
     }return true;
 }

@@ -4,11 +4,12 @@ import {validateNativeProfile} from './native-profile.mjs';
 
 const boolOptions=['limitPresentationTo60','touchEnabled','doubleTapBombEnabled','alwaysHitbox','thpracEnabled','focusHitboxEnabled','replayViewer','netplayAllowWebsocketFallback'];
 const netplayOptions=['netplayMode','netplayUrl','netplayPlayer','netplayPlayerCount','netplaySeed','netplayDifficulty','netplayInputDelay','netplayInputDelayAuto','netplayAdonisMode','netplayPredictionLimit','netplayPredictionReserve','netplayChallengeMode','netplayChallengeKeepBullets','netplaySpectator','netplaySpectatorId','netplaySpectatorCount','netplaySpectatorTimeline','netplayIceServers','netplayPreferTurn','netplayLoadouts','multiplayerLocalPlayerVisibility','touchAlwaysHitbox'];
-const acceptedOptions=new Set([...netplayOptions,...boolOptions,'touchMovementMode','touchSensitivity','touchFocusMode','oggDecodeMode','replayPath','debugHarness','thpracLocale']);
+const acceptedOptions=new Set([...netplayOptions,...boolOptions,'renderScale','touchMovementMode','touchSensitivity','touchFocusMode','oggDecodeMode','replayPath','debugHarness','thpracLocale']);
 export function runtimeOptions(value={}){
   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('运行配置无效');
   for(const key of Object.keys(value))if(!acceptedOptions.has(key))throw Error('此版本未支持的运行配置：'+key);
   for(const key of boolOptions)if(value[key]!==undefined&&typeof value[key]!=='boolean')throw Error('运行配置无效：'+key);
+  if(value.renderScale!==undefined&&![1,2].includes(value.renderScale))throw Error('渲染倍率无效');
   if(value.touchMovementMode!==undefined&&!['touch','touch-unlimited','joystick','joystick-free'].includes(value.touchMovementMode))throw Error('触控模式无效');
   if(value.touchFocusMode!==undefined&&!['two-finger','hold-button','toggle-button'].includes(value.touchFocusMode))throw Error('低速模式无效');
   if(value.touchSensitivity!==undefined&&(!Number.isFinite(value.touchSensitivity)||value.touchSensitivity<100||value.touchSensitivity>300))throw Error('触控灵敏度无效');
@@ -32,6 +33,8 @@ async function importedFile(path,bytes,api){
   if(path.toLowerCase().endsWith('.rpy')){await api.validateReplay(bytes);return;}
   validateNativeProfile(path,bytes);
 }
+// The SDL host takes a signed 32-bit id. Reject values that would alias another contact.
+function validTouchId(id){return Number.isInteger(id)&&id>=-2147483648&&id<=2147483647;}
 export function managedCommandHandler(api){
   let configured=false,configuredLanguage='ja',configuredPresentationLimit;
   return async message=>{
@@ -49,13 +52,15 @@ export function managedCommandHandler(api){
     }
     case 'resources':await api.resources(message.resources);return {};
     case 'prepare-room':if(!configured)throw Error('请先配置游戏');return api.prepareRoom();
-    case 'return-room':return api.returnRoom();
+    case 'return-room':return api.returnRoom(message);
     case 'spectator-playback':return api.spectatorPlayback(message);
     case 'network-cancel':return api.returnRoom();
     case 'launch':if(!configured)throw Error('请先配置游戏');if(api.running())throw Error('游戏已启动');await api.launch(message);return {};
     case 'keyboard':if(typeof message.code!=='string'||typeof message.down!=='boolean')throw Error('键盘输入无效');api.key(message.code,message.down,message);return {};
     case 'keyboard-clear':api.clearKeyboard();return {};
-    case 'touch-cancel':api.cancelTouch();return {};
+    case 'touch-cancel':
+      if(message.id!==undefined&&!validTouchId(message.id))throw Error('触控编号无效');
+      api.cancelTouch(message.id);return {};
     case 'touch-controls':{
       if(typeof message.fireEnabled!=='boolean'||typeof message.focusEnabled!=='boolean'||!['bombSerial','escapeSerial'].every(key=>Number.isSafeInteger(message[key])&&message[key]>=0)||!['joystickX','joystickY'].every(key=>Number.isFinite(message[key])&&Math.abs(message[key])<=32767))throw Error('触控快照无效');
       if(message.touchSensitivity!==undefined&&(!Number.isFinite(message.touchSensitivity)||message.touchSensitivity<100||message.touchSensitivity>300))throw Error('触控灵敏度无效');
@@ -63,7 +68,7 @@ export function managedCommandHandler(api){
       api.touch(message);
       return {};
     }
-    case 'direct-touch':if(!['down','move','up'].includes(message.type)||!Number.isSafeInteger(message.id)||!Number.isFinite(message.x)||!Number.isFinite(message.y))throw Error('触控坐标无效');api.pointer(message);return {};
+    case 'direct-touch':if(!['down','move','up'].includes(message.type)||!validTouchId(message.id)||!Number.isFinite(message.x)||!Number.isFinite(message.y))throw Error('触控坐标无效');api.pointer(message);return {};
     case 'thprac-mouse':if(!['down','move','up'].includes(message.type)||!Number.isFinite(message.x)||!Number.isFinite(message.y)||message.id!==undefined&&!Number.isSafeInteger(message.id)||message.button!==undefined&&(!Number.isInteger(message.button)||message.button<0||message.button>4))throw Error('练习面板坐标无效');api.practicePointer(message);return {};
     case 'playback':{
       if(!['inspect','open','pause','play','seek','rate'].includes(message.action))throw Error('录像操作无效');
