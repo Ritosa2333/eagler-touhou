@@ -39,12 +39,31 @@ int main(){
   require(cheats->Pos.x==8&&cheats->Pos.y==8,"common mobile cheat header position");require(advanced->Pos.y==8&&advanced->Pos.x>cheats->Pos.x,"paired common mobile headers");
   require(!th12_practice_ui_capture(),"collapsed advanced panel cannot capture gameplay");
   require(!th12_practice_ui_pointer(0,91,630,470,0),"game down belongs to game");require(!th12_practice_ui_pointer(1,91,advanced->Pos.x+10,20,0),"game drag crossing a panel cannot be stolen");th12_practice_ui_pointer(2,91,630,470,0);
-  // Cancel a different game finger while the original native header is held.
   const float x=advanced->Pos.x+30,y=advanced->Pos.y+14;
-  require(th12_practice_ui_pointer(0,7,x,y,0),"header owns touch");tick();require(!th12_practice_ui_pointer(3,92,0,0,0),"unrelated cancel is not a UI gesture");
-  require(th12_practice_ui_pointer(2,7,x,y,0),"unrelated cancel must preserve the active header finger");tick();tick();
-  require(th12_practice_ui_capture(),"expanded common Advanced captures gameplay");
-  th12_practice_ui_mobile(1,0);tick();require(!th12_practice_ui_capture(),"hidden group releases capture");th12_practice_ui_mobile(1,1);tick();tick();require(!th12_practice_ui_capture(),"reopened group folds every panel");
+  const auto cancel_second=[&](int first,int second){
+    require(th12_practice_ui_pointer(0,first,x,y,0),"header owns touch");tick();
+    require(!th12_practice_ui_pointer(3,92,0,0,0),"unrelated cancel is not a UI gesture");
+    require(th12_practice_ui_pointer(0,second,x,y,0),"second finger hits header");tick();
+    require(th12_practice_ui_pointer(3,second,0,0,0),"cancel second header contact");tick();
+    require(th12_practice_ui_pointer(2,first,x,y,0),"first finger still owns release");tick();tick();
+    require(th12_practice_ui_capture(),"first finger opens Advanced after second is cancelled");
+    th12_practice_ui_mobile(1,0);tick();require(!th12_practice_ui_capture(),"hidden group releases capture");
+    th12_practice_ui_mobile(1,1);tick();tick();require(!th12_practice_ui_capture(),"reopened group folds every panel");
+  };
+  cancel_second(7,8);
+#ifndef TH12_MULTIPLAYER
+  // The regular Web build hosts THPrac. Its touch ids are negative.
+  cancel_second(-1000000,-1000001);
+  require(th12_practice_ui_pointer(0,-1,x,y,0),"header holds negative id");tick();
+  require(th12_practice_ui_pointer(3,-1,0,0,0),"cancel header owner");tick();
+  th12_practice_ui_pointer(2,-1,x,y,0);tick();tick();
+  require(!th12_practice_ui_capture(),"cancel and late release do not activate the header");
+  auto* tracker=window("Tracker###th12-thprac-tracker");
+  const float tx=tracker->Pos.x+20,ty=tracker->Pos.y+12;
+  require(th12_practice_ui_pointer(0,-5,tx,ty,0)==2,"read-only panel defers tap");
+  require(th12_practice_ui_pointer(3,-5,0,0,0)==1,"cancel deferred touch");
+  require(!th12_practice_ui_pointer(2,-5,tx,ty,0),"late release cannot replay deferred tap");
+#endif
   th12_practice_ui_tick(1);th12_practice_ui_tick(0);require(!th12_practice_ui_capture(),"navigation/confirm cannot unfold pointer-only headers");
   auto& settings=toolSettings();settings.input.disable_xkey=true;settings.input.force_shiftkey=true;
   int held=3,pressed=3;applyToolInput(held,pressed);require((held&3)==1&&(held&8),"shared input filtering affects native gameplay");
