@@ -103,6 +103,11 @@ const result = await verifyReleaseBundle(root);
 assert.match(result.releaseId, /^sha256-[a-f0-9]{64}$/);
 assert.deepEqual(result.games, games);
 assert.equal(result.completion.RELEASED, "no");
+const extra = join(root, "offline-zip", "th128.zip");
+await writeFile(extra, "unlisted import-only archive");
+await assert.rejects(verifyReleaseBundle(root), /Unexpected release file: offline-zip\/th128\.zip/);
+await rm(extra);
+assert.equal((await verifyReleaseBundle(root)).releaseId, result.releaseId);
 } finally {
   await rm(root, { recursive: true, force: true });
 }

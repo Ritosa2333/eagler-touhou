@@ -10,7 +10,7 @@ import {
   validateRuntimeManifest,
 } from "./contracts/runtime-generations.mjs";
 import { PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
-import { createFileIdentityReader } from "./file-identity.mjs";
+import { assertPublicationFileSet, createFileIdentityReader } from "./file-identity.mjs";
 import {renameAtomic} from './atomic-file.mjs';
 
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -118,16 +118,7 @@ export async function verifyRuntimeGenerationDirectory(site, root, raw) {
       JSON.stringify(validateRuntimeGeneration(sidecar)) !== JSON.stringify(generation)) {
     throw new Error(`Runtime generation descriptor mismatch: ${root}`);
   }
-  const expected = new Set([...sources.keys(), RUNTIME_GENERATION_FILE]);
-  async function walk(path = "") {
-    for (const item of await readdir(resolve(directory, path), { withFileTypes: true })) {
-      const name = path + item.name;
-      if (item.isDirectory()) await walk(name + "/");
-      else if (!item.isFile() || !expected.delete(name)) throw new Error(`Unexpected Runtime generation file: ${name}`);
-    }
-  }
-  await walk();
-  if (expected.size) throw new Error(`Missing Runtime generation files: ${[...expected]}`);
+  await assertPublicationFileSet(directory, [...sources.keys(), RUNTIME_GENERATION_FILE], "Runtime generation");
   assertPortableRuntimeSources(sources);
   return generation;
 }

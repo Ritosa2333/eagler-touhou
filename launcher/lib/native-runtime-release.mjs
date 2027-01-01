@@ -1,5 +1,5 @@
 import {createHash, randomUUID} from 'node:crypto';
-import {copyFile, mkdir, readFile, realpath, rename, rm, stat, writeFile} from 'node:fs/promises';
+import {copyFile, mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile} from 'node:fs/promises';
 import {dirname, isAbsolute, relative, resolve} from 'node:path';
 import {isDeepStrictEqual} from 'node:util';
 import {gameIdForProduct, HOST_PROTOCOL, isMultiplayerProductId, isProductId, PRODUCT_GAMES, sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
@@ -223,7 +223,7 @@ export function nativeRuntimeGeneration(value) {
 export async function prepareNativeRuntime(root, {product, target}) {
   root = await realpath(root);
   if (!isProductId(product) || !targetName(target)) throw new Error('Invalid requested native Runtime');
-  const manifest = await verifyReleaseManifest(root);
+  const manifest = await verifyReleaseManifest(root, {exactFiles:true});
   if (manifest.profile !== 'native-runtime') throw new Error('Not a native Runtime release');
   const declarationFile = resolve(root, NATIVE_RUNTIME_FILE);
   if ((await stat(declarationFile)).size > MAX_METADATA) throw new Error('Native Runtime declaration exceeds its size limit');
@@ -331,6 +331,9 @@ export async function packageNativeRuntimes(recipe, output) {
   let existing = true;
   try {await stat(destination);} catch (error) {if (error.code === 'ENOENT') existing = false; else throw error;}
   if (existing) {
+    for (const entry of await readdir(destination, {withFileTypes:true})) {
+      if (!entry.isDirectory() || !inputs.has(entry.name)) throw new Error('Unexpected native Runtime group entry: ' + entry.name);
+    }
     const prepared = [];
     for (const variant of metadata.variants) prepared.push(await prepareNativeRuntime(resolve(destination, variant.target),
       {product:metadata.product, target:variant.target}));

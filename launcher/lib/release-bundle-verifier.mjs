@@ -19,7 +19,7 @@ async function requireFile(path, label) {
 
 export async function verifyReleaseBundle(root) {
   const target = resolve(root);
-  const manifest = await verifyReleaseManifest(target);
+  const manifest = await verifyReleaseManifest(target, { exactFiles: true });
   const deployment = JSON.parse(await readFile(resolve(target, "deployment.json"), "utf8"));
   if (deployment.format !== "eagler-touhou-release-bundle/2") throw new Error("invalid release bundle deployment manifest");
   const games = [...FORMAL_RELEASE_GAMES];

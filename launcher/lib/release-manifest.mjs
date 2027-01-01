@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve, relative, isAbsolute } from "node:path";
-import { createFileIdentityReader } from "./file-identity.mjs";
+import { assertPublicationFileSet, createFileIdentityReader } from "./file-identity.mjs";
 
 export const RELEASE_MANIFEST_SCHEMA = "eagler-touhou/release-manifest/1";
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -149,6 +149,12 @@ export function verifyReleaseManifestDeclaration(root) {
   return readAndVerifyReleaseManifest(root, false);
 }
 
-export function verifyReleaseManifest(root) {
-  return readAndVerifyReleaseManifest(root, true);
+export async function verifyReleaseManifest(root, { exactFiles = false } = {}) {
+  const manifest = await readAndVerifyReleaseManifest(root, true);
+  if (exactFiles) {
+    await assertPublicationFileSet(root, [
+      ...manifest.files.map(file => file.path), "deployment.json", "release-manifest.json", "checksums.txt",
+    ], "release");
+  }
+  return manifest;
 }

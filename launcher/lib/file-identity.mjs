@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstat, open } from "node:fs/promises";
+import { lstat, open, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const unchanged = (a, b) => ["dev", "ino", "size", "mtimeNs", "ctimeNs"].every(key => a[key] === b[key]);
@@ -36,4 +36,18 @@ export function createFileIdentityReader({verifiedIdentities = new Map()} = {}) 
       return identity;
     } finally {await file.close();}
   };
+}
+
+/** Compare a finished publication with its declared files, including its sidecars. */
+export async function assertPublicationFileSet(directory, paths, label) {
+  const expected = new Set(paths);
+  async function walk(path = "") {
+    for (const item of await readdir(resolve(directory, path), { withFileTypes: true })) {
+      const name = path + item.name;
+      if (item.isDirectory()) await walk(name + "/");
+      else if (!item.isFile() || !expected.delete(name)) throw new Error(`Unexpected ${label} file: ${name}`);
+    }
+  }
+  await walk();
+  if (expected.size) throw new Error(`Missing ${label} files: ${[...expected]}`);
 }
