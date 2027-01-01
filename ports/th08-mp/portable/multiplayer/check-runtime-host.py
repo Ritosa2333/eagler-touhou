@@ -18,6 +18,37 @@ report.update({'players':player_count,'adonisMode':effective_mode,'inputDelay':e
 def save():args.output.write_text(json.dumps(report,indent=2),encoding='utf-8')
 def call(page,code,arg=None):return page.evaluate(code,arg)
 def request(page,command,**fields):return call(page,'v=>host.request(v.command,v.fields)',{'command':command,'fields':fields})
+def finish_game(page,serial):
+ request(page,'keyboard',code='ControlLeft',down=True)
+ call(page,'''()=>{
+  const r=iframe.contentWindow.__th08Runtime;
+  for(let i=0;i<2400&&r.status()[0]===9;i++)host.physicalTick(false);
+  host.finishCallback();
+ }''')
+ request(page,'keyboard',code='ControlLeft',down=False)
+ assert call(page,'iframe.contentWindow.__th08Runtime.status()[0]')==6
+ assert not call(page,"host.events.some(e=>e.event==='room-menu')")
+ title_modal=call(page,'''()=>{
+  const r=iframe.contentWindow.__th08Runtime;
+  for(let n=0;n<55&&r.status()[0]===6;n++){
+   host.buttons(1);host.physicalTick(false);host.buttons(0);
+   for(let i=0;i<35&&r.status()[0]===6;i++)host.physicalTick(false);
+  }
+  const titleModal=r.core.status(r.app,10);
+  if(titleModal)host.finishCallback();
+  return titleModal;
+ }''')
+ if title_modal:
+  call(page,'()=>{for(let i=0;i<181;i++)host.physicalTick(false)}')
+  request(page,'keyboard',code='KeyZ',down=True)
+  call(page,'()=>{for(let i=0;i<21;i++)host.physicalTick(false)}')
+  request(page,'keyboard',code='KeyZ',down=False)
+ assert call(page,'iframe.contentWindow.__th08Runtime.status()[0]')==1
+ call(page,'iframe.contentWindow.__th08Runtime.core.sdl_loop_start()')
+ page.wait_for_function("host.events.some(e=>['room-menu','exit','error'].includes(e.event))",timeout=10000)
+ events=call(page,"host.events.filter(e=>['room-menu','exit','error'].includes(e.event)).map(e=>[e.event,e.launchSerial])")
+ assert events==[['room-menu',serial]],events
+ request(page,'configure',music='none',options={'runtimeVariant':'multiplayer'})
 with sync_playwright() as pw:
  browser=pw.chromium.launch(headless=True,args=['--enable-unsafe-swiftshader'])
  contexts=[];pages=[]
@@ -34,13 +65,17 @@ with sync_playwright() as pw:
   admitted=call(pages[0],"v=>host.lobby(v.relay,v.room,v.count,'',v.timing)",{'relay':args.relay,'room':room,'count':player_count,'timing':timing})
   assert all(admitted['room'][k]==v for k,v in timing.items()),admitted
   report['admission']=admitted;report['phase']='admitted';save()
+  ending=call(pages[0],"typeof iframe.contentWindow.__th08Runtime.core.mp_fixture_ending_setup==='function'")
   for seat,page in enumerate(pages):
+   if ending:
+    request(page,'configure',music='none',options={'runtimeVariant':'multiplayer'})
+    assert request(page,'prepare-room')['presented']
    options={'runtimeVariant':'multiplayer','netplayMode':'lan','netplayUrl':args.relay+'/?room='+room+'&run='+str(admitted['serial'])+'&member=fixture_host_contract_p'+str(seat+1),
     'netplayPlayer':seat,'netplayPlayerCount':player_count,'netplayDifficulty':1,'netplaySeed':1234,
     'netplayInputDelay':admitted['room']['inputDelay'],'netplayPredictionLimit':admitted['room']['predictionLimit'],'netplayAdonisMode':admitted['room']['adonisMode'],
     'netplayLoadouts':[{'character':p,'shot':0} for p in range(player_count)], 'netplayIceServers':[],
     'touchEnabled':True,'touchMovementMode':'touch','touchSensitivity':100,'thpracEnabled':True}
-   request(page,'configure',options=options,music='none');request(page,'launch')
+   request(page,'configure',options=options,music='none');request(page,'launch',launchSerial=admitted['serial'])
   def advance(target):
    deadline=time.monotonic()+120
    while True:
@@ -94,13 +129,19 @@ with sync_playwright() as pw:
   assert bombed[0]['state'][23]<moved[0]['state'][23],(moved,bombed)
   request(pages[1],'touch-cancel');request(pages[1],'touch-controls',controls={'focusEnabled':False,'fireEnabled':False,'bombSerial':1})
   final=advance(349);report['final']=final
+  if ending:
+   for page in pages:
+    assert call(page,'()=>{const {core,app}=iframe.contentWindow.__th08Runtime;return core.mp_fixture_ending_setup(app,2)}')
+    call(page,'host.physicalTick(false);host.finishCallback()')
   saved_files=[]
   for page in pages:
    dirs=call(page,'host.directories()');assert 'savesth08-multiplayer' in dirs and 'savesth08' not in dirs,dirs
    request(page,'sync')
    try:request(page,'write',path='score.dat',bytes=[1]);raise AssertionError('Live import was accepted')
    except Exception as error:assert 'Cannot import saves during a multiplayer run' in str(error),str(error)
-   exits=call(page,'host.close()');assert len(exits)==1,exits
+   if ending:finish_game(page,admitted['serial'])
+   else:
+    exits=call(page,'host.close()');assert len(exits)==1,exits
    data=request(page,'read',path='score.dat')['bytes'];assert len(data)>64,'No committed native score file'
    saved_files.append(data);request(page,'write',path='score.dat',bytes=data)
    assert request(page,'read',path='score.dat')['bytes']==data
