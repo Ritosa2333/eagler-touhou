@@ -191,11 +191,17 @@ async function stage(stage,loadout,storyLoadout,replayDifficulty){
   await waitReady();
 }
 async function prepareRoom(){await initializeNative();await waitReady();return {presented:true};}
-function returnRoom(){
+function returnRoom(message){
+  const leave=message?.leaveRun===true;
+  // The retained document can already be playing a different launch.
+  if(leave&&(!launched||terminated||!Number.isSafeInteger(launchSerial)||launchSerial<1||message.launchSerial!==launchSerial))
+    throw Error('本次离开请求所属的对局已结束');
   if(returning)return returning;
   launchAttempt++;
   returning=(async()=>{
     if(initializing)await initializing;
+    if(leave&&options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer)
+      globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
     roomHud?.close();
     const saved=multiplayer?.save({force:true});multiplayer?.stop();launched=false;firstFrame=false;
     await saved;

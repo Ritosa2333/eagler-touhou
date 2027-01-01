@@ -25,7 +25,7 @@ const {code} = await transform(readFileSync(entry, 'utf8'), {
   format: 'cjs', define: {'import.meta.url': 'location.href'},
 });
 
-async function room({mountError} = {}) {
+async function room({mountError, spectator = false} = {}) {
   const {window, parent, location, ready, send, events} = hostedRuntime('th12');
   const canvas = Object.assign(new EventTarget(), {textContent: '', focus() {}});
   const document = Object.assign(new EventTarget(), {
@@ -88,6 +88,7 @@ async function room({mountError} = {}) {
   if (!mountError) assert.equal((await send('prepare-room')).presented, true);
   const options = {
     netplayMode: 'lan', netplayPlayer: 0, netplayPlayerCount: 2, netplayDifficulty: 1,
+    ...(spectator ? {netplaySpectator: true, netplaySpectatorId: 'viewer-one'} : {}),
     netplayUrl: 'wss://test.invalid/?room=A&run=B', netplayAdonisMode: 0, netplaySeed: 1,
     netplayLoadouts: [{character: 0, shot: 0}, {character: 1, shot: 0}],
   };
@@ -189,8 +190,43 @@ test('th12 can save and start again after a failed session', async () => {
   assert.equal(calls.ticks, 2);
 });
 
+test('th12 only leaves the current player launch on an explicit room departure', async () => {
+  const {page, calls, events, send, draw} = await room();
+  const notices = [];
+  await send('launch', {launchSerial: 8});
+  page.__eaglerPeerTransport = {notifyRunDeparture() { notices.push(calls.stops); }};
+  for (const launchSerial of [undefined, 7, '8']) {
+    const stale = send('return-room', {leaveRun: true, launchSerial}, false);
+    await settle();
+    draw('title');
+    await stale;
+  }
+  assert.equal(calls.stops, 0);
+  assert.deepEqual(notices, []);
+  assert(!events.some(e => e.event === 'room-menu'));
+  const leaving = send('return-room', {leaveRun: true, launchSerial: 8});
+  await settle();
+  draw('title');
+  assert.equal((await leaving).presented, true);
+  assert.deepEqual(notices, [0]);
+  assert.equal(calls.stops, 1);
+  await send('return-room', {leaveRun: true, launchSerial: 8}, false);
+  assert.deepEqual(notices, [0]);
+});
+
+test('th12 spectator return does not announce a player departure', async () => {
+  const {page, send, draw} = await room({spectator: true});
+  await send('launch', {launchSerial: 8});
+  page.__eaglerPeerTransport = {notifyRunDeparture() { assert.fail('spectator departure'); }};
+  const leaving = send('return-room', {leaveRun: true, launchSerial: 8});
+  await settle();
+  draw('title');
+  assert.equal((await leaving).presented, true);
+});
+
 test('th12 returns once after saving and presenting the title for the same launch', async () => {
-  const {core, calls, events, files, written, send, draw} = await room();
+  const {page, core, calls, events, files, written, send, draw} = await room();
+  page.__eaglerPeerTransport = {notifyRunDeparture() { assert.fail('ordinary room return'); }};
   await send('launch', {launchSerial: 7});
   await send('launch', {launchSerial: 8}, false);
   assert.equal(calls.starts, 1);
