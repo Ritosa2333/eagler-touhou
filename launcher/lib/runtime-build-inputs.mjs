@@ -11,7 +11,7 @@ import {buildSync} from 'esbuild';
 export function runtimeBuildInputKey(root, game, plan, sdk = process.env.EMSDK_VERSION) {
   if (!/^[a-z0-9]+$/.test(game) || !/^sha256-[a-f0-9]{64}$/.test(plan?.baseReleaseId ?? '')) throw Error('Invalid Runtime cache inputs');
   const launcher = resolve(root, 'launcher');
-  const entryPoints = ['build-runtime-candidate', 'build-runtime', 'package-runtime-release', 'package-cmake-runtime', 'assemble-game-runtime']
+  const entryPoints = ['build-runtime-candidate', 'build-runtime', 'package-runtime-release', 'package-cmake-runtime', `assemble-${game}-runtime`]
     .map(name => `scripts/${name}.mjs`).filter(path => existsSync(resolve(launcher, path)));
   const inputs = buildSync({absWorkingDir: launcher, entryPoints, bundle: true, packages: 'external', platform: 'node',
     format: 'esm', write: false, metafile: true, outdir: 'unused-runtime-inputs', logLevel: 'silent'}).metafile.inputs;

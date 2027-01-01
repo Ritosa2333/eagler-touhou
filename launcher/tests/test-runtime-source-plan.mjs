@@ -132,16 +132,20 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
   const git = (...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
   const put = async(path,value)=>{await mkdir(dirname(resolve(root,path)),{recursive:true});await writeFile(resolve(root,path),value);};
   const commit = ()=>{git('add','.');git('-c','user.name=Fixture','-c','user.email=test@example.invalid','commit','-qm','fixture');return git('rev-parse','HEAD');};
-  const plan = ()=>({head:git('rev-parse','HEAD'),baseReleaseId:'sha256-'+'a'.repeat(64),updates:[{game:'th06',rebuild:true}]});
+  const plan = (game='th06')=>({head:git('rev-parse','HEAD'),baseReleaseId:'sha256-'+'a'.repeat(64),updates:[{game,rebuild:true}]});
   try {
     git('init','-q');
     await put('tools/ports/workspace.json',JSON.stringify({repositories:{main:'ports/alternate'}}));
-    await put('tools/ports/runtime-builds.json',JSON.stringify({games:{th06:{workspaceRepository:'main',
-      sourceBuild:{kind:'node',build:['build.mjs'],workspaceInputs:['launcher/lib/program-input.mjs','native/assets/fonts/touch.ttf']},variants:{normal:{}}}}}));
+    await put('tools/ports/runtime-builds.json',JSON.stringify({games:{
+      th14:{workspaceRepository:'main',variants:{normal:{}}},
+      th06:{workspaceRepository:'main',
+        sourceBuild:{kind:'node',build:['build.mjs'],workspaceInputs:['launcher/lib/program-input.mjs','native/assets/fonts/touch.ttf']},variants:{normal:{}}}}}));
     await put('launcher/lib/program-input.mjs','export const identity = 1;');
     await put('native/assets/fonts/touch.ttf','embedded');
     await put('ports/alternate/game.cpp','native');await put('common/shared.hpp','shared');
     await put('launcher/scripts/build-runtime-candidate.mjs', 'import "../lib/compiler.mjs";');
+    await put('launcher/scripts/assemble-th14-runtime.mjs', 'import "../lib/template.mjs";');
+    await put('launcher/lib/template.mjs', 'export const version = 1;');
     await put('launcher/lib/compiler.mjs', 'export const compiler = 1;');commit();
     const original=runtimeBuildInputKey(root,'th06',plan());
     for (const file of ['launcher/app/components/Card.tsx','docs/TOUHOU_PROGRESS.md','launcher/app/routes/help.tsx',
@@ -160,6 +164,16 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
       await put(path, 'publication or another title');commit();
       assert.equal(runtimeBuildInputKey(root,'th06',plan()),original, path);
     }
+    const assemblyKey = () => runtimeBuildInputKey(root, 'th14', plan('th14'));
+    const assembled = assemblyKey();
+    await put('launcher/scripts/assemble-th14-runtime.mjs', 'import {version} from "../lib/template.mjs"; console.log(version);');
+    assert.throws(assemblyKey, /clean source/);
+    commit();
+    const revised = assemblyKey();
+    assert.notEqual(revised, assembled);
+    await put('launcher/lib/template.mjs', 'export const version = 2;');commit();
+    assert.notEqual(assemblyKey(), revised);
+    assert.equal(runtimeBuildInputKey(root,'th06',plan()),original);
     await put('launcher/lib/compiler.mjs', 'export const compiler = 2;');commit();
     const compiler = runtimeBuildInputKey(root,'th06',plan());assert.notEqual(compiler,original);
     assert.notEqual(runtimeBuildInputKey(root,'th06',plan(),'different-sdk'),compiler);
