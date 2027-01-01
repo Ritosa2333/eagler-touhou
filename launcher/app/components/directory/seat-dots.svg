@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="8" viewBox="0 0 160 8">
+  <title>Difficulty halftone mask</title>
+  <g id="dots">
+    <circle cx="2" cy="2" r="0.20"/>
+    <circle cx="6" cy="6" r="0.23"/>
+    <circle cx="10" cy="2" r="0.28"/>
+    <circle cx="14" cy="6" r="0.32"/>
+    <circle cx="18" cy="2" r="0.37"/>
+    <circle cx="22" cy="6" r="0.42"/>
+    <circle cx="26" cy="2" r="0.48"/>
+    <circle cx="30" cy="6" r="0.53"/>
+    <circle cx="34" cy="2" r="0.59"/>
+    <circle cx="38" cy="6" r="0.65"/>
+    <circle cx="42" cy="2" r="0.71"/>
+    <circle cx="46" cy="6" r="0.77"/>
+    <circle cx="50" cy="2" r="0.83"/>
+    <circle cx="54" cy="6" r="0.89"/>
+    <circle cx="58" cy="2" r="0.95"/>
+    <circle cx="62" cy="6" r="1.02"/>
+    <circle cx="66" cy="2" r="1.08"/>
+    <circle cx="70" cy="6" r="1.15"/>
+    <circle cx="74" cy="2" r="1.21"/>
+    <circle cx="78" cy="6" r="1.28"/>
+    <circle cx="82" cy="2" r="1.35"/>
+    <circle cx="86" cy="6" r="1.41"/>
+    <circle cx="90" cy="2" r="1.48"/>
+    <circle cx="94" cy="6" r="1.55"/>
+    <circle cx="98" cy="2" r="1.62"/>
+    <circle cx="102" cy="6" r="1.69"/>
+    <circle cx="106" cy="2" r="1.76"/>
+    <circle cx="110" cy="6" r="1.83"/>
+    <circle cx="114" cy="2" r="1.90"/>
+    <circle cx="118" cy="6" r="1.98"/>
+    <circle cx="122" cy="2" r="2.05"/>
+    <circle cx="126" cy="6" r="2.12"/>
+    <circle cx="130" cy="2" r="2.20"/>
+    <circle cx="134" cy="6" r="2.27"/>
+    <circle cx="138" cy="2" r="2.34"/>
+    <circle cx="142" cy="6" r="2.42"/>
+    <circle cx="146" cy="2" r="2.49"/>
+    <circle cx="150" cy="6" r="2.57"/>
+    <circle cx="154" cy="2" r="2.64"/>
+    <circle cx="158" cy="6" r="2.72"/>
+  </g>
+  <use href="#dots" y="-8"/>
+  <use href="#dots" y="8"/>
+</svg>

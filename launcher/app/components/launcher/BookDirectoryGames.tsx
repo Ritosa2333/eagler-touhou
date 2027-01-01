@@ -129,7 +129,7 @@ export function BookDirectoryGames({products,selectedProduct,viewingProduct,prod
     onGamesPointerDown={interactive ? event => startLobbySelection(event, latest.current, change) : undefined}
     gameAction={product => ({
       label:t('directory.viewGame',{game:product.title}), selected:selected.includes(product.id),
-      ...roomCounts?.get(product.id),
+      roomCount: roomCounts?.get(product.id),
       onClick:event => {
         if (event.ctrlKey || event.metaKey) toggle(product.id);
         else selectOnly(product.id);

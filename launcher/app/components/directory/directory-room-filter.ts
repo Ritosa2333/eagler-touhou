@@ -43,22 +43,7 @@ export function matchesStatus(room: DirectoryRoom, status: typeof directoryRoomS
     : status === 'waiting' ? room.phase === 'lobby' : directoryRoomSpectatorEntry(room);
 }
 
-export type RoomCounts = ReadonlyMap<string, {roomCount: number; joinableCount?: number}>;
-
-export function directoryRoomCounts({connection, roomCounts, rooms}: DirectorySnapshot): RoomCounts {
-  const counts = new Map<string, {roomCount: number; joinableCount?: number}>();
-  if (connection !== 'live') return counts;
-  const loaded = new Map<string, number>();
-  for (const [product, roomCount] of roomCounts) counts.set(product, {roomCount, joinableCount: 0});
-  for (const room of rooms) {
-    loaded.set(room.product, (loaded.get(room.product) ?? 0) + 1);
-    const count = counts.get(room.product);
-    if (count && matchesStatus(room, 'open')) count.joinableCount = (count.joinableCount ?? 0) + 1;
-  }
-  // A single-game response can retain other games' totals without their rows.
-  for (const [id, count] of counts) if ((loaded.get(id) ?? 0) !== count.roomCount) delete count.joinableCount;
-  return counts;
-}
+export type RoomCounts = DirectorySnapshot['roomCounts'];
 
 export function searchDirectoryRooms(rooms: readonly DirectoryRoom[], query: string, t: Translate) {
   const term = query.trim().replace(/^#/, '').toLocaleLowerCase();

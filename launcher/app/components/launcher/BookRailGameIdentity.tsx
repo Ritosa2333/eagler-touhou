@@ -1,19 +1,8 @@
 import {useEffect, useRef, useState, type CSSProperties} from 'react';
-import {useLocale, type Translate} from '../../i18n';
+import {useLocale} from '../../i18n';
 import {BookWorkNumber} from './BookWorkNumber';
 import {bookArtwork} from './book-artwork';
 import type {LibraryProduct} from './products';
-
-export interface BookRoomCounts {
-  roomCount?: number;
-  joinableCount?: number;
-}
-
-export function bookRoomLabel(t: Translate, counts?: BookRoomCounts) {
-  if (counts?.roomCount === undefined) return;
-  const {roomCount: count, joinableCount: joinable} = counts;
-  return joinable === undefined ? t('lobby.roomCount', {count}) : t('lobby.joinableRoomCount', {count, joinable});
-}
 
 type Paper = {tone: 'light' | 'dark'; average: string};
 const papers = new Map<string, Paper>();
@@ -47,9 +36,8 @@ function samplePaper(image: HTMLImageElement): Paper | undefined {
   }
 }
 
-export function BookRailGameIdentity({product, ...counts}: {product: LibraryProduct} & BookRoomCounts) {
+export function BookRailGameIdentity({product, roomCount}: {product: LibraryProduct; roomCount?: number}) {
   const {t} = useLocale();
-  const {roomCount, joinableCount} = counts;
   const source = bookArtwork(product);
   const image = useRef<HTMLImageElement>(null);
   const [paper, setPaper] = useState<Paper>();
@@ -70,12 +58,7 @@ export function BookRailGameIdentity({product, ...counts}: {product: LibraryProd
       <span className="book-category-game-title" title={product.title}>{product.title}</span>
       {product.subtitle && <span className="book-category-game-subtitle" title={product.subtitle}>{product.subtitle}</span>}
     </span>
-    {roomCount !== undefined && <span className="book-rail-ratio" title={bookRoomLabel(t, counts)} aria-hidden="true">
-      {joinableCount !== undefined && <>
-        <strong className="book-rail-joinable-count" data-open={joinableCount > 0}>{joinableCount}</strong>
-        <span>/</span>
-      </>}
-      <span className="book-rail-room-count" title={t('lobby.roomCount', {count:roomCount})}>{roomCount}</span>
-    </span>}
+    {roomCount !== undefined && <span className="book-rail-room-count" aria-hidden="true"
+      title={t('lobby.roomCount', {count: roomCount})}>{roomCount}</span>}
   </span>;
 }

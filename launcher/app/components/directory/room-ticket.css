@@ -1,0 +1,167 @@
+/* The ticket follows its available width, including when the game rail is visible. */
+.room-pass {
+  --stub-size: clamp(105px, 10cqi, 142px);
+  --seam: calc(100% - var(--stub-size));
+  --ticket-paper: var(--book-bar);
+  --ticket-stub: color-mix(in srgb, var(--book-soft) 7%, var(--ticket-paper));
+  --ticket-wave: var(--book-soft);
+  --ticket-width: 100%;
+  --ticket-height: 100%;
+  --ticket-scale: 1;
+  --ticket-cut: 6px;
+  --inset: clamp(12px, 1.45cqi, 22px);
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) clamp(64px, 6cqi, 94px) var(--stub-size);
+  min-height: 82px;
+  color: var(--book-ink);
+  font: 15px/1.4 var(--book-serif);
+}
+.room-pass .ticket-print {box-shadow: none}
+.room-pass .ticket-print svg:first-child {display: none}
+.room-pass .ticket-print svg:last-child {opacity: .1}
+.room-pass .ticket-print::before {opacity: .52; inset-block: 10px}
+.room-pass .pass-work {
+  --cover-size: clamp(46px, 3.75vw, 54px);
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  align-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  min-width: 0;
+  padding: 12px 8px 12px calc(var(--inset) + var(--cover-size) + 14px);
+}
+.pass-room-info {display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 8px}
+.pass-details, .pass-details > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--book-soft);
+  font: 13px/18px Georgia, var(--book-serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pass-details {flex: none}
+.pass-details > span {gap: 4px}
+.pass-details svg {height: 15px; width: 15px; stroke-width: 1.7}
+.pass-work .directory-work-heading {min-width: 0; position: static; z-index: auto; background: transparent}
+.pass-work .book-rail-game {height: auto; color: inherit}
+.room-pass .pass-work .book-rail-game .book-category-game-cover {
+  position: static;
+  isolation: auto;
+  overflow: visible;
+  background: none;
+  height: auto;
+  padding: 0;
+  text-shadow: none;
+  color: inherit;
+}
+.pass-work .book-category-game-cover::before {
+  background-position: 50% 23%;
+  background-size: cover;
+  mask-image: linear-gradient(90deg, transparent, #0003 45%, #0007 79%, transparent);
+  opacity: .38;
+}
+.pass-work .book-category-game-cover::after {display: none}
+.pass-work .book-rail-thumb {
+  --bookmark-tile: var(--cover-size);
+  position: absolute;
+  left: var(--inset);
+  inset-block: 0;
+  margin-block: auto;
+  width: var(--cover-size);
+}
+.pass-work .book-category-game-identity {gap: 11px}
+.pass-work .book-category-game-title {font-size: clamp(17px, 1.36vw, 21px)}
+.pass-work .book-category-game-subtitle {font-size: clamp(15px, 1.2vw, 19px)}
+.pass-work h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 500 14px/20px var(--book-serif);
+}
+.pass-work .lobby-difficulty {font: 400 19px/20px var(--book-latin)}
+.pass-work .lobby-room-name {font: bold 14px/20px var(--book-serif)}
+.pass-work .lobby-room-code {font-size: 14px; font-variant-numeric: tabular-nums}
+.pass-work .lobby-room-rules:not(.sr-only) {
+  display: flex;
+  flex-wrap: wrap;
+  --rule-gap: clamp(4px, calc(3cqi - 28px), 10px);
+  column-gap: var(--rule-gap);
+  font: 500 clamp(12px, calc(1cqi + 1.5px), 13px)/19px var(--book-serif);
+}
+.pass-work .lobby-room-rules span + span {display: flex; align-items: center; gap: var(--rule-gap)}
+.pass-work .lobby-room-rules span + span::before {content: ''; height: .86em; border-left: 1px solid currentColor; opacity: .42}
+.pass-work .lobby-room-music {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 72px;
+  color: var(--book-soft);
+  font: 13px/20px var(--book-serif);
+}
+.pass-work .lobby-room-music svg {flex: none; width: 14px; height: 14px}
+.room-pass .lobby-party {grid-area: auto; margin: 0; align-self: center; padding-inline: 1%}
+.room-pass .lobby-seats {--avatar: 36px; gap: 6px; margin: 0}
+.room-pass .lobby-seats[data-capacity="3"] {--avatar: 31px}
+.room-pass .lobby-public-player {justify-content: flex-start; gap: 12px}
+.room-pass .lobby-seats[data-capacity="3"] .lobby-public-player {gap: 6px}
+.room-pass .lobby-seat-control {scale: .8; right: -5px; bottom: -4px}
+.room-pass .lobby-public-player[data-empty=true] {color: var(--book-soft)}
+.room-pass .lobby-public-player[data-empty=true] .lobby-seat-name {font-size: 14px; font-weight: 400}
+.room-pass .book-room-score[data-versus] {font-size: 20px; color: var(--book-soft); text-transform: none}
+.room-pass .lobby-room-facts {padding-right: 6px; text-align: center}
+.room-pass .lobby-room-state {color: var(--book-ink); font: 500 14px/19px var(--book-serif); white-space: normal}
+[data-long-wait] .room-pass .lobby-room-state {color: var(--book-accent)}
+.room-pass:has(.pass-stub:enabled:is([data-entry=join], :hover, :focus-visible)) {
+  --ticket-stub: var(--book-press);
+  --ticket-wave: var(--book-on-press);
+}
+.room-pass .pass-stub {
+  gap: 7px;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  padding: 6px;
+  color: var(--book-ink);
+  font: 650 16px/1.4 var(--book-serif);
+  overflow-wrap: anywhere;
+}
+.room-pass .pass-stub:enabled:is([data-entry=join], :hover, :focus-visible) {color: var(--book-on-press)}
+.room-pass .pass-stub:enabled:hover span {text-decoration: underline; text-underline-offset: .28em}
+.room-pass .pass-stub:focus-visible {outline: 2px solid currentColor; outline-offset: -6px}
+.room-pass .pass-stub:disabled {color: var(--book-soft)}
+.room-pass .pass-stub svg {flex: none}
+
+@container (max-width: 1000px) {
+  .room-pass {--stub-size: 88px; grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr) 68px var(--stub-size)}
+  .room-pass .pass-work {gap: 3px; padding-block: 7px}
+  .pass-work h3 {gap: 3px 8px}
+  .room-pass .lobby-party {padding-inline: 0}
+  .room-pass .lobby-seats {--avatar: 31px; gap: 5px}
+  .room-pass .lobby-public-player {gap: 6px}
+  .room-pass .lobby-seats:is([data-duel], [data-capacity="3"]) .lobby-public-player {flex-direction: column; gap: 3px}
+  .room-pass .lobby-seat-text {text-align: center}
+  .room-pass .lobby-seat-name {font-size: 14px}
+}
+@container (max-width: 760px) {
+  .room-pass {--stub-size: 72px; grid-template-columns: minmax(0, 1fr) 112px var(--stub-size)}
+  .room-pass .pass-work {grid-column: 1 / 3}
+  .room-pass .lobby-party {grid-area: 2 / 1; padding: 4px 9px 12px}
+  .room-pass .lobby-public-player {flex-direction: column; gap: 4px}
+  .room-pass .lobby-room-facts {grid-area: 2 / 2; padding-bottom: 8px}
+  .room-pass .pass-stub {grid-column: 3; grid-row: 1 / 3; flex-direction: column}
+}
+@container (max-width: 480px) {
+  .room-pass {--stub-size: 66px; grid-template-columns: minmax(0, 1fr) var(--stub-size); grid-template-rows: auto auto auto}
+  .room-pass .pass-work {grid-column: 1}
+  .room-pass .lobby-party {padding-bottom: 5px}
+  .pass-room-info, .pass-details {column-gap: 6px}
+  .room-pass .lobby-room-facts {grid-area: 3 / 1; padding: 2px 0 9px}
+  .room-pass .pass-stub {grid-column: 2; grid-row: 1 / -1}
+}

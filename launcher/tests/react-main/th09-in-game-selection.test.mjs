@@ -25,7 +25,7 @@ before(async () => {
       export * from './app/components/directory/DirectoryRoomRows.tsx';
       export * from './app/i18n.tsx';
       export * from './src/contracts/product-catalog.mts';
-    `}, bundle:true, platform:'node', format:'esm', jsx:'automatic',loader:{'.webp':'dataurl','.svg':'dataurl'},
+    `}, bundle:true, platform:'node', format:'esm', jsx:'automatic',loader:{'.webp':'dataurl','.svg':'dataurl','.png':'dataurl'},
     outfile:resolve(work,'components.mjs'), logLevel:'silent',
     plugins:[{name:'installed-dependencies',setup(ctx){
       ctx.onResolve({filter:/^[^./]/},args=>({path:args.path,external:true}));

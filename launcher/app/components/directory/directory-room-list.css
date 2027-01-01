@@ -26,7 +26,38 @@
     overflow-wrap: anywhere;
   }
   .lobby-room-name {font: 700 16px/22px var(--book-serif)}
-  .lobby-room-row .lobby-difficulty {display: block; color: inherit; font: 400 18px/22px var(--book-latin); white-space: nowrap}
+  .lobby-difficulty {
+    display: inline-block;
+    position: relative;
+    isolation: isolate;
+    color: white;
+    font: 400 18px/22px var(--book-latin);
+    white-space: nowrap;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 2.5px var(--rank-ink, var(--book-soft));
+    text-shadow: 0 1px 1px var(--rank-ink, var(--book-soft));
+  }
+  /* th10 front.anm, sprites 51–55 */
+  .lobby-difficulty[data-difficulty=easy] {--rank-ink: #008833}
+  .lobby-difficulty[data-difficulty=normal] {--rank-ink: #0055aa}
+  .lobby-difficulty[data-difficulty=hard] {--rank-ink: #0011cc}
+  .lobby-difficulty[data-difficulty=lunatic] {--rank-ink: #990099}
+  .lobby-difficulty[data-difficulty=extra] {--rank-ink: #bb0000}
+  .lobby-difficulty::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: -3px -8px -5px -12px;
+    mask: url('./seat-dots.svg') right center / 120px 6px repeat-y;
+    transform: scaleX(-1);
+    background: radial-gradient(ellipse 52% 48% at 55% 54%, var(--rank-ink) 30%, transparent);
+    opacity: .56;
+  }
+  @media (forced-colors: active) {
+    .lobby-difficulty {-webkit-text-stroke: 0; text-shadow: none}
+    .lobby-difficulty::before {display: none}
+  }
   .lobby-room-code, .lobby-room-rules {color: var(--book-soft); font: 500 13px/20px Georgia, var(--book-serif); letter-spacing: .015em}
   .lobby-room-code {white-space: nowrap}
   .lobby-room-rules {color: var(--book-accent); text-wrap: pretty}

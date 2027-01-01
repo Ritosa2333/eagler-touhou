@@ -401,7 +401,7 @@ for (const [kind, title, hint] of [['offline', 'lobby.offline', 'lobby.refreshHi
     if (kind === 'unsupported') assert.equal(f.sockets.length, before + 1);
   });
 }
-test('Lobby opens ungrouped and separates player entry from spectator and locked rooms', async () => {
+test('Desktop defaults to list, mixed cards separate available rooms and grouped cards share headings', async () => {
   const locked = room({code:'1111', joinable:false});
   const available = room({code:'2222'});
   const playing = room({code:'3333', phase:'playing'});
@@ -410,6 +410,12 @@ test('Lobby opens ungrouped and separates player entry from spectator and locked
   await mountLobby(f);
   const order = () => [...n('#roomList').children].map(block =>
     block.querySelector(':scope > hr') ? '|' : n('.lobby-room-code', block).textContent);
+  assert.equal(n('#roomList').dataset.view, 'list');
+  assert.deepEqual(order(), ['#2222', '#1111', '#3333', '#4444']);
+  assert.equal(all('.room-pass').length, 4);
+  assert.equal(all('.room-pass .lobby-join').length, 4);
+  assert.equal(all('.room-pass .lobby-party .lobby-join').length, 0);
+  await click('button[data-view="mixed"]');
   assert.equal(n('#roomList').dataset.view, 'mixed');
   assert.deepEqual(order(), ['#2222', '|', '#1111', '#3333', '#4444']);
   const original = n('[data-key="th06mp-4444"]');
@@ -923,14 +929,17 @@ test('Sidebar room counts show the public directory independently of the active 
   assert.deepEqual(counts(), [2, 1, 0]);
   const {title} = count('th06mp');
   assert.equal(title, t('en', 'lobby.roomCount', {count:2}));
-  assert.equal(count('th06mp').closest('button').getAttribute('aria-description'), t('en','lobby.joinableRoomCount',{count:2,joinable:1}));
-  assert.deepEqual(products.map(({id}) => Number(n(`[data-lobby-rail-product="${id}"] .book-rail-joinable-count`).textContent)), [1,1,0]);
-  assert.deepEqual(all('.directory-work-heading .book-rail-ratio').map(node => node.textContent), ['1/2','1/1','1/2']);
-  await click('button[data-view="grouped"]');
-  assert.deepEqual(all('.directory-work-heading .book-rail-ratio').map(node => node.textContent), ['1/2','1/1']);
+  assert.equal(count('th06mp').closest('button').getAttribute('aria-description'), title);
+  assert.equal(all('.book-rail-room-count').length, 3);
+  for (const mode of ['list', 'mixed', 'grouped']) {
+    await click(`button[data-view="${mode}"]`);
+    assert.equal(n('#roomList').dataset.view, mode);
+    assert.deepEqual(counts(), [2, 1, 0]);
+    assert.equal(all('#roomList .book-rail-room-count, .book-rail-ratio').length, 0);
+    assert.equal(all('#roomList .lobby-difficulty[data-difficulty="normal"]').length, 3);
+  }
   await click('.directory-quick-status button[data-status="open"]');
   assert.equal(n('#roomCount').textContent,t('en','lobby.roomCount',{count:2}));
-  assert.deepEqual(all('.directory-work-heading .book-rail-ratio').map(node => node.textContent), ['1/2','1/1']);
   await click('.directory-quick-status button[data-status="all"]');
   await m.update({productFilters: ['th06mp', 'th08mp']});
   assert.deepEqual(all('#roomList .lobby-room-row').map(row => row.dataset.key).sort(), ['th06mp-1234', 'th06mp-1235']);
@@ -1090,10 +1099,26 @@ test('TH02 rooms mark disabled rapid fire as a special rule',async()=>{
 });
 
 
+test('List ticket keeps the audience and clock after the room number, and only the stub enters the room', async () => {
+  const f = await fixture().live([room({createdAt: Date.now() - 64000, spectators: 7,
+    listeningTrack: {name:'Theme', artist:'Composer'}, disableCheatMovement:true, challengeMode:true})]);
+  await mountLobby(f);
+  assert.equal(n('.pass-work h3 .lobby-room-code').nextElementSibling, n('.pass-details'));
+  assert.equal(n('.pass-details .lobby-room-watchers').textContent, '7');
+  assert.match(n('.pass-details [role=timer]').textContent, /^1:\d{2}$/);
+  assert.equal(n('.pass-work .lobby-room-music').textContent, 'Theme | Composer');
+  assert.equal(all('.pass-work .lobby-room-rules > span').length, 2);
+  await click('.room-pass .lobby-seat');
+  await click('.room-pass .lobby-room-code');
+  assert.equal(f.navigations.length, 0);
+  await click('.room-pass .pass-stub');
+  assert.equal(f.navigations.length, 1);
+});
+
 test('Directory gameplay flags stay with the room heading and regular rooms name their rules', async () => {
   const f=await fixture({locale:'zh-CN'}).live([room({disableCheatMovement:true,challengeMode:true})]);
   const {m}=await mountLobby(f,{}, {locale:'zh-CN'});
-  assert.equal(n('.lobby-room-rules').parentElement,n('.lobby-room-title h3'));
+  assert.equal(n('.lobby-room-rules').parentElement,n('.pass-work h3'));
   assert.equal(n('.lobby-party').nextElementSibling,n('.lobby-room-facts'));
   assert.equal(n('.lobby-difficulty').dataset.difficulty,'normal');
   assert.ok(n('.lobby-room-rules').textContent.includes(t('zh-CN','lobby.noCheat')));
@@ -1111,11 +1136,12 @@ test('room names replace the regular label and keep special gameplay rules visib
   const standard = n('[data-key="th06mp-1234"] h3');
   assert.equal(standard.querySelector('.lobby-room-rules'),null);
   assert.equal(n('.lobby-room-name', standard).textContent,'初见练习');
-  assert.deepEqual([...standard.children].map(e => e.textContent), ['Normal', '初见练习', '#1234']);
+  const labels = heading => [...heading.querySelectorAll('.lobby-difficulty, .lobby-room-name, .lobby-room-code, .lobby-room-watchers')].map(e => e.textContent);
+  assert.deepEqual(labels(standard), ['Normal', '初见练习', '#1234', '0']);
   const custom = n('[data-key="th06mp-4321"] h3');
   assert.match(custom.textContent,/挑战/);
   assert.equal(n('.lobby-room-name',custom).textContent,'避弹练习');
-  assert.deepEqual([...custom.children].slice(0, 3).map(e => e.textContent), ['Normal', '避弹练习', '#4321']);
+  assert.deepEqual(labels(custom), ['Normal', '避弹练习', '#4321', '0']);
   await f.receive([room({roomName:'字'.repeat(11)})]);
   assert.equal(n('[data-key="th06mp-1234"] .lobby-room-rules').textContent,'常规');
   assert.equal(env.document.querySelector('[data-key="th06mp-1234"] h3 .lobby-room-name'),null);

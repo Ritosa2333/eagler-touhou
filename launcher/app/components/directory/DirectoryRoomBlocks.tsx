@@ -4,26 +4,26 @@ import {prefersStillMotion} from '../../ui/micro-motion';
 import {useLocale} from '../../i18n';
 import type {DirectoryRoom} from '../../services/lobby-directory';
 import {BookButton} from '../launcher/BookButton';
-import {BookRailGameIdentity, bookRoomLabel} from '../launcher/BookRailGameIdentity';
+import {BookRailGameIdentity} from '../launcher/BookRailGameIdentity';
 import type {LibraryProduct} from '../launcher/products';
 import {DirectoryRoomRows, type DirectoryRoomRowsProps} from './DirectoryRoomRows';
 import {directoryRoomKey} from './directory-room-rules';
-import {matchesStatus, type RoomCounts} from './directory-room-filter';
+import {matchesStatus} from './directory-room-filter';
 
-export type DirectoryView = 'grouped' | 'mixed';
+export type DirectoryView = 'grouped' | 'mixed' | 'list';
 
 type Block = {product: LibraryProduct; rooms: DirectoryRoom[]};
 
 function roomBlocks(products: readonly LibraryProduct[], rooms: readonly DirectoryRoom[], view: DirectoryView) {
   const byId = new Map(products.map(product => [product.id, product]));
-  if (view === 'mixed') {
+  if (view !== 'grouped') {
     // Preserve favorite, rating and relay order on each side of the divider.
     const open: Block[] = [], other: Block[] = [];
     for (const room of rooms) {
       const side = matchesStatus(room, 'open') ? open : other;
       side.push({product: byId.get(room.product)!, rooms: [room]});
     }
-    return {blocks: open.concat(other), divider: other.length ? open.length : 0};
+    return {blocks: open.concat(other), divider: view === 'mixed' && other.length ? open.length : 0};
   }
   const groups = new Map<string, Block>();
   for (const room of rooms) {
@@ -103,11 +103,10 @@ function useRoomLayout(view: DirectoryView, order: string, rooms: readonly Direc
   return first;
 }
 
-export function DirectoryRoomBlocks({products, view, selection, counts, onBrowse, ...rows}: DirectoryRoomRowsProps & {
+export function DirectoryRoomBlocks({products, view, selection, onBrowse, ...rows}: DirectoryRoomRowsProps & {
   products: readonly LibraryProduct[];
   view: DirectoryView;
   selection: string;
-  counts: RoomCounts;
   onBrowse(product: string): void;
 }) {
   const {t} = useLocale();
@@ -115,20 +114,21 @@ export function DirectoryRoomBlocks({products, view, selection, counts, onBrowse
   const keys = blocks.map(({product, rooms}) => view === 'grouped' ? product.id : directoryRoomKey(rooms[0]));
   const first = useRoomLayout(view, divider + ':' + keys.join(','), rows.snapshot.visibleRooms, selection);
   const items = blocks.map(({product, rooms}, index) => {
-    const count = counts.get(product.id);
-    const gone = rooms.every(room => rows.exiting?.has(directoryRoomKey(room)));
-    return <li ref={index === 0 ? first : undefined} className="directory-block" data-work={product.id}
-      key={keys[index]} inert={gone || undefined} aria-hidden={gone || undefined}>
+    const heading = (
       <h2 className="directory-work-heading">
         <BookButton className="book-rail-game" variant="unstyled" aria-haspopup="dialog" title={t('directory.bookmarks')}
           aria-label={product.title + ' | ' + t('directory.bookmarks')}
-          aria-description={bookRoomLabel(t, count)}
           onClick={() => onBrowse(product.id)}>
-          <BookRailGameIdentity product={product} {...count}/>
+          <BookRailGameIdentity product={product}/>
         </BookButton>
       </h2>
+    );
+    const gone = rooms.every(room => rows.exiting?.has(directoryRoomKey(room)));
+    return <li ref={index === 0 ? first : undefined} className="directory-block" data-work={product.id}
+      key={keys[index]} inert={gone || undefined} aria-hidden={gone || undefined}>
+      {view !== 'list' && heading}
       <ul className="directory-block-rooms">
-        <DirectoryRoomRows {...rows} rooms={rooms}/>
+        <DirectoryRoomRows {...rows} rooms={rooms} ticketHeading={view === 'list' ? heading : undefined}/>
       </ul>
     </li>;
   });

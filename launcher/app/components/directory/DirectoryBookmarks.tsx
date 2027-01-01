@@ -69,7 +69,7 @@ export function DirectoryBookmarks({products, counts, listRef, active, onChange,
   selected: readonly string[];
   onFilter(ids: string[]): void;
   products: readonly LibraryProduct[];
-  counts: RoomCounts;
+  counts?: RoomCounts;
   listRef: RefObject<HTMLUListElement | null>;
   active: string | null;
   onChange(id: string | null): void;
@@ -79,13 +79,13 @@ export function DirectoryBookmarks({products, counts, listRef, active, onChange,
   const [strip, setStrip] = useState<HTMLDivElement | null>(null);
   const jump = useRef<string | null>(null);
   const [folded, setFolded] = useState<Record<string, boolean>>({});
-  const mixed = view === 'mixed';
-  const available = products.length > 0 || (mixed && selected.length > 0);
+  const filtersRooms = view !== 'grouped';
+  const available = products.length > 0 || (filtersRooms && selected.length > 0);
   const open = active !== null && available;
   const current = products.find(product => product.id === active) ?? products[0];
   const target = current ? `[data-book-rail-product="${current.id}"]` : '[data-book-category="all"]';
   function choose(id: string) {
-    if (mixed) {
+    if (filtersRooms) {
       if (listRef.current) scrollRoot(listRef.current).scrollTop = 0;
       onFilter(id ? [id] : []);
     } else {
@@ -146,7 +146,7 @@ export function DirectoryBookmarks({products, counts, listRef, active, onChange,
         <div className="directory-bookmark-strip" ref={setStrip}>
           <nav aria-label={label}>
             <BookGameGroups interactive groups={[
-              mixed ? {id: 'all', icon: LayoutGrid, label: t('library.category.all'), count: products.length,
+              filtersRooms ? {id: 'all', icon: LayoutGrid, label: t('library.category.all'), count: products.length,
                 selected: !selected.length, onSelect: () => choose('')} :
                 {id: 'top', icon: ArrowUp, label: t('profile.backToTop'), onSelect: () => choose('')},
               ...groupMultiplayerWorks(products).map(({id, products}) => ({
@@ -155,9 +155,9 @@ export function DirectoryBookmarks({products, counts, listRef, active, onChange,
               })),
             ]}
               gameAction={product => ({
-                ...counts.get(product.id), label: product.title,
-                selected: mixed ? selected.includes(product.id) : current?.id === product.id,
-                current: mixed ? undefined : 'location',
+                roomCount: counts?.get(product.id), label: product.title,
+                selected: filtersRooms ? selected.includes(product.id) : current?.id === product.id,
+                current: filtersRooms ? undefined : 'location',
                 onClick: () => choose(product.id),
               })}/>
           </nav>

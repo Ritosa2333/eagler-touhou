@@ -103,36 +103,6 @@
   }
   /* Anchor the perforations and pattern to the stub as the left edge moves. */
   .account-ticket .ticket-print {width:100%}
-  .ticket-print {
-    position:absolute;
-    inset:0 0 0 auto;
-    margin-block:auto;
-    width:var(--ticket-width);
-    height:var(--ticket-height);
-    transform-origin:right center;
-    transform:scale(var(--ticket-scale));
-    z-index:-1;
-    overflow:hidden;
-    pointer-events:none;
-    color:var(--ticket-wave);
-    background:linear-gradient(90deg,var(--ticket-paper) var(--seam),var(--ticket-stub) var(--seam));
-    --ticket-line:color-mix(in srgb,var(--ticket-wave) 26%,transparent);
-    box-shadow:inset 0 0 0 1px var(--ticket-line);
-    mask:radial-gradient(circle at var(--seam) 0,transparent var(--ticket-cut),#000 calc(var(--ticket-cut) + .7px)),
-         radial-gradient(circle at var(--seam) 100%,transparent var(--ticket-cut),#000 calc(var(--ticket-cut) + .7px));
-    mask-composite:intersect;
-  }
-  .ticket-print::before {
-    content:"";
-    position:absolute;
-    inset:6px calc(var(--stub-size) + 1px) 6px auto;
-    width:1px;
-    opacity:.6;
-    background:repeating-linear-gradient(var(--ticket-wave) 0 2px,transparent 2px 4px);
-  }
-  .ticket-print svg {position:absolute;right:0;height:100%;width:auto;max-width:none}
-  .ticket-print svg:last-child {width:var(--stub-size);opacity:.55}
-  .ticket-print svg:first-child {right:var(--stub-size);opacity:.6;mask-image:linear-gradient(20deg,#000,transparent 59%)}
   .account-ticket .account-avatar {
     box-shadow:0 0 0 1px var(--ticket-paper),0 0 0 1.75px var(--ticket-wave);
   }

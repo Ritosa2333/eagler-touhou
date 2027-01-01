@@ -174,23 +174,17 @@
     font: 400 14px/1.25 var(--book-latin), var(--book-serif);
     font-synthesis: none;
   }
-  .book-rail-ratio {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 2px;
+  .book-rail-room-count {
     color: var(--book-soft);
     font: 14px/1.2 Georgia, serif;
     font-variant-numeric: lining-nums tabular-nums;
   }
-  .book-rail-ratio > strong {font-weight: 650}
-  .book-rail-ratio > strong[data-open="true"] {color: var(--book-active)}
-  .book-rail-ratio > strong + span {opacity: .65; margin-inline: 1px}
   .book-rail-game:is([data-book-product], [aria-current], [aria-pressed="true"], [data-highlighted], [aria-haspopup="dialog"], :hover, :focus-visible) > .book-category-game-cover {
     --bookmark-visible: 1;
     background-color: var(--book-wash);
     color: var(--bookmark-text, var(--book-ink));
     text-shadow: 0 1px 2px var(--bookmark-shadow, transparent);
-    & :is(.book-category-game-subtitle, .book-rail-ratio, .book-rail-ratio > strong) {color: inherit}
+    & :is(.book-category-game-subtitle, .book-rail-room-count) {color: inherit}
   }
   @media (prefers-reduced-motion: no-preference) {
     body:not(.less-motion) .book-category-games .book-rail-game:is([aria-current], [aria-pressed="true"], [data-highlighted], :hover, :focus-visible) > .book-category-game-cover {
@@ -203,7 +197,7 @@
   @media (max-width: 365px) {
     .book-category-game-cover {--bookmark-tile: 22px; gap: 7px; padding-inline: 8px}
     .book-category-game-identity {gap: 5px}
-    .book-rail-ratio {font-size: 13px; gap: 1px}
+    .book-rail-room-count {font-size: 13px}
   }
   @media (prefers-reduced-motion: reduce) {
     .book-category-row, .book-category-disclosure svg, .book-category-game-cover,

@@ -5,6 +5,7 @@ import {useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalSt
 import {writeBookPreference} from '../launcher/book-preferences';
 import {orderedDirectoryGames, useDirectoryFavorites} from '../launcher/BookDirectoryGames';
 import {createLibraryProducts, groupMultiplayerWorks} from '../launcher/products';
+import {useCompactNavigation} from '../../navigation/navigation-motion';
 import {useListLayoutMotion} from '../../ui/use-list-layout-motion';
 import {useLocale} from '../../i18n';
 import {microLayoutTiming} from '../../ui/micro-motion';
@@ -13,7 +14,7 @@ import {DirectoryRoomBlocks, type DirectoryView} from './DirectoryRoomBlocks';
 import {directoryRoomKey as roomKey} from './directory-room-rules';
 import {DirectoryBookmarks} from './DirectoryBookmarks';
 import {LobbyRoomTools} from './LobbyRoomTools';
-import {defaultDirectoryRoomFilters, directoryRoomCounts, filterDirectoryRooms, hasDirectoryRoomFilters, orderCompetitiveOpenRooms, searchDirectoryRooms} from './directory-room-filter';
+import {defaultDirectoryRoomFilters, filterDirectoryRooms, hasDirectoryRoomFilters, orderCompetitiveOpenRooms, searchDirectoryRooms} from './directory-room-filter';
 import {DirectoryRoomFilters} from './DirectoryRoomFilters';
 import {ratedGames,ratingGameForProduct} from '../../models/competitive-games';
 import {useRatingsByGame} from '../../services/ratings';
@@ -53,7 +54,9 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
     arrivalTimers.current.add(timer);
   }, [liveRoomKeys, snapshot.connection, snapshot.loading]);
   const favorites = useDirectoryFavorites();
-  const [view, setView] = useState<DirectoryView>('mixed');
+  const compact = useCompactNavigation();
+  const [chosenView, setView] = useState<DirectoryView>();
+  const view = chosenView ?? (compact ? 'mixed' : 'list');
   const [bookmark, setBookmark] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [localFilters, setLocalFilters] = useState<string[]>();
@@ -77,7 +80,7 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
   const products = surface.products.length ? surface.products
     : createLibraryProducts(snapshot.products, assetUrl, id => `?game=${id}`);
   const ordered = groupMultiplayerWorks(orderedDirectoryGames(products, favorites)).flatMap(group => group.products);
-  const roomCounts = useMemo(() => directoryRoomCounts(snapshot), [snapshot]);
+  const roomCounts = snapshot.connection === 'live' ? snapshot.roomCounts : undefined;
   const searched = useMemo(() => searchDirectoryRooms(rooms, query, t), [rooms, query, t]);
   // During refresh keep last-known rows in place, subject to the current selections.
   const filteredRooms = useMemo(() => {
@@ -181,7 +184,7 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
     bookmarks={<DirectoryBookmarks products={ordered.filter(product => bookmarkProducts.has(product.id))}
       view={view} selected={selected} onFilter={changeProducts}
       counts={roomCounts} listRef={roomMotion.ref} active={bookmark} onChange={setBookmark}/>}
-    roomList={<DirectoryRoomBlocks products={ordered} view={view} selection={selected.join(',')} counts={roomCounts} onBrowse={setBookmark}
+    roomList={<DirectoryRoomBlocks products={ordered} view={view} selection={selected.join(',')} onBrowse={setBookmark}
       snapshot={rows} service={service} ratingsByGame={ratingsByGame} initialRows={initialRows} arrivals={arrivals} exiting={exitingKeys}/>}
     hasRooms={!!rows.visibleRooms.length} loading={state.loading} emptyState={emptyState()}
     roomCount={state.loading && !state.visibleRooms.length ? '' : t('lobby.roomCount', {count: state.visibleRooms.length})}/>;

@@ -11951,7 +11951,6 @@
   "library.case.inside": {"id": "library_case_inside", "params": []},
   "library.case.open": {"id": "library_case_open", "params": []},
   "library.flatCovers": {"id": "library_flatCovers", "params": []},
-  "lobby.joinableRoomCount": {"id": "lobby_joinableRoomCount", "params": ["count", "joinable"]},
   "nav.announcements": {"id": "nav_announcements", "params": []},
   "nav.appearance": {"id": "nav_appearance", "params": []},
   "nav.messages": {"id": "nav_messages", "params": []}

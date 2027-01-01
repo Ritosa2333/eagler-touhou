@@ -4,7 +4,7 @@ import {ChevronRight, Star, type LucideIcon} from 'lucide-react';
 import {Button} from '../../ui/button';
 import {Disclosure, DisclosurePanel} from '../../ui/disclosure';
 import {useLocale} from '../../i18n';
-import {BookRailGameIdentity, bookRoomLabel, type BookRoomCounts} from './BookRailGameIdentity';
+import {BookRailGameIdentity} from './BookRailGameIdentity';
 import {LibrarySearch} from './LibrarySearch';
 import {ActionMenuItem} from '../../ui/action-menu';
 import type {LibraryProduct} from './products';
@@ -23,7 +23,8 @@ export interface BookRailGroup<Id extends string> {
   onSelect?(): void;
 }
 
-type GameAction = BookRoomCounts & {
+type GameAction = {
+  roomCount?: number;
   href?: string;
   label?: string;
   selected: boolean;
@@ -93,7 +94,7 @@ export function BookGameGroups<Id extends string>({groups, interactive, favorite
           <ul className="book-category-games">
             {group.products?.map(product => {
               const action = gameAction(product, group.id);
-              const identity = <BookRailGameIdentity product={product} roomCount={action.roomCount} joinableCount={action.joinableCount}/>;
+              const identity = <BookRailGameIdentity product={product} roomCount={action.roomCount}/>;
               const row = action.href
                   ? <Button variant="ghost" className="book-rail-game" data-highlighted={action.highlighted || undefined}
                       render={<a ref={action.anchorRef} href={action.href}
@@ -102,7 +103,7 @@ export function BookGameGroups<Id extends string>({groups, interactive, favorite
                       {identity}
                     </Button>
                   : <Button variant="ghost" className="book-rail-game" data-book-rail-product={product.id}
-                      aria-label={action.label} aria-description={bookRoomLabel(t, action)}
+                      aria-label={action.label} aria-description={action.roomCount === undefined ? undefined : t('lobby.roomCount', {count: action.roomCount})}
                       aria-current={action.selected ? action.current : undefined} aria-pressed={action.current ? undefined : action.selected}
                       disabled={!interactive} onClick={action.onClick}>
                       {identity}

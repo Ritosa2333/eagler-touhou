@@ -1,4 +1,4 @@
-import {Fragment, useEffect, useId, useRef, useState} from 'react';
+import {Fragment, useEffect, useId, useRef, useState, type ReactElement} from 'react';
 import {AlarmClock, Eye, Infinity as InfinityIcon, Music2, Plus} from 'lucide-react';
 import {PRODUCT_GAMES, gameIdForProduct, multiplayerConfigForProduct} from '../../../src/contracts/product-catalog.mts';
 import {
@@ -13,6 +13,8 @@ import {useLocale} from '../../i18n';
 import {accountsEnabled} from '../../release-features';
 import {OverflowText} from '../../ui/overflow-text';
 import {BookButton} from '../launcher/BookButton';
+import {RoomTicket} from './RoomTicket';
+import {DifficultyLabel} from '../room/DifficultyLabel';
 import {RoomElapsed} from '../room/RoomElapsed';
 import {ParticipantAvatar} from '../room/ParticipantAvatar';
 import {RatingText} from '../room/RatingText';
@@ -26,6 +28,7 @@ export interface DirectoryRoomRowsProps {
   snapshot: DirectorySnapshot;
   service: LobbyDirectoryService;
   rooms?: readonly DirectoryRoom[];
+  ticketHeading?: ReactElement;
   /** Rows created during main's first visual gate permanently skip arrival motion. */
   initialRows?: boolean;
   arrivals?: ReadonlySet<string>;
@@ -40,6 +43,7 @@ export function DirectoryRoomRows({
   snapshot,
   service,
   rooms = snapshot.visibleRooms,
+  ticketHeading,
   initialRows = false,
   arrivals,
   exiting,
@@ -58,6 +62,7 @@ export function DirectoryRoomRows({
         <RatingCardsContext.Provider value={view?.cards ?? (rated === 'th09' ? cards : emptyRatingCards)}>
           <RoomRow
             room={room}
+            ticketHeading={ticketHeading}
             snapshot={snapshot}
             service={service}
             ratings={view?.players ?? (rated === 'th09' ? ratings : undefined)}
@@ -95,8 +100,8 @@ function DuelScore({seats}: Pick<DirectoryRoom, 'seats'>) {
 }
 
 function RoomRow({
-  room, snapshot, service, initial, arriving, exiting, ratings, myRating,
-}: Pick<DirectoryRoomRowsProps, 'snapshot' | 'service' | 'ratings' | 'myRating'> & {
+  room, snapshot, service, ticketHeading, initial, arriving, exiting, ratings, myRating,
+}: Pick<DirectoryRoomRowsProps, 'snapshot' | 'service' | 'ticketHeading' | 'ratings' | 'myRating'> & {
   room: DirectoryRoom;
   initial: boolean;
   arriving: boolean;
@@ -119,6 +124,8 @@ function RoomRow({
     return () => window.clearInterval(timer);
   }, [waitingSince]);
   const waitingSeconds = waitingSince === undefined ? 0 : Math.max(0, Math.floor((now - waitingSince) / 1000));
+  const waitTime = `${Math.floor(waitingSeconds / 60)}:${String(waitingSeconds % 60).padStart(2, '0')}`;
+  const waitLabel = t('lobby.waitTime', {time: waitTime});
   const longWait = waitingSeconds >= 15 * 60;
   const statusLabel = t(longWait ? 'lobby.longWait' : `lobby.${state}`);
   const watchers = t('th09.spectatorCount', {count: room.spectators});
@@ -132,9 +139,9 @@ function RoomRow({
   const joining = available && !spectating && (live || snapshot.loading);
   const action = t(owned ? 'directory.mine' : spectating ? 'multiplayer.spectate' : joining ? 'lobby.join' : 'directory.paused');
   const entry = t(spectating ? 'multiplayer.joinSpectator' : 'lobby.joinRoom');
-  const joinAtSeat = joining && room.seats.some(seat => !seat);
+  const joinAtSeat = !ticketHeading && joining && room.seats.some(seat => !seat);
   const entryButton = (
-    <BookButton variant="unstyled" className="lobby-join"
+    <BookButton variant="unstyled" className={ticketHeading ? "lobby-join pass-stub" : "lobby-join"}
       data-entry={spectating ? 'spectate' : 'join'}
       data-at-seat={joinAtSeat || undefined}
       aria-busy={available && snapshot.loading || undefined}
@@ -144,11 +151,101 @@ function RoomRow({
       title={snapshot.mine ? t('lobby.conflict') : undefined}
       onClick={() => service.joinRoom(room.product, room.code)}
     >
-      {joinAtSeat ? <>
+      {ticketHeading ? <>{joining && <Plus size={17} aria-hidden="true"/>}<span>{action}</span></> : joinAtSeat ? <>
         <span className="lobby-seat" data-empty="true" aria-hidden="true"><Plus/></span>
         <span className="lobby-seat-name">{action}</span>
       </> : <span className="lobby-entry-caption">{action}</span>}
     </BookButton>
+  );
+
+  const music = room.listeningTrack && <span className="lobby-room-music">
+    <Music2 aria-hidden="true"/>
+    <OverflowText autoScroll>{[room.listeningTrack.name, room.listeningTrack.artist].filter(Boolean).join(ticketHeading ? ' | ' : ' - ')}</OverflowText>
+  </span>;
+  const details = <>
+    <span className="lobby-room-watchers" role="img" aria-label={watchers} title={watchers}>
+      <Eye aria-hidden="true"/>{ticketHeading ? room.spectators : watchers}
+    </span>
+    {running && <span className="lobby-room-duration">
+      <AlarmClock aria-hidden="true"/>
+      <RoomElapsed compact={!!ticketHeading} phase={room.phase} startedAt={room.startedAt}
+        elapsedMinutes={duel && !room.startedAt ? Math.max(...room.seats.map(seat => seat?.stats?.minutes ?? 0)) : undefined}/>
+    </span>}
+    {waitingSince !== undefined && <span className="lobby-room-duration">
+      <AlarmClock aria-hidden="true"/>
+      {ticketHeading ? <span role="timer" aria-label={waitLabel}>{waitTime}</span> : waitLabel}
+    </span>}
+  </>;
+  const code = <span className="lobby-room-code">#{room.code}</span>;
+  const info = (
+    <h3 id={`${id}-title`}>
+      {difficulty && <DifficultyLabel className="lobby-difficulty" name={difficulty}/>}
+      {title && <bdi className="lobby-room-name">{title}</bdi>}
+      {ticketHeading ? <span className="pass-room-info">
+        {code}<span className="pass-details">{details}</span>
+      </span> : code}
+      {!!rules.length && <span className={standard ? 'lobby-room-rules sr-only' : 'lobby-room-rules'}>
+        {standard ? <span className="lobby-room-rules-standard">{rules[0]}</span> : ticketHeading
+          ? rules.map(rule => <span key={rule}>{rule}</span>) : rules.join(' / ')}
+      </span>}
+      {ticketHeading && music}
+    </h3>
+  );
+  const players = (
+    <fieldset className="lobby-party"
+      aria-label={t('lobby.count', {players: room.players, capacity: room.capacity})}>
+      <div className="lobby-seats" id={`${id}-players`} data-duel={duel || undefined} data-capacity={room.capacity}>
+        {room.seats.map((seat, index) => {
+          const control = seat?.controlMode ? t(`multiplayer.control.${seat.controlMode}`) : '';
+          const label = t(!seat ? 'lobby.seatEmpty' : !seat.online ? 'lobby.seatOffline' :
+            seat.ready ? 'lobby.seatReady' : 'lobby.seatWaiting', {
+            seat: index + 1, name: seat?.name || seat?.initial || '?',
+          }) + (control ? ` | ${control}` : '');
+          // Only legacy duel seats without a public name field use the machine label.
+          const name = (seat?.name ?? (duel ? seat?.machineSign || seat?.initial : '')) || `P${index + 1}`;
+          const profile = seat?.profile;
+          const rating = ratingGame && profile ? ratings?.[profile.username] : undefined;
+          const games = ratingGame && profile
+            ? profile.competitions?.[ratingGame]?.games ?? (ratingGame === 'th09' ? profile.th09?.games : undefined)
+            : undefined;
+          // biome-ignore lint/suspicious/noArrayIndexKey: A numbered seat is the slot identity even when its occupant changes.
+          return <Fragment key={index}>
+            {duel && index === 1 && <DuelScore seats={room.seats}/>}
+            {seat ? <ParticipantAvatar className="lobby-public-player" data-empty="false"
+              profile={profile} name={name} title={label} aria-label={label}>
+              {image => <>
+                <span className="lobby-avatar">
+                  <span className="lobby-seat" data-ready={String(seat.ready)} data-offline={String(!seat.online)}>
+                    {image}
+                  </span>
+                  {seat.controlMode && <span className="lobby-seat-control" data-mode={seat.controlMode}
+                    aria-hidden="true" title={control}>
+                    {seat.controlMode === 'cheat' && <><i>v</i><sub><InfinityIcon/></sub></>}
+                  </span>}
+                </span>
+                <span className="lobby-seat-text">
+                  <OverflowText className="lobby-seat-name" data-long={name.length >= 10 || undefined}>{name}</OverflowText>
+                  {(rating || games !== undefined) && <span className="book-room-duel-summary" data-side={index}>
+                    <RatingText compact player={rating} mine={myRating} games={games}/>
+                  </span>}
+                </span>
+              </>}
+            </ParticipantAvatar> : <span className="lobby-public-player" data-empty="true">
+              {joinAtSeat ? entryButton : <>
+                <span className="lobby-seat" data-empty="true" role="img" aria-label={label}><Plus aria-hidden="true"/></span>
+                <span className="lobby-seat-name">{t('directory.vacantSeat')}</span>
+              </>}
+            </span>}
+          </Fragment>;
+        })}
+      </div>
+    </fieldset>
+  );
+  const facts = (
+    <div className="lobby-room-facts" id={`${id}-facts`}>
+      <span className={ticketHeading || longWait ? 'lobby-room-state' : 'lobby-room-state sr-only'} data-state={state}>{statusLabel}</span>
+      {!ticketHeading && <>{details}{music}</>}
+    </div>
   );
 
   return (
@@ -161,84 +258,14 @@ function RoomRow({
       data-long-wait={longWait || undefined}
       data-listening={room.listeningTrack ? '' : undefined}
     >
-      <div className="lobby-room-title">
-        <h3 id={`${id}-title`}>
-          {difficulty && <span className="lobby-difficulty" data-difficulty={difficulty.toLowerCase()}>{difficulty}</span>}
-          {title && <bdi className="lobby-room-name">{title}</bdi>}
-          <span className="lobby-room-code">#{room.code}</span>
-          {!!rules.length && <span className={standard ? 'lobby-room-rules sr-only' : 'lobby-room-rules'}>
-            {standard ? <span className="lobby-room-rules-standard">{rules[0]}</span> : rules.join(' / ')}
-          </span>}
-        </h3>
-        {!joinAtSeat && entryButton}
-      </div>
-      <fieldset className="lobby-party"
-        aria-label={t('lobby.count', {players: room.players, capacity: room.capacity})}>
-        <div className="lobby-seats" id={`${id}-players`} data-duel={duel || undefined} data-capacity={room.capacity}>
-          {room.seats.map((seat, index) => {
-            const control = seat?.controlMode ? t(`multiplayer.control.${seat.controlMode}`) : '';
-            const label = t(!seat ? 'lobby.seatEmpty' : !seat.online ? 'lobby.seatOffline' :
-              seat.ready ? 'lobby.seatReady' : 'lobby.seatWaiting', {
-              seat: index + 1, name: seat?.name || seat?.initial || '?',
-            }) + (control ? ` | ${control}` : '');
-            // Only legacy duel seats without a public name field use the machine label.
-            const name = (seat?.name ?? (duel ? seat?.machineSign || seat?.initial : '')) || `P${index + 1}`;
-            const profile = seat?.profile;
-            const rating = ratingGame && profile ? ratings?.[profile.username] : undefined;
-            const games = ratingGame && profile
-              ? profile.competitions?.[ratingGame]?.games ?? (ratingGame === 'th09' ? profile.th09?.games : undefined)
-              : undefined;
-            // biome-ignore lint/suspicious/noArrayIndexKey: A numbered seat is the slot identity even when its occupant changes.
-            return <Fragment key={index}>
-              {duel && index === 1 && <DuelScore seats={room.seats}/>}
-              {seat ? <ParticipantAvatar className="lobby-public-player" data-empty="false"
-                profile={profile} name={name} title={label} aria-label={label}>
-                {image => <>
-                  <span className="lobby-avatar">
-                    <span className="lobby-seat" data-ready={String(seat.ready)} data-offline={String(!seat.online)}>
-                      {image}
-                    </span>
-                    {seat.controlMode && <span className="lobby-seat-control" data-mode={seat.controlMode}
-                      aria-hidden="true" title={control}>
-                      {seat.controlMode === 'cheat' && <><i>v</i><sub><InfinityIcon/></sub></>}
-                    </span>}
-                  </span>
-                  <span className="lobby-seat-text">
-                    <OverflowText className="lobby-seat-name" data-long={name.length >= 10 || undefined}>{name}</OverflowText>
-                    {(rating || games !== undefined) && <span className="book-room-duel-summary" data-side={index}>
-                      <RatingText compact player={rating} mine={myRating} games={games}/>
-                    </span>}
-                  </span>
-                </>}
-              </ParticipantAvatar> : <span className="lobby-public-player" data-empty="true">
-                {joinAtSeat ? entryButton : <>
-                  <span className="lobby-seat" data-empty="true" role="img" aria-label={label}><Plus aria-hidden="true"/></span>
-                  <span className="lobby-seat-name">{t('directory.vacantSeat')}</span>
-                </>}
-              </span>}
-            </Fragment>;
-          })}
+      {ticketHeading ? <RoomTicket heading={ticketHeading} info={info} players={players} facts={facts} action={entryButton}/> : <>
+        <div className="lobby-room-title">
+          {info}
+          {!joinAtSeat && entryButton}
         </div>
-      </fieldset>
-      <div className="lobby-room-facts" id={`${id}-facts`}>
-        <span className={longWait ? 'lobby-room-state' : 'lobby-room-state sr-only'} data-state={state}>{statusLabel}</span>
-        <span className="lobby-room-watchers" role="img" aria-label={watchers} title={watchers}>
-          <Eye aria-hidden="true"/>{watchers}
-        </span>
-        {running && <span className="lobby-room-duration">
-          <AlarmClock aria-hidden="true"/>
-          <RoomElapsed phase={room.phase} startedAt={room.startedAt}
-            elapsedMinutes={duel && !room.startedAt ? Math.max(...room.seats.map(seat => seat?.stats?.minutes ?? 0)) : undefined}/>
-        </span>}
-        {waitingSince !== undefined && <span className="lobby-room-duration">
-          <AlarmClock aria-hidden="true"/>
-          {t('lobby.waitTime', {time: `${Math.floor(waitingSeconds / 60)}:${String(waitingSeconds % 60).padStart(2, '0')}`})}
-        </span>}
-        {room.listeningTrack && <span className="lobby-room-music">
-          <Music2 aria-hidden="true"/>
-          <OverflowText autoScroll>{[room.listeningTrack.name, room.listeningTrack.artist].filter(Boolean).join(' - ')}</OverflowText>
-        </span>}
-      </div>
+        {players}
+        {facts}
+      </>}
     </li>
   );
 }

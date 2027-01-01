@@ -8,6 +8,37 @@ try {
   await page.setViewport({width: 1440, height: 1000});
   const fixture = fileURLToPath(new URL('../visual/directory.html', import.meta.url)).replaceAll('\\', '/');
   await page.goto(new URL('/@fs/' + fixture, process.argv[2] || 'http://127.0.0.1:5173/'), {waitUntil: 'domcontentloaded'});
+  await page.waitForSelector('.room-pass .pass-stub:enabled', {visible: true});
+  await page.evaluate(() => document.fonts.ready);
+  const size = await page.$$eval('.room-pass', rows => {
+    const first = rows[0].getBoundingClientRect();
+    const thumb = rows[0].querySelector('.book-rail-thumb').getBoundingClientRect();
+    return [first.height, rows[1].getBoundingClientRect().top - first.bottom, thumb.width, thumb.height];
+  });
+  assert.deepEqual(size, [82, 12, 54, 54]);
+  // Long English titles keep their own line with the work name, separate from the room metadata.
+  for (const [width, truncated] of [[1100, true], [1440, false]]) {
+    await page.setViewport({width, height: 1000});
+    const layout = await page.$eval('.pass-work', work => {
+      const box = selector => work.querySelector(selector).getBoundingClientRect();
+      const title = box('.book-category-game-identity');
+      const subtitle = work.querySelector('.book-category-game-subtitle');
+      const code = box('.lobby-room-code');
+      const watchers = box('.lobby-room-watchers');
+      const clock = box('.lobby-room-duration');
+      return {
+        visible: subtitle.clientWidth > 0 && subtitle.getBoundingClientRect().bottom <= title.bottom + 1,
+        truncated: subtitle.scrollWidth > subtitle.clientWidth + 1 && getComputedStyle(subtitle).textOverflow === 'ellipsis',
+        ordered: code.right < watchers.left && watchers.right < clock.left && clock.right <= title.right + 1
+          && clock.top < code.bottom && clock.bottom > code.top,
+      };
+    });
+    assert.deepEqual(layout, {visible: true, truncated, ordered: true});
+  }
+  const stub = '.room-pass [data-entry="join"]:enabled';
+  await page.hover(stub);
+  assert.equal(await page.$eval(stub, el => getComputedStyle(el.querySelector('span')).textDecorationLine), 'underline');
+  await page.click('[data-view="mixed"]');
   const join = '.lobby-room-row .lobby-join[data-at-seat]:enabled';
   await page.waitForSelector(join, {visible: true});
   // The screenshot fixture starts with all motion disabled.

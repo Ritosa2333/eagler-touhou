@@ -1,5 +1,5 @@
 import {Checkbox} from '@base-ui/react/checkbox';
-import {Check, Funnel, List, Rows2} from 'lucide-react';
+import {Check, Funnel, List, Rows2, Ticket} from 'lucide-react';
 import {useMemo, useRef} from 'react';
 import {useLocale} from '../../i18n';
 import type {DirectoryRoom} from '../../services/lobby-directory';
@@ -55,12 +55,17 @@ export function DirectoryRoomFilters({rooms, value, onChange, count, view, onVie
       </PopoverContent>
     </Popover>
     {view && <ChoiceGroup type="single" className="directory-views" value={view} aria-label={t('directory.display')}
-      onValueChange={next => onViewChange?.(next === 'mixed' ? 'mixed' : 'grouped')}>
+      onValueChange={next => {
+        if (next === 'grouped' || next === 'mixed' || next === 'list') onViewChange?.(next);
+      }}>
       <ChoiceItem value="grouped" data-view="grouped" aria-label={t('directory.grouped')} title={t('directory.grouped')}>
         <Rows2 aria-hidden="true"/><span>{t('directory.grouped')}</span>
       </ChoiceItem>
       <ChoiceItem value="mixed" data-view="mixed" aria-label={t('directory.mixed')} title={t('directory.mixed')}>
         <List aria-hidden="true"/><span>{t('directory.mixed')}</span>
+      </ChoiceItem>
+      <ChoiceItem value="list" data-view="list" aria-label={t('library.list')} title={t('library.list')}>
+        <Ticket aria-hidden="true"/><span>{t('library.list')}</span>
       </ChoiceItem>
     </ChoiceGroup>}
   </>;
