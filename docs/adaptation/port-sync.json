@@ -2938,7 +2938,7 @@
     "th12": {
       "normal": "ports/th12",
       "multiplayer": "ports/th12-mp",
-      "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+      "base": "bc6760eed6d88d2ca9fc3c915fd13dd264fe832b",
       "origin": {
         "normalCommit": "5e5081a1d2a434b2f8d785ebbd6b965f1058d828",
         "multiplayerCommit": "02e3a62a7ff38ca5ec1f3ad2007c117534e9ba26",
@@ -4405,6 +4405,19 @@
             "ports/th12-mp/tools/replay-verifier/trace-stream.mjs"
           ],
           "note": "普通刷新适配浏览器时间量化，保留回滚平滑、观战节奏和多人资源归属。MP 引用普通版的 prepared 内容工具，练习构建与录像读取保留各自入口。"
+        },
+        {
+          "kind": "manual",
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "source": "bc6760eed6d88d2ca9fc3c915fd13dd264fe832b",
+          "targetHead": "8829da02b83dccf30695b738ae2d7a7c91532c82",
+          "paths": [
+            "ports/th12-mp/portable/sdl/Application.cpp",
+            "ports/th12-mp/site/game-sdl.mjs",
+            "ports/th12-mp/src/managed-shell.mjs",
+            "ports/th12-mp/src/wasm/PracticeUi.cpp"
+          ],
+          "note": "普通版与多人版分别接收 Linux 全屏快捷键和按编号取消触点。多人界面同时通知游戏与房间确认层。可选练习面板清除待定点击并保留未撤销的负编号触点，发行开关保持原样。两侧共用画面交换结果，标题回执由普通版处理，房间、观战和回滚节奏留在多人版。"
         }
       ],
       "watches": {
@@ -4419,7 +4432,7 @@
             "portable/sdl/TextRaster.hpp",
             "site/game-sdl.mjs"
           ],
-          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "base": "bc6760eed6d88d2ca9fc3c915fd13dd264fe832b",
           "history": [
             {
               "kind": "manual",
@@ -4453,6 +4466,17 @@
                 "ports/th12-mp/site/game-sdl.mjs"
               ],
               "note": "SDL 文字与场景共用字体和准备好的资源，两版原生入口读取同源内容。MP 继续按房间、各席与观战状态更新，普通时间精度修正应用到帧钟。"
+            },
+            {
+              "kind": "manual",
+              "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "source": "bc6760eed6d88d2ca9fc3c915fd13dd264fe832b",
+              "targetHead": "8829da02b83dccf30695b738ae2d7a7c91532c82",
+              "paths": [
+                "ports/th12-mp/portable/sdl/Application.cpp",
+                "ports/th12-mp/site/game-sdl.mjs"
+              ],
+              "note": "两侧都检查真实 SDL 交换和 WebGL 上下文。多人版保留房间界面的独立触点取消、联机呈现计时和旧局离开确认，单人标题与本地回放不进入房间。"
             }
           ]
         },
@@ -4502,7 +4526,7 @@
           "paths": [
             "portable/sdl/Application.cpp"
           ],
-          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "base": "bc6760eed6d88d2ca9fc3c915fd13dd264fe832b",
           "history": [
             {
               "kind": "manual",
@@ -4523,6 +4547,16 @@
                 "ports/th12-mp/portable/sdl/Application.cpp"
               ],
               "note": "保留原生窗口与缓冲区规则，Web 在 60 或 120 Hz 对齐回调的取整边界允许显示，其他频率保持原相位。"
+            },
+            {
+              "kind": "manual",
+              "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "source": "bc6760eed6d88d2ca9fc3c915fd13dd264fe832b",
+              "targetHead": "8829da02b83dccf30695b738ae2d7a7c91532c82",
+              "paths": [
+                "ports/th12-mp/portable/sdl/Application.cpp"
+              ],
+              "note": "两版在游戏窗口解析 Alt+回车，保留多人聊天按键与观战分流。交换失败在计帧前返回，标题首帧回执归普通启动。"
             }
           ]
         },
