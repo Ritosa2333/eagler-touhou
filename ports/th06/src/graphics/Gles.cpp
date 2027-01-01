@@ -2,6 +2,8 @@
 #include <eagler/input/NativeTouch.hpp>
 #ifdef TH_ENABLE_NETPLAY
 #include <eagler/overlay/RoomChat.hpp>
+#else
+#include <eagler/presentation/SdlCallbackPresentation.hpp>
 #endif
 #include <eagler/io/SdlCallbackLaunch.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
@@ -27,6 +29,7 @@
 #include "GameWindow.hpp"
 #include "Supervisor.hpp"
 #ifdef __EMSCRIPTEN__
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #include <eagler/replay/Presentation.hpp>
 #endif
 
@@ -1469,9 +1472,10 @@ void GlesGraphics::DrawPrimitiveUP(PrimitiveType type, i32 primitiveCount, const
 void GlesGraphics::SwapBuffers()
 {
 #ifdef __EMSCRIPTEN__
+    g_GameWindow.webPresentation.Submitted(false);
     if (eagler::replay::deferred_presentation()) return;
 #endif
-    i32 drawableWidth, drawableHeight;
+    i32 drawableWidth = 0, drawableHeight = 0;
     SDL_GetWindowSizeInPixels(g_GameWindow.window, &drawableWidth, &drawableHeight);
     if (drawableWidth <= 0 || drawableHeight <= 0)
     {
@@ -1555,7 +1559,14 @@ void GlesGraphics::SwapBuffers()
     eagler::overlay::DrawRoomHud(g_GameWindow.window, view.x, view.y, view.width, view.height);
 #endif
 #endif
+#ifdef __EMSCRIPTEN__
+    g_GameWindow.webPresentation.Submitted(eagler::presentation::SwapSdlWindow(g_GameWindow.window));
+#elif defined(EAGLER_CALLBACK_HOST) && !defined(TH_ENABLE_NETPLAY)
+    eagler::presentation::callbackPresentation.Submitted(
+        eagler::touch::Healthy() && SDL_GL_SwapWindow(g_GameWindow.window));
+#else
     SDL_GL_SwapWindow(g_GameWindow.window);
+#endif
 
     glBindFramebuffer(GL_FRAMEBUFFER, this->fbo);
     glViewport(viewport.x, viewport.y, viewport.width, viewport.height);

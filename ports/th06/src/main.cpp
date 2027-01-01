@@ -59,6 +59,7 @@ static bool g_NetplayProductionDispatched = false;
 #ifdef __EMSCRIPTEN__
 extern "C" EMSCRIPTEN_KEEPALIVE void eagler_room_return()
 {
+    g_GameWindow.webPresentation.ReturnToRoom();
     Netplay::Th06LanStageProbe::ReturnToRoom();
 }
 extern "C" EMSCRIPTEN_KEEPALIVE void eagler_room_begin_run()
@@ -247,6 +248,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE void TouhouWebSetAudioActive(i32 active)
 
 #ifdef EAGLER_CALLBACK_HOST
 #include <eagler/input/SdlCallbackInput.hpp>
+#ifndef TH_ENABLE_NETPLAY
+#include <eagler/presentation/SdlCallbackPresentation.hpp>
+#endif
 
 static void NativePointer(int type, int id, float x, float y)
 {
@@ -319,6 +323,9 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
     }
     g_GfxBackend->EndFrame();
 
+#if defined(EAGLER_CALLBACK_HOST) && !defined(TH_ENABLE_NETPLAY)
+    if (!eagler::presentation::callbackPresentation.Open()) return SDL_APP_FAILURE;
+#endif
     g_SoundPlayer.InitializeDSound();
     Controller::GetJoystickCaps();
     Controller::ResetKeyboard();
@@ -331,6 +338,10 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
     {
         SDL_HideCursor();
     }
+#if defined(EAGLER_CALLBACK_HOST) && !defined(TH_ENABLE_NETPLAY)
+    const auto startup = eagler::presentation::callbackPresentation.StartGame();
+    if (startup != SDL_APP_CONTINUE) return startup;
+#endif
     g_GameWindow.curFrame = 0;
     g_GameWindow.isAppActive = 1;
     g_GameWindow.lastActiveAppValue = 1;
@@ -385,6 +396,9 @@ SDL_AppResult SDL_AppIterate(void *appstate)
         GameWindow::ToggleFullscreen();
     }
     renderResult = g_GameWindow.Render();
+#if defined(EAGLER_CALLBACK_HOST) && !defined(TH_ENABLE_NETPLAY)
+    if (!eagler::presentation::callbackPresentation.EndFrame()) return SDL_APP_FAILURE;
+#endif
     if (renderResult == RENDER_RESULT_KEEP_RUNNING)
     {
         return SDL_APP_CONTINUE;
@@ -402,6 +416,8 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
     if (!eagler::touch::Healthy()) return SDL_APP_FAILURE;
 #ifdef TH_ENABLE_NETPLAY
     if (eagler::overlay::HandleRoomChatEvent(*event)) return SDL_APP_CONTINUE;
+#else
+    if (eagler::presentation::callbackPresentation.CloseRequested(*event)) return SDL_APP_SUCCESS;
 #endif
     if (eagler::input::CallbackEvent(*event, NativePointer))
     {
