@@ -49,7 +49,7 @@ export function managedCommandHandler(api){
     }
     case 'resources':await api.resources(message.resources);return {};
     case 'prepare-room':if(!configured)throw Error('请先配置游戏');return api.prepareRoom();
-    case 'return-room':return api.returnRoom();
+    case 'return-room':return api.returnRoom(message);
     case 'spectator-playback':return api.spectatorPlayback(message);
     case 'network-cancel':return api.returnRoom();
     case 'launch':if(!configured)throw Error('请先配置游戏');if(api.running())throw Error('游戏已启动');await api.launch(message);return {};
