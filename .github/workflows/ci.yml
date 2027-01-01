@@ -25,7 +25,10 @@ jobs:
       with:
         python-version: '3.13'
     - run: python3 -B -m unittest discover -s tools/ports -p 'test_*history.py'
-    - run: python3 tools/ports/check-history.py --base "$EAGLER_CI_BASE" --changed-subtrees --jobs 4
+    - run: |
+        # git-subtree recursively visits parents across merged port histories.
+        ulimit -Ss 131072
+        python3 tools/ports/check-history.py --base "$EAGLER_CI_BASE" --changed-subtrees --jobs 4
       env:
         EAGLER_CI_BASE: ${{ needs.scope.outputs.history }}
     - uses: actions/setup-node@v7
