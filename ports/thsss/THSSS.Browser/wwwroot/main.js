@@ -554,9 +554,11 @@ export async function launchRuntime(runtime, hooks = {}) {
   let acc = 0;
   let failed = false;
   let running = true;
-  const frame = (now) => {
+  const frame = (timestamp) => {
     if (!exitRequested) hideWasmLoad();
     if (exitRequested || !running || failed) return;
+    // The first refresh can start before launch sampled performance.now().
+    const now = Math.max(last, timestamp);
     if (document.hidden) {
       last = now;
       acc = 0;
