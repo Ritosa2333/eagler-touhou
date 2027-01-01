@@ -171,7 +171,81 @@ struct World {
     }
 };
 
-void checkLife(World &world) {
+// A natural drop can change target without changing either player's Power.
+// Exercise the two item managers through their normal update chains.
+void checkPowerPickup(World &world, auto capture, auto restore) {
+    auto &drop = g_ItemManager.items[0];
+#ifndef TEST_TH06
+    const auto radius = shooter.itemCollectRadius;
+    shooter.itemCollectRadius = 6;
+#endif
+    const auto spawn = [&](int full, int power) {
+        world.reset();
+        world.place(full, 2, -96, false);
+        world.place(1 - full, 2, 84, false);
+        world.place(2, 0, -94, true);
+        SetPlayerPower(full, 128);
+        SetPlayerPower(1 - full, power);
+        SetPlayerPower(2, 0);
+        auto at = position(g_Players[full]);
+        g_ItemManager.SpawnSingleItem(&at, ITEM_POWER_BIG, 0);
+        assert(drop.isInUse);
+    };
+    spawn(0, 128);
+#ifdef TEST_TH06
+    assert(drop.itemType == ITEM_POWER_BIG);
+#else
+    assert(drop.itemType == ITEM_CHERRY);
+#endif
+    const auto collect = [&](int full, int destination) {
+        const int receiver = 1 - full;
+        spawn(full, 64);
+        assert(drop.itemType == ITEM_POWER_BIG);
+        world.step(0);
+        const auto start = position(drop).x;
+        world.step(0);
+        assert(drop.isInUse && drop.state && position(drop).x > start);
+#ifndef TEST_TH06
+        assert(drop.autoCollect);
+#endif
+        assert(GetPlayerPower(receiver) == 64);
+
+        capture();
+        world.place(receiver, 0, 84, true);
+        world.step(0);
+        assert(!drop.state && GetPlayerPower(receiver) == 64);
+#ifndef TEST_TH06
+        assert(!drop.autoCollect);
+#endif
+        restore();
+        assert(drop.isInUse && drop.state && !world.ghost(receiver));
+        world.place(receiver, 2, destination, false);
+        int steps = 0;
+        while (drop.isInUse && steps < 60) {
+            assert(GetPlayerPower(receiver) == 64);
+            world.step(0);
+            ++steps;
+        }
+        assert(!drop.isInUse && GetPlayerPower(receiver) == 72);
+        capture();
+        world.step(0);
+        restore();
+        world.step(0);
+        assert(!drop.isInUse && GetPlayerPower(receiver) == 72);
+        assert(GetPlayerPower(full) == 128 && GetPlayerPower(2) == 0);
+        return steps;
+    };
+    const int normal = collect(0, 84);
+    const int swapped = collect(1, 84);
+    const int closer = collect(0, 36);
+    const int farther = collect(0, 132);
+    assert(closer < normal && normal == swapped && normal < farther);
+#ifndef TEST_TH06
+    shooter.itemCollectRadius = radius;
+#endif
+}
+
+void checkTransfers(World &world) {
     eagler::test::CheckLifeTransfers(world);
     Netplay::RollbackJournal journal;
     assert(journal.Reset({1, 8 * 1024 * 1024, 16}));
@@ -191,9 +265,12 @@ void checkLife(World &world) {
         save(g_powerGiveWindow);
 #endif
     };
-    const auto restore = [&] {
+    const auto undo = [&] {
         assert(journal.EndFrame());
         assert(journal.UndoTo(8));
+    };
+    const auto restore = [&] {
+        undo();
         assert(!g_ItemManager.items[0].isInUse);
     };
     eagler::test::CheckCorrectedLifeTransfer(world, capture, restore);
@@ -215,6 +292,7 @@ void checkLife(World &world) {
         assert(GetPlayerBombs(1) == initialBombs && GetPlayerPower(1) == 64);
         if (!pass) restore();
     }
+    checkPowerPickup(world, capture, undo);
 }
 
 int items(int type = -1) {
@@ -670,7 +748,7 @@ void checkBorderAndResources(World &world) {
 
 int main() {
     World world;
-    checkLife(world);
+    checkTransfers(world);
     checkGiftPool(world);
     checkPower(world);
     checkRescue(world);
