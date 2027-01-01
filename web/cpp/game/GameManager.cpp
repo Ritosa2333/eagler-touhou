@@ -56,11 +56,11 @@ void GameManager::reset_for_stage(AnmManager& manager, GameGlobals& globals) {
     // 0x42dc50 / 0x42dee0 共用段
     flags &= ~kRetry;
     if (bullets_live) bullets->reset();                // 0x411b70
-    if (player_live) globals.for_each_player(&player, [&](Player& pilot, int seat) {
+    if (player_live) for (int seat = 0; seat < globals.player_count; ++seat) {
         PilotScope scope(globals, seat);
-        pilot.reset(manager, globals);
-        if (seat != 0) partners[seat - 1]->input = {};
-    });
+        pilot(seat).reset(manager, globals);
+        if (seat != 0 && !globals.eliminated) partners[seat - 1]->input = {};
+    }
     if (items_live) items->reset();                    // 0x4184a0
     if (enemies_live) enemies.reset();                 // 0x4185b0
     if (lasers_live) lasers->reset();                  // 0x42cb00
