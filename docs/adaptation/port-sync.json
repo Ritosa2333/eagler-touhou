@@ -567,7 +567,7 @@
             "web/cpp/sdl/AudioDevice.cpp",
             "web/scripts/build-sdl.mjs"
           ],
-          "base": "6df3abc657c50c3e5b1cf61b579f664d01d6a3a1",
+          "base": "92d445706845813f77c9544dc562df17b34246c7",
           "history": [
             {
               "kind": "manual",
@@ -590,6 +590,16 @@
                 "ports/th075-mp/web/scripts/build-sdl.mjs"
               ],
               "note": "两版都会处理缺失曲目，按需读取的音乐在最后一个解码器关闭后释放。构建清单已包含音频和字体头文件，多人版按联机节奏补充音频。"
+            },
+            {
+              "kind": "manual",
+              "base": "6df3abc657c50c3e5b1cf61b579f664d01d6a3a1",
+              "source": "92d445706845813f77c9544dc562df17b34246c7",
+              "targetHead": "bb366fcf7226c2a301ae7d825b739df3b519fba0",
+              "paths": [
+                "ports/th075-mp/web/scripts/build-sdl.mjs"
+              ],
+              "note": "两版限制场景内联，仅移除同步特效更新中的异步插桩。普通版已开启音乐从标题进入对战。"
             }
           ]
         },
@@ -600,7 +610,7 @@
             "web/scripts/build-sdl.mjs",
             "web/sdl-runtime/shell.mjs"
           ],
-          "base": "6df3abc657c50c3e5b1cf61b579f664d01d6a3a1",
+          "base": "92d445706845813f77c9544dc562df17b34246c7",
           "history": [
             {
               "kind": "manual",
@@ -649,6 +659,16 @@
                 "ports/th075-mp/web/sdl-runtime/shell.mjs"
               ],
               "note": "多人版已启用按需挂载、旧数据包回退和异步录像读取，装载期间由联机双方同步。本机双人改键属于普通版。"
+            },
+            {
+              "kind": "manual",
+              "base": "6df3abc657c50c3e5b1cf61b579f664d01d6a3a1",
+              "source": "92d445706845813f77c9544dc562df17b34246c7",
+              "targetHead": "bb366fcf7226c2a301ae7d825b739df3b519fba0",
+              "paths": [
+                "ports/th075-mp/web/scripts/build-sdl.mjs"
+              ],
+              "note": "同步链接选项，保留多人版的按需加载和联机导出。两版均通过 WebKit 对战测试，修复前后各抽检 16 帧，像素一致。"
             }
           ]
         },
