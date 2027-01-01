@@ -131,7 +131,7 @@ void native_graphics_unmap_vertices(void*){}
 void native_graphics_vertex_buffer(void* buffer,u32 stride){const auto id=addr(buffer);host.add(id);host.release(host.stream);host.stream=id;host.streamOffset=0;host.streamStride=stride;}
 void native_graphics_draw_vertices(TopologyParameter primitive,u32 first,u32 count){host.draw(primitive,count,host.get(host.stream).bytes.data()+first*host.streamStride,host.streamStride);}
 void native_graphics_clear_target(u32 flags,u32 color,float depth,u32 stencil,const i32* rectangles,u32 count){host.gpu->state.target=host.target;host.gpu->state.depth=host.depthTarget;host.gpu->clear(flags,color,depth,stencil,rectangles,count);}
-i32 native_graphics_present_frame(){host.gpu->present(host.back);return 0;}
+i32 native_graphics_present_frame(){return host.gpu->present(host.back)?0:-1;}
 void* native_graphics_back_surface(){host.add(host.back);return ptr<void>(host.back);}
 i32 native_graphics_reset_presentation(void*){return 0;}
 void native_graphics_clear_shader(){}
