@@ -2354,7 +2354,8 @@ int RunCalcChain()
         Fail("transport");
         return -1;
     }
-    SetWaitingForPeer(g_InputWait.Observe(g_Core, SDL_GetTicks(), g_Session.CanStart(), g_SimFrame));
+    const bool routeBlocked = !TransportIsOpen() && g_StageTransport.Recovering();
+    SetWaitingForPeer(g_InputWait.Observe(g_Core, SDL_GetTicks(), g_Session.CanStart(), g_SimFrame, routeBlocked));
 
     if (!g_Session.CanStart())
     {
