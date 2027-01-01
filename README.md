@@ -4,6 +4,8 @@
 
 **适配明细：** [本游戏适配表](./ADAPTATION.md) · [全项目适配总览与分类](../../docs/adaptation/README.md)
 
+移植代码 © 2026-2027 Eagler Touhou 贡献者，采用 [GPL-3.0-or-later](LICENSE)。原作素材、启动器及第三方组件的归属见[第三方声明](THIRD-PARTY-NOTICES.txt)。
+
 ## 构建
 
 `portable/build.mjs --thprac`。
