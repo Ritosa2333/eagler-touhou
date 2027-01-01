@@ -1,12 +1,13 @@
 // Appended to netplay/room.js; the original rollback queue, boot, checksum,
 // confirmed effects and departure protocol remain the simulation owner.
+import {takeRoomWait} from '../pc98-room-wait.mjs';
 export const managedAPI={
   async end(reason){
     if(returningTask)return returningTask;
     returningTask=(async()=>{
       // A local confirmed exit must not close the fast/reliable channels while
       // another native engine is still consuming the final confirmed input.
-      running=false;
+      running=false;roomWait?.(false);
       try{await relay?.finish();replayRecorder.finish(reason);await replayRecorder.sealPublisher();managedAPI.stop();globalThis.__eaglerPC98Emit({event:'exit',code:0,reason});}
       catch(error){managedAPI.stop();globalThis.__eaglerPC98Emit({event:'error',message:error.message});globalThis.__eaglerPC98Emit({event:'exit',code:1});}
     })();return returningTask;
@@ -26,6 +27,7 @@ export const managedAPI={
     const challengeMode=options.netplayChallengeMode===true;
     const settings={players:count,difficulty,...(url.searchParams.get('restartVote')==='1'?{restartVote:true}:{}),lives:challengeMode?2:spares+1,bombs:challengeMode?0:bombs,...(challengeMode?{challengeMode:true}:{}),language:language==='ja'?'jp':'cn',rollback:options.netplayAdonisMode===0,
       p1:loadouts[0].character*2+loadouts[0].shot,p2:loadouts[1].character*2+loadouts[1].shot,p3:loadouts[2]?loadouts[2].character*2+loadouts[2].shot:0};
+    roomWait=takeRoomWait(options);
     session={role:roles[local],room:url.searchParams.get('room'),token:'launcher-owned'};
     state={phase:'loading',generation:[session.room,runId,url.searchParams.get('runtimeGeneration')].join(':'),runId,revision:1,settings,
       slots:{host:0,guest:1,guest2:2},ready:{host:true,guest:true,guest2:true},present:{host:true,guest:true,guest2:count===3}};

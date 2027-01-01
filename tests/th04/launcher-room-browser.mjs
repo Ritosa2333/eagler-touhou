@@ -35,6 +35,57 @@ async function wait(check,label,ms=120000){const until=Date.now()+ms;let lastLog
   if(Date.now()-lastLog>10000){console.log(label,await Promise.all(pages.map(page=>page.evaluate(()=>({status:document.querySelector('#mpRoomResourceLabel')?.textContent,ready:document.querySelector('#mpReady')?.disabled})))));lastLog=Date.now();}
   await new Promise(r=>setTimeout(r,200));
 }throw Error(label+' timeout');}
+// Drop one game input after transport ordering. Leave heartbeats, later
+// inputs and the rest of every repair tail intact.
+async function checkInputWait(frame) {
+  const launch = events[0].findLast(e => e.command === 'launch');
+  assert.equal(launch.netplayWaitOnInputLoss, true);
+  const notices = () => events[0].filter(e => e.event === 'runtime-info' &&
+    e.launchSerial === launch.launchSerial && typeof e.netplayInputWaiting === 'boolean');
+  await frame.waitForFunction(async () => {
+    const {managedAPI} = await import('./netplay/room.js');
+    return managedAPI.health().gameFrame > 0;
+  }, {timeout:90000});
+  await frame.evaluate(async () => {
+    const {managedAPI} = await import('./netplay/room.js');
+    const {frame, confirmed} = managedAPI.health();
+    const channel = window.__th04PeerTransport.peers.get(1).channel;
+    const receive = channel.onmessage, gap = Math.max(frame, confirmed) + 24;
+    const gate = window.inputWaitTest = {gap, start:performance.now(), tails:0, beats:0, managedAPI,
+      release() { channel.onmessage = receive; }};
+    channel.onmessage = event => {
+      const row = JSON.parse(event.data);
+      if (row.type === 'input' && row.frame === gap) return;
+      if (row.type === 'input-tail' && row.inputs.some(([at]) => at === gap)) {
+        gate.tails++;
+        row.inputs = row.inputs.filter(([at]) => at !== gap);
+        return receive({data:JSON.stringify(row)});
+      }
+      if (row.type === 'heartbeat') gate.beats++;
+      receive(event);
+    };
+  });
+  try {
+    await wait(() => notices().length > 0, 'TH04 missing input notice', 45000);
+    const state = await frame.evaluate(() => {
+      const {gap, tails, beats, start, managedAPI} = window.inputWaitTest;
+      const {running, confirmed} = managedAPI.health();
+      return {gap, tails, beats, elapsed:performance.now() - start, running, confirmed};
+    });
+    assert(state.running && state.confirmed === state.gap && state.elapsed >= 15000);
+    assert(state.tails > 0 && state.beats > 0);
+    assert.deepEqual(notices().map(e => e.netplayInputWaiting), [true]);
+  } finally {
+    await frame.evaluate(() => window.inputWaitTest.release());
+  }
+  await frame.waitForFunction(() => {
+    const {gap, managedAPI} = window.inputWaitTest;
+    return managedAPI.health().confirmed > gap + 10;
+  }, {timeout:15000});
+  await wait(() => notices().length >= 2, 'TH04 input resumed', 5000);
+  assert.deepEqual(notices().map(e => e.netplayInputWaiting), [true, false]);
+  await frame.evaluate(() => { delete window.inputWaitTest; });
+}
 try{
   for(const round of ['check','match-1','match-2']){
   for(const list of events)list.length=0;
@@ -98,6 +149,7 @@ try{
     if(challenge)assert(counts?.length===pages.length&&counts.every(Number.isInteger));
     else assert.equal(counts,null);
   }
+  if(round==='match-1'&&process.env.PC98_TEST_INPUT_WAIT==='1')await checkInputWait(frames[0]);
   for(const [seat,page] of pages.entries())await page.screenshot({path:resolve(out,'player-'+seat+'.png')});
   for(const frame of frames)assert(await frame.$('#pc98-game-fps'),'game FPS counter appears during multiplayer');
   if(touchTest && round==='match-1'){
