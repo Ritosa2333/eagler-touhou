@@ -44,6 +44,13 @@ public:
 
     static Netplay::CoreConfig CoreConfigFor(const SessionSetup& setup);
 
+    // Reserve the repair window before the first pump. Only the matching
+    // room handoff can upgrade the normal timeout to an interactive wait.
+    bool PrepareRoomWaiting(std::uint64_t session_id);
+    bool EnableRoomWaiting(std::uint64_t session_id);
+    bool WaitingForConfirmedInput() const {
+        return !spectator_ && !local_simulation_ && channel_.WaitingForConfirmedInput();
+    }
     bool Connect(const char* relay_url);
     void Close() { transport_.Close(); }
 
@@ -197,6 +204,7 @@ private:
 
     SessionSetup setup_{};
     bool configured_ = false;
+    bool pending_room_handoff_ = false;
     bool local_simulation_ = false;
     std::uint32_t next_capture_ = 0;
     Netplay::RollbackCore core_;
