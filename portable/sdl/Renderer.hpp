@@ -35,7 +35,7 @@ public:
     void clear(u32 flags,u32 color,float depth,u32 stencil,const i32* rects=nullptr,u32 count=0);
     void copy(u32 source,const i32* rect,u32 target,const i32* point);
     bool resample(u32,const i32*,u32,const i32*,const float*,u32,u32);
-    void read(u32);void release(u32);void present(u32);void prepare(u32);
+    void read(u32);void release(u32);bool present(u32);void prepare(u32);
     void render_imgui(const ImDrawData*,u32 target);
     const char* error()const{return failure.c_str();}
     int version;Resolve resolve;void* owner;
