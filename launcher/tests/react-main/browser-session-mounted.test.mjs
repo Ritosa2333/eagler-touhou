@@ -3342,6 +3342,42 @@ test('a companion file cannot overwrite a newer installation and can be retried 
   });
 });
 
+test('a late font download keeps the local import, completed job and current preferences', async () => {
+  const game='th07', job={game,version:'original'};
+  let release, requests=0;
+  const response=new Promise(resolve=>{release=resolve;});
+  await mountBrowser({initial:'/en.html?game='+game,host:installedHost([game]),seedPackages:[game],fetchBoundary(url) {
+    if (url.pathname.endsWith('/msgothic.ttc')) {requests++;return response;}
+  }});
+  const session=api.getTestSession();
+  const open=async()=>{
+    await React.act(async()=>session.requestInstallation(job));
+    await until(()=>env.document.querySelector('.game-install-dialog [data-install-action=download]')?.disabled===false,'font plan');
+  };
+  try {
+    await React.act(async()=>{
+      await session.metadata.initialize();
+      await session.installation.remove(game,job.version,'/msgothic.ttc');
+    });
+    await open();
+    await click('.game-install-dialog [data-install-action=download]');
+    await until(()=>requests===1,'waiting for the missing font');
+    await open();
+    await selectImport(new NativeFile(['ttcf local'],'msgothic.ttc'));
+    await React.act(async()=>session.settings.setMusic('ogg-stream',{prepare:true}));
+    await React.act(async()=>release(new Response('ttcf remote')));
+    await until(()=>!session.downloads.getSnapshot().active,'font queue settles');
+    assert.deepEqual(session.downloads.getSnapshot().failed,[]);
+    assert.equal(session.settings.getSnapshot().musicPreference,'ogg-stream');
+    assert.equal(requests,1);
+    await React.act(async()=>{
+      const {generation}=await api.readCurrentPackageGeneration(game);
+      assert.equal(await (await api.readPackageObject(generation.files.font.objectId)).blob.text(),'ttcf local');
+      assert.ok((await session.installation.plan(game,job.version)).required.every(row=>row.ready));
+    });
+  } finally {release(new Response('ttcf remote'));}
+});
+
 test('actual BrowserLauncher: cancelling an offline ZIP preserves the previous game data until retry', async () => {
   await mountBrowser({initial: '/en.html?game=th06', host: installedHost(['th06', 'th07']), seedPackages: ['th06', 'th07']});
   const session = api.getTestSession();

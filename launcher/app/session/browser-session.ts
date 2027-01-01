@@ -32,7 +32,7 @@ import {classifyPlayerMode, playerUsesGameInput, type PlayerMode} from '../model
 import {createGameUpdatePrompt, type GameUpdateContext} from '../models/game-update-prompt';
 import {createTransferModel} from '../models/transfer';
 import {createGameDownloads, gameDownloadProgress, type GameDownload} from '../models/game-downloads';
-import {createGameInstallation, type GameInstallPlan} from '../services/game-installation';
+import {createGameInstallation, installationReady, type GameInstallPlan} from '../services/game-installation';
 import {createGameInstallPreview, isLocalInstallPreview} from '../models/game-install-preview';
 import {createNetworkActivityTracker} from '../../src/launcher/network-activity.mts';
 import {createGameDataImportModel} from '../models/game-data-import';
@@ -464,7 +464,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     download: installPreview?.download ?? (async (job, options) => {
       const {game}=job, {onNetwork}=options;
       const tracker = createNetworkActivityTracker({fetchImpl: fetchResource, onChange: onNetwork});
-      await installation.download(job,options,(input,init)=>tracker.resourceFetch(input,init,packageNetworkMetadata(game,input,baseUrl,t)));
+      const result = await installation.download(job,options,(input,init)=>tracker.resourceFetch(input,init,packageNetworkMetadata(game,input,baseUrl,t)));
+      if (result === 'already-installed') return;
       if (job.music!==undefined || job.languages!==undefined) {
         const target=settings.getSnapshot()?.gameId===game?settings:createGameSettingsModel({storage:gameStorage});
         const context=settingsContext(game,snapshot.locale);
@@ -2264,8 +2265,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         roomInstallation.imported = true;
         return true;
       }
-      if (snapshot.installationJob === job && 'error' in job && (!job.music || plan.music.ready) &&
-          (job.languages ?? []).every(id => plan.languages.some(entry => entry.id === id && entry.ready)) &&
+      if (snapshot.installationJob === job && 'error' in job && installationReady(job,plan) &&
           downloads.resolveFailure(job)) publish({installationReason: ''});
       if(recoveryInstallation?.request!==job)return false;
       const completion=recoveryInstallation.complete;recoveryInstallation=null;completion();return true;

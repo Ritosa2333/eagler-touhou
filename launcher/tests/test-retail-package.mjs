@@ -427,6 +427,25 @@ test('shared font readiness and installation reuse another game without network 
   });
 });
 
+test('a concurrent font import cannot complete a download with missing optional resources',async()=>{
+  await withFontAcquisition(async({acquisition,files})=>{
+    const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+    await acquisition.importFiles('th06',files);
+    await acquisition.getOriginalMusicTask('th06').done;
+    for(const selection of [{music:true},{languages:['en']}]) {
+      await service.remove('th06','original','/msgothic.ttc');
+      const job={game:'th06',version:'original',...selection};
+      let ready=false;
+      const run={signal:new AbortController().signal,onTotals(){},onNetwork(){},onRequiredReady(){ready=true;}};
+      await assert.rejects(service.download(job,run,async()=>{
+        await service.importFiles('th06','original',[new File(['ttcf local'],'msgothic.ttc')]);
+        return new Response('ttcf remote');
+      }),/Package changed/);
+      assert.equal(ready,false);
+    }
+  });
+});
+
 test('fully import-only sites never fetch fonts implicitly', async () => {
   await withFontAcquisition(async ({acquisition,files,calls,metadataSnapshot,responses})=>{
     const generation=await acquisition.importFiles('th06',files);
