@@ -6,6 +6,81 @@ import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {createNativeLocalReplay,listLocalReplayFiles} from './local-replay-native.mjs';
 import createModule from './th16-sdl.mjs';
 import {bindOutsideTouches,normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,ensureSharedFontAlias,mountLanguagePack,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
+// BEGIN GENERATED SPECTATOR PLAYBACK
+// Generated from eagler-common/browser/spectator-playback.mjs.
+// Native playback owns every cursor and restore. The shell only transports
+// authenticated Launcher commands and publishes native reports.
+function createSpectatorPlaybackBridge({active,memory,state,control,allocate,deallocate,emit,
+  replay=()=>globalThis.__eaglerPeerTransport?.spectatorReplay,
+  complete,
+  schedule=globalThis.setInterval,cancel=globalThis.clearInterval}) {
+  let timer=null,last=null,menuSession=null;
+  const clear=()=>{if(last){last=null;emit('runtime-info',{spectatorPlayback:null});}};
+  const closeMenu=()=>{if(menuSession){menuSession=null;globalThis.__eaglerSpectatorMenu=false;emit('runtime-info',{spectatorMenu:false});}};
+  function poll() {
+    if(!active()){closeMenu();clear();return null;}
+    const file=replay();
+    if(menuSession){clear();return null;}
+    try {
+      const pointer=state();
+      if(!pointer){clear();return null;}
+      const heap=memory();
+      if(!(heap instanceof Uint8Array)||!Number.isInteger(pointer)||pointer<1||pointer>=heap.length)
+        throw Error('Invalid native spectator report address');
+      const limit=Math.min(heap.length,pointer+131072);let end=pointer;
+      while(end<limit&&heap[end])++end;
+      if(end===limit)throw Error('Native spectator report exceeds its bound');
+      const report=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(heap.subarray(pointer,end)));
+      if(report?.version!==1||typeof report.run!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(report.run)||
+         !Number.isInteger(report.revision)||report.revision<1||report.revision>0xfffffffe||
+         !Array.isArray(report.nodes)||report.nodes.length>512)throw Error('Invalid native spectator report');
+      if(complete&&!menuSession&&report.ended&&!report.paused&&!report.seeking&&report.position>=report.received&&
+         report.run.startsWith('s'+file?.session+'_')&&file?.bytes instanceof Uint8Array){
+        const pointer=allocate(file.bytes.length);
+        if(!Number.isInteger(pointer)||pointer<1)throw Error('Spectator result allocation failed');
+        try{const heap=memory();if(pointer>heap.length-file.bytes.length)throw Error('Invalid spectator result allocation');heap.set(file.bytes,pointer);
+          if(complete(pointer,file.bytes.length)){menuSession=file.session;globalThis.__eaglerSpectatorMenu=true;emit('runtime-info',{spectatorMenu:true});}
+        }finally{deallocate(pointer);}
+        if(menuSession){clear();return null;}
+      }
+      if(last?.run===report.run&&(report.revision<=last.revision||report.received<last.received))return last;
+      last=report;emit('runtime-info',{spectatorPlayback:report});return report;
+    } catch(error) {
+      clear();return null;
+    }
+  }
+  function command(message) {
+    if(!active())throw Error('Spectator playback is not active');
+    if(typeof message?.run!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(message.run)||
+       !['pause','play','seek','live'].includes(message.action)||
+       (message.action==='seek'&&(!Number.isInteger(message.frame)||message.frame<0||message.frame>0xfffffffe)))
+      throw Error('Invalid spectator playback command');
+    const report=poll();
+    if(!report||message.run!==report.run)throw Error('Spectator playback run has changed');
+    if(message.action==='seek'&&(message.frame<report.min||message.frame>report.edge))
+      throw Error('Spectator seek is outside received history');
+    // Keep terminators as zero bytes. The classic inline HTML optimizer can
+    // turn a JS NUL escape into a literal NUL, which HTML replaces by U+FFFD.
+    const run=new TextEncoder().encode(message.run),action=new TextEncoder().encode(message.action);
+    const actionOffset=run.length+1,bytes=new Uint8Array(actionOffset+action.length+1);
+    bytes.set(run);bytes.set(action,actionOffset);
+    const pointer=allocate(bytes.length);
+    if(!Number.isInteger(pointer)||pointer<1)throw Error('Spectator command allocation failed');
+    try {
+      const heap=memory();
+      if(pointer>heap.length-bytes.length)throw Error('Invalid spectator command allocation');
+      heap.set(bytes,pointer);
+      if(!control(pointer,pointer+actionOffset,message.action==='seek'?message.frame:0))
+        throw Error('Spectator playback command could not be applied');
+    } finally {deallocate(pointer);}
+    poll();return {};
+  }
+  return Object.freeze({poll,command,
+    start(){if(timer===null)timer=schedule(poll,250);poll();},
+    stop(){if(timer!==null)cancel(timer);timer=null;closeMenu();clear();},
+  });
+}
+// END GENERATED SPECTATOR PLAYBACK
 const protocol='eagler-touhou/1',game='th16',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas');
 const epoch=Number(query.get('runtimeEpoch'));
 const validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
@@ -82,7 +157,7 @@ function cancelAudioCallback(){
  if(node)node.onaudioprocess=null;
 }
 function closeGame(){
- cancelAudioCallback();core.sdl_game_close();app=0;
+ spectatorPlayback.stop();cancelAudioCallback();core.sdl_game_close();app=0;
 }
 function openGame(renderScale){
  app=core.sdl_game_open(language==='lang_zh-hans'?1:0,Date.now()&65535,renderScale);
@@ -151,12 +226,12 @@ async function openRoom(){
  globalThis.__eaglerNetplayLanActive=true;globalThis.__eaglerNetplaySpectator=spectator;
  globalThis.__eaglerNetplayInputDelayFrames=delay;globalThis.__eaglerNetplayAdonisMode=mode;
 }
-function restoredRoomFrame(){
- if(!options.netplaySpectator)return true;
- const target=globalThis.__eaglerPeerTransport?.spectatorSession?.bootstrapTarget??0;
- const p=core.th16_room_status();
- return !!p&&u32(p,1)[0]>=Math.max(1,target);
-}
+const spectatorPlayback=createSpectatorPlaybackBridge({
+ active:()=>launched&&options.netplaySpectator===true,
+ memory:()=>Module.HEAPU8,state:()=>core.th16_spectator_state(),
+ control:(run,action,frame)=>core.th16_spectator_control(run,action,frame),
+ allocate:n=>core.graphics_allocate(n),deallocate:p=>core.graphics_free(p),emit,
+});
 function reportRoom(){
  if(options.netplayMode!=='lan'||options.netplaySpectator)return;
  const p=core.th16_room_rollback();
@@ -204,6 +279,7 @@ async function launch(serial=0){
   launched=true;first=true;emit('first-frame');return;
  }else await openRoom();
  openGame(renderScale);launched=true;
+ if(options.netplaySpectator)spectatorPlayback.start();
  canvas.focus({preventScroll:true});startLoop();
  emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:'eagler-touhou/1',version:'1.0.0-sdl3'});
 }
@@ -256,6 +332,7 @@ async function command(message){
   return {};
  }
  case 'launch':await launch(message.launchSerial);return {};
+ case 'spectator-playback':return spectatorPlayback.command(message);
  case 'playback':
   if(!launched||!localReplay)throw Error('请先打开 th16 多人录像管理器');
   return localReplay.command(message);
@@ -344,7 +421,10 @@ const initialized=(async()=>{
   const now=performance.now(),p=u32(core.sdl_stats(),6)[5];
   if(p!==lastPresented){
    frames++;if(lastFrame)maxGap=Math.max(maxGap,now-lastFrame);lastFrame=now;lastPresented=p;
-   if(launched&&!first&&restoredRoomFrame()){first=true;emit('first-frame');}
+   if(launched&&!first){
+    first=true;emit('first-frame');
+    if(options.netplaySpectator)spectatorPlayback.poll();
+   }
   }
   if(core.application_error(app)){error('Game error: '+Module.UTF8ToString(core.th16_error()));core.sdl_loop_pause(1);}
   else if(result)queue=queue.then(stop).catch(error);

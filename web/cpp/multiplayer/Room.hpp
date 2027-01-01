@@ -5,7 +5,7 @@
 #include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
-#include <deque>
+#include <eagler/netplay/SpectatorStageView.hpp>
 
 namespace th16 {
 
@@ -13,11 +13,18 @@ class Room {
 public:
     GameSession::CoopStart start;
     ReplayArchive replay;
+    Netplay::SpectatorStagePlayback playback{Netplay::SpectatorStagePlayback::RestoreMode::Run,
+                                            Netplay::SpectatorStageHistory::FullRunMaxFrames};
+    const char* spectator_state() { return spectator_view.State(playback, nullptr, stages); }
+    bool spectator_control(const char* run, const char* action, u32 frame) {
+        return spectator_view.Control(playback, run, action, frame);
+    }
     bool load_replay(const u8* bytes, size_t size, const u32* build, u32 stage);
     bool begin_recording(GameSession& game);
     bool open(const u32* words, u32 count, const char* url, const char* viewer, u64 now);
     bool pump(u64 now, bool capture_follows = false);
     bool step(GameSession& session, bool catch_up = false);
+    bool play_frame(GameSession& session, const Netplay::InputReplay::Frame& inputs, u32 frame, bool intermediate);
     std::array<u32, 4> timing() const { return {replay_end ? replay_end : next_frame, next_commit, corrections, resimulated}; }
     void after_step(GameSession& session, u64 now);
     bool pipeline_dialogue(const GameSession& session) const;
@@ -33,8 +40,8 @@ public:
     bool configured() const { return start.count != 0; }
     unsigned local() const { return identity.localPlayer; }
     int viewer() const { return spectator ? -1 : int(local()); }
-    bool catching_up() const { return spectator && backlog.size() > 4; }
-    u32 frame() const { return next_frame; }
+    bool watching() const { return spectator && !local_ending; }
+    u32 frame() const { return watching() ? playback.Position() : next_frame; }
     std::string error;
 
 private:
@@ -44,7 +51,9 @@ private:
     Netplay::RollbackCore core;
     Netplay::SessionChannel channel{transport};
     ReplayArchive::Build build{};
-    std::deque<Netplay::SpectatorFramePacket> backlog;
+    Netplay::SpectatorStageView spectator_view;
+    std::vector<Netplay::SpectatorStageEvent> stages;
+    u32 bootstrap_target = Netplay::INVALID_FRAME;
     std::vector<u8> packet;
     bool spectator = false;
     bool publish = false;
@@ -65,7 +74,7 @@ private:
     Netplay::ConfirmedInputClock capture_clock;
     u32 next_commit = 0, replay_end = 0, corrections = 0, resimulated = 0;
     bool step_player(GameSession& session, bool catch_up);
-    bool advance(GameSession& session);
+    bool receive_spectator();
     bool simulate(GameSession& session, bool intermediate, bool catch_up = false);
     bool commit();
     bool fail(const char* reason);

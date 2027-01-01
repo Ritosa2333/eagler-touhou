@@ -69,7 +69,6 @@ int host_frame(double time_ms) {
         app->clock.started = false;
         return 0;
     }
-    app->audio.suspend(false);
     if (!app->step_at(time_ms / 1000.0)) {
         last_error = app->failure;
         return -1;
@@ -148,6 +147,14 @@ EMSCRIPTEN_KEEPALIVE int eagler_replay_step(unsigned render) {
 EMSCRIPTEN_KEEPALIVE void eagler_replay_audio_pump() { if (app && app->room.playing()) app->audio.replay_step(); }
 EMSCRIPTEN_KEEPALIVE void eagler_replay_audio_sync() { if (app && app->room.playing()) app->audio.sync_replay_music(); }
 EMSCRIPTEN_KEEPALIVE const char* eagler_replay_error() { return last_error.c_str(); }
+
+EMSCRIPTEN_KEEPALIVE const char* th16_spectator_state() {
+    return app && app->room.watching() ? app->room.spectator_state() : nullptr;
+}
+
+EMSCRIPTEN_KEEPALIVE int th16_spectator_control(const char* run, const char* action, unsigned frame) {
+    return app && app->room.watching() && app->room.spectator_control(run, action, frame);
+}
 
 EMSCRIPTEN_KEEPALIVE int th16_room_preview() {
     if (!app || !app->initialized || running || app->room.configured()) return 0;
@@ -244,7 +251,10 @@ EMSCRIPTEN_KEEPALIVE void sdl_loop_stop() {
 EMSCRIPTEN_KEEPALIVE void sdl_loop_pause(unsigned pause) {
     suspended = pause != 0;
     if (app) {
-        app->audio.suspend(suspended);
+#if TH16_MULTIPLAYER
+        if (suspended || !app->room.watching())
+#endif
+            app->audio.suspend(suspended);
         app->clock.started = false;
         if (suspended) app->clear_hosted_keys();
     }

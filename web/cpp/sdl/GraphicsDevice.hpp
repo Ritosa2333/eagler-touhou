@@ -47,6 +47,7 @@ public:
     const AnmManager* animations = nullptr;
 
     bool initialize(u32 render_scale);
+    u32 render_scale() const { return render_scale_; }
     void set_skip_backbuffer_color(bool skip) { skip_backbuffer_color_ = skip; }
     // 建立纹理句柄并释放静态贴图的解码像素。资源复用时只需查询句柄表。
     bool preload(AnmResource&);

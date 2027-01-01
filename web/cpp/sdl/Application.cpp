@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 #if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
 #include <SDL3/SDL.h>
@@ -219,11 +220,6 @@ void Application::touch_pointer(unsigned type, int id, float x, float y) {
 bool Application::initialize(const char* archive_path, u32 render_scale) {
     if (initialized) return true;
     if (!read_file(archive_path, archive_bytes)) { failure = std::string("cannot read ") + archive_path; return false; }
-    if (!session.open(archive_bytes.data(), u32(archive_bytes.size()))) { failure = session.failure; return false; }
-    session.localization.load();
-    session.measure_dialogue = [this](std::string_view text, i32 font, i32 width, i32 height) {
-        return fonts.measure_dialogue(text, font, width, height);
-    };
     // 0x44af80 demo 路径相对游戏目录：demo/demoN.rpy（与 th16.dat 同级）
     if (const char* slash = std::strrchr(archive_path, '/')) {
         session.demo_directory.assign(archive_path, slash);
@@ -232,6 +228,15 @@ bool Application::initialize(const char* archive_path, u32 render_scale) {
     } else {
         session.demo_directory = ".";
     }
+    return start_session(render_scale);
+}
+
+bool Application::start_session(u32 render_scale) {
+    if (!session.open(archive_bytes.data(), u32(archive_bytes.size()))) { failure = session.failure; return false; }
+    session.localization.load();
+    session.measure_dialogue = [this](std::string_view text, i32 font, i32 width, i32 height) {
+        return fonts.measure_dialogue(text, font, width, height);
+    };
     // 0x4497e0：scoreth16.dat 在游戏目录（0x479a65 切到该目录后相对路径读写）；0x43c050：th16.cfg 同目录
 #if !TH16_MULTIPLAYER
     session.score_path = session.replay_directory() + "/scoreth16.dat";
@@ -279,7 +284,7 @@ bool Application::initialize(const char* archive_path, u32 render_scale) {
         if (room.live_player() && !room.begin_recording(session)) { failure = room.error; return false; }
         if (room.live_player()) session.request_restart = [] { Netplay::RequestRoomRestart(); };
     }
-    const bool started = room.configured() ? session.start_coop(room.start, render_scale == 2, !room.playing())
+    const bool started = room.configured() ? session.start_coop(room.start, render_scale == 2, room.live_player())
                                            : session.begin_boot(render_scale == 2);
 #else
     const bool started = session.begin_boot(render_scale == 2);
@@ -306,6 +311,60 @@ bool Application::step() {
     return failure.empty();
 }
 
+#if TH16_MULTIPLAYER
+bool Application::rewind_spectator() {
+    auto saves = std::move(session.save_directory);
+    auto directory = std::move(session.demo_directory);
+    auto saved = std::move(session.on_saved);
+    audio.music_output().stop(true);
+    for (i32 i = 0; i < kSoundVoiceCount; ++i) audio.sfx_output().stop(i);
+    // 绘制回调捕获 this，不能从临时 GameSession 移入。
+    session.~GameSession();
+    new (&session) GameSession();
+    session.demo_directory = std::move(directory);
+    session.save_directory = std::move(saves);
+    session.on_saved = std::move(saved);
+    return start_session(graphics->render_scale());
+}
+
+bool Application::step_spectator(double wall_seconds, u64 now_us) {
+    auto& playback = room.playback;
+    const bool fast = playback.FastForwarding();
+    const bool silent = !playback.Ready() || playback.Paused() || fast;
+    if (silent) clock.started = false;
+    else if (!clock.started) audio.sync_replay_music();
+    audio.suspend(silent);
+    const u32 steps = fast ? 120 : silent ? 0 : clock.begin_frame(wall_seconds);
+    u32 ticks = 0;
+    bool present = false;
+    const bool ok = playback.Step([&](const auto& entry) {
+        if (playback.Initialized() && !rewind_spectator()) return false;
+        if (playback.Target() == entry.frame) {
+            session.draw_frame();
+            present = true;
+        }
+        return true;
+    }, [&](const auto& packet, bool seeking) {
+        const auto limit = seeking ? playback.Target() : playback.Edge();
+        present = ++ticks == steps || packet.frame + 1 >= limit ||
+                  (monotonic_us() - now_us) * 1000 >= Netplay::FrameBudget::CatchupBudgetNs;
+        if (!room.play_frame(session, packet.inputs, packet.frame, !present)) return false;
+        audio.replay_step();
+        return true;
+    }, [&] { return present || session.ending_live || session.quit_requested; }, steps);
+    if (!ok) {
+        if (failure.empty()) failure = room.error.empty() ? "Spectator restore failed" : room.error;
+        return false;
+    }
+    if (present) graphics->present();
+    room.after_step(session, now_us / 1000);
+    if (session.supervisor.current == SceneId::Title) session.quit_requested = true;
+    ++frames;
+    if (!graphics->error.empty()) failure = graphics->error;
+    return failure.empty();
+}
+#endif
+
 bool Application::step_at(double wall_seconds) {
     if (!initialized) return false;
 #if TH16_MULTIPLAYER
@@ -318,15 +377,8 @@ bool Application::step_at(double wall_seconds) {
     const bool early = timing == InputTiming::Idle && clock.now >= clock.logical;
     const bool capture = (steps || early) && room.needs_input(session, now_us, timing);
     if (room.configured() && !room.pump(now, capture)) { failure = room.error; return false; }
-    if (!graphics->backend.stats.presentations && room.catching_up()) {
-        do {
-            if (!room.step(session, true)) { failure = room.error; return false; }
-            room.after_step(session, now);
-            if (session.quit_requested) return true;
-            if ((monotonic_us() - now_us) * 1000 >= Netplay::FrameBudget::CatchupBudgetNs) return true;
-        } while (room.catching_up());
-    }
-    if (!live) steps = room.catching_up() ? 8 : clock.begin_frame(wall_seconds);
+    if (room.watching()) return step_spectator(wall_seconds, now_us);
+    if (!live) steps = clock.begin_frame(wall_seconds);
     // 每个联机帧只消耗一次触控脉冲。高刷屏可先送出已按下的滑动，不提前推进模拟。
     const auto sample = [&]() {
         do {
@@ -342,6 +394,7 @@ bool Application::step_at(double wall_seconds) {
 #else
     const u32 steps = clock.begin_frame(wall_seconds);
 #endif
+    audio.suspend(false);
     session.wall_clock_seconds = wall_seconds;
     bool present = false;
     for (u32 i = 0; i < steps; ++i) {
@@ -352,35 +405,13 @@ bool Application::step_at(double wall_seconds) {
             break;
         }
         if (!sample()) return false;
-#else
-        sample_input();
-#endif
-        // 合成链 0x38 每步完整清除后备缓冲色彩，本次回调只呈现最后一步。
-        // 追帧时保留绘制链的状态更新、场地纹理合成，以及共享深度缓冲写入。
-        const bool skip_backbuffer_color = i + 1 < steps && session.game_live &&
-#if TH16_MULTIPLAYER
-            room.catching_up() &&
-#endif
-            session.supervisor.current == SceneId::Game &&
-            session.supervisor.requested == SceneId::Game && session.globals.scene_request < 0 &&
-            (session.game.flags & (GameManager::kLoading | GameManager::kMenuOpen | GameManager::kStageTransition)) == 0;
-        graphics->set_skip_backbuffer_color(skip_backbuffer_color);
-#if TH16_MULTIPLAYER
-        const bool advanced = room.step(session, live && i >= clock.prediction_steps());
-        graphics->set_skip_backbuffer_color(false);
-        if (!advanced) {
+        if (!room.step(session, live && i >= clock.prediction_steps())) {
             if (!room.error.empty()) { failure = room.error; return false; }
             // 对话和暂停菜单只接受确认输入。等包时归还尚未推进的逻辑步，收包后可立即重试。
             if (room.waiting_for_input()) clock.logical -= (steps - i) * FrameClock::kStep;
             break;
         }
-#else
-        const bool advanced = session.logic_step();
-        graphics->set_skip_backbuffer_color(false);
-        if (!advanced) { failure = session.failure; return false; }
-#endif
-        present = !skip_backbuffer_color;
-#if TH16_MULTIPLAYER
+        present = true;
         if (room.configured()) {
             // 仅按已推进的帧微调下一次刷新时刻。同步策略按各端最近的进度差取平滑值。
             clock.logical += (room.interval_scale() - 1.0) * FrameClock::kStep;
@@ -388,6 +419,18 @@ bool Application::step_at(double wall_seconds) {
             if (session.supervisor.current == SceneId::Title) session.quit_requested = true;
         }
         if (session.quit_requested) break;
+#else
+        sample_input();
+        // 合成链 0x38 每步完整清除后备缓冲色彩，本次回调只呈现最后一步。
+        const bool skip_backbuffer_color = i + 1 < steps && session.game_live &&
+            session.supervisor.current == SceneId::Game &&
+            session.supervisor.requested == SceneId::Game && session.globals.scene_request < 0 &&
+            (session.game.flags & (GameManager::kLoading | GameManager::kMenuOpen | GameManager::kStageTransition)) == 0;
+        graphics->set_skip_backbuffer_color(skip_backbuffer_color);
+        const bool advanced = session.logic_step();
+        graphics->set_skip_backbuffer_color(false);
+        if (!advanced) { failure = session.failure; return false; }
+        present = !skip_backbuffer_color;
 #endif
     }
     audio.pump();
