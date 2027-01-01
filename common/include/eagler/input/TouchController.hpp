@@ -11,10 +11,11 @@ namespace touhou::input {
 struct TouchState {
     int context=0,instance=0;
     bool ready=false,choice=false;
+    float x=0,y=0,fast=0,slow=0,min_x=0,min_y=0,max_x=640,max_y=480;
+    // Keep optional flags after the positional fields used by TH12.
     // A replacement player can appear without changing the stage instance.
     // Other movement locks (dialogue, deathbomb window) retain the drag target.
     bool respawning=false;
-    float x=0,y=0,fast=0,slow=0,min_x=0,min_y=0,max_x=640,max_y=480;
 };
 struct TouchSample {bool keys[256]{};int motion=0;float x=0,y=0;};
 class TouchController {

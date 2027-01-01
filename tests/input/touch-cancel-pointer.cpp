@@ -4,6 +4,13 @@
 using touhou::input::TouchController;
 using touhou::input::TouchState;
 
+// Both TH12 hosts pass these twelve fields positionally.
+constexpr TouchState host{1,7,true,false,-36.f,320.f,4.5f,2.f,-184,32,184,432};
+static_assert(host.context==1&&host.instance==7&&host.ready&&!host.choice);
+static_assert(host.x==-36&&host.y==320&&host.fast==4.5f&&host.slow==2);
+static_assert(host.min_x==-184&&host.min_y==32&&host.max_x==184&&host.max_y==432);
+static_assert(!host.respawning);
+
 static void resume_drag(bool unlimited,bool move_first,bool respawning){
     TouchState player;
     player.context=player.instance=1;player.ready=true;
