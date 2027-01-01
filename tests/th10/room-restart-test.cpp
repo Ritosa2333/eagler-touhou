@@ -30,7 +30,7 @@ void pause_input() {
 
 Json current_room() {
     return Json::parse(R"({"type":"state","room":{
-        "roomInstance":"example","startSerial":5,"phase":"running","runtimeGeneration":"A",
+        "roomInstance":"example","startSerial":5,"phase":"running","runtimeGeneration":"A","settingsVersion":4,
         "playerCount":2,"seats":[{"clientId":"host"},{"clientId":"guest"}],
         "spectators":[{"clientId":"viewer"}],"restartAvailable":true
     }})");
@@ -121,6 +121,15 @@ void transition(bool spectator) {
     };
     auto wrong=frame;
     wrong["room"]["runtimeGeneration"]="B";
+    reject(wrong);
+    // The retained game must agree with the launcher's run binding.
+    for (const Json& version : {Json(3u), Json(5u), Json("4"), Json(0u)}) {
+        wrong=frame;
+        wrong["room"]["settingsVersion"]=version;
+        reject(wrong);
+    }
+    wrong=frame;
+    wrong["room"].erase("settingsVersion");
     reject(wrong);
     wrong=frame;
     wrong["room"]["seats"][0]["clientId"]="new host";

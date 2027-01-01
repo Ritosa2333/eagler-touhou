@@ -25,6 +25,7 @@ private:
     unsigned serial_,players_,seat_;
     bool spectator_;
     std::vector<std::string> roster_;
+    std::uint64_t settingsVersion_=0; // Legacy lobbies omit the revision.
     std::string vote_;
     bool countdown_=false;
     Ballot ballot_;
@@ -138,10 +139,16 @@ public:
                 if (user.is_object() && user.contains("clientId") && user.at("clientId")==client_) found=true;
             if (!found) return false;
         } else if (seat_>=players_ || players[seat_]!=client_) return false;
-        if (!roster_.empty() && players!=roster_) return false;
+        const auto revision=room.find("settingsVersion");
+        if (revision!=room.end() && (!revision->is_number_unsigned() || *revision==0)) return false;
+        const auto settings=revision==room.end()?0:revision->get<std::uint64_t>();
+        if (!roster_.empty() && (players!=roster_ || settings!=settingsVersion_)) return false;
         if (room.at("startSerial")==serial_) {
             if (current) *current=true;
-            if (roster_.empty()) roster_=std::move(players);
+            if (roster_.empty()) {
+                roster_=std::move(players);
+                settingsVersion_=settings;
+            }
             vote_.clear();
             countdown_=false;
             if (room.contains("restartVote")) {
