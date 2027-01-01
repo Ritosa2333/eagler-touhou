@@ -1728,6 +1728,84 @@ async function putLocalFiles(root, files) {
   } finally {db.close();}
 }
 
+test('actual BrowserLauncher: TH16 keeps the queued directory and owner across account changes', async () => {
+  enableCloudSessions();
+  const game = 'th16', name = 'scoreth16.dat', key = 'eagler-cloud-sync-v1:save:' + game;
+  const product = {id:game, game, multiplayer:false, files:[name], requiredFiles:[name], revision:0};
+  const uploads = [];
+  let unblock, listing;
+  const hold = new Promise(resolve => {unblock = resolve;});
+  api.setAccountRequest(async (path, {signal}, body) => {
+    if (path === 'v1/me/cloud-saves') {
+      listing = signal;
+      await hold;
+      return {products:[product], saves:[], pending:[], limits:{fileBytes:4194304,totalBytes:8388608,files:6}};
+    }
+    assert.equal(path, 'v1/me/cloud-saves/th16');
+    const owner = api.testAccountSession.getSnapshot().user?.username;
+    const file = body.get('files');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    uploads.push([owner, body.get('baseRevision'), file.name, ...bytes]);
+    return {product:game,revision:1,uploadedAt:'2026-11-05T00:00:00.000Z',
+      files:[{name,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')}],
+      statistics:{game,parserVersion:1,format:'test',complete:true,playtimeSeconds:null,
+        applicationTimeSeconds:null,playCount:1,clearCount:null,loadouts:[],progress:[],warnings:[]}};
+  });
+  const account = async username => {
+    api.setAccountSessionResult({user:{username,name:username}});
+    await React.act(async () => env.window.dispatchEvent(new env.window.StorageEvent('storage',{key:'account-session-changed'})));
+    await until(() => api.testAccountSession.getSnapshot().user?.username === username, 'login as ' + username);
+  };
+  const prior = globalThis.FormData;
+  globalThis.FormData = NativeFormData;
+  try {
+    const host = developmentAcquisitionHost([game]);
+    host.shared.testBuild = true;
+    const language = {id:'lang_zh-hans', title:'简体中文', pack:{url:'lang/zh.zip',bytes:2,runtimeVersion:'fixture',sha256:'a'.repeat(64),files:1}};
+    host.games[game].languages.push(language);
+    host.games[game].languageOptions.push(language);
+    const f = await mountBrowser({initial:'/en.html?game=th16&test',host,seedStorage(storage) {
+      storage.values.set(api.languagePreferenceStorageKey(game), 'ja');
+    }});
+    const session = api.getTestSession();
+    assert.equal(session.settings.getSnapshot().context.productId, game);
+    await until(() => session.cloudSync && api.testAccountSession.getSnapshot().status === 'member', 'cloud sync ready');
+    await React.act(async () => putLocalFiles('/savesth16', {['jp/'+name]:[22], ['chs/'+name]:[33]}));
+    const local = async selected => {
+      let file;
+      await React.act(async () => {[file] = await session.readLocalSaves(game, [name], selected);});
+      return [...new Uint8Array(await file.arrayBuffer())];
+    };
+    assert.deepEqual(await local(), [22]);
+    const journal = {owner:'alice',product:game,revision:0,language:'ja',runId:crypto.randomUUID(),fingerprint:'',verifiedBase:true};
+    f.storage.setItem(key,JSON.stringify(journal));
+    await React.act(async () => {session.settings.setLanguage('lang_zh-hans');});
+    assert.equal(session.settings.getSnapshot().language,'lang_zh-hans');
+    assert.deepEqual(await local(),[33]);
+    listing = undefined;
+    let first;
+    await React.act(async () => {first = session.cloudSync.flush();});
+    await until(() => listing, 'queued upload starts listing');
+    await account('bob');
+    assert.equal(listing.aborted, true);
+    unblock();
+    await first;
+    await React.act(async () => {await session.cloudSync.flush();});
+    assert.deepEqual(uploads, []);
+    assert.deepEqual(JSON.parse(f.storage.getItem(key)), journal);
+    await account('alice');
+    await React.act(async () => {await session.cloudSync.flush();});
+    await until(() => !session.cloudSync.hasLocalPending(game), 'original owner completes the queued upload');
+    await React.act(async () => {await session.cloudSync.flush();});
+    assert.deepEqual(uploads, [['alice','0',name,22]]);
+    assert.deepEqual(await local('ja'),[22]);
+    assert.deepEqual(await local(),[33]);
+    const saved = JSON.parse(f.storage.getItem(key));
+    assert.deepEqual([saved.owner,saved.language,saved.revision,saved.runId],['alice','ja',1,null]);
+  } finally {unblock(); globalThis.FormData = prior;}
+});
+
+
 for (const [product, entry] of [['th07','settings'], ['th07mp','settings'], ['th07','manager']]) {
   test(`actual BrowserLauncher: ${entry} downloads the original ${product} file without an installation`, async () => {
     const f = await mountBrowser({initial: '/en.html?game='+product, host: subsetHost(['th07'])});
