@@ -1,5 +1,6 @@
 #include "Content.hpp"
 #include "Host.hpp"
+#include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/presentation/FrameDeadline.hpp>
 #include <eagler/presentation/LauncherPresentation.hpp>
@@ -38,13 +39,31 @@ auto Own(T* handle) {
     return std::unique_ptr<T, decltype(Destroy)>(handle, Destroy);
 }
 
+// TH01–04 and the wait menu read the left stick with this dead zone.
+// Only a neutral check belongs here. Each title keeps its own action bits.
+bool PadHeld(SDL_Gamepad* pad) {
+    for (auto axis : {SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY}) {
+        const int value = SDL_GetGamepadAxis(pad, axis);
+        if (value < -16384 || value > 16384) return true;
+    }
+    for (auto button : {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+            SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+            SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST,
+            SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER})
+        if (SDL_GetGamepadButton(pad, button)) return true;
+    return false;
+}
+
 struct Devices {
+    eagler::input::LauncherGamepads pads{nullptr, nullptr};
     Input input;
     std::bitset<SDL_SCANCODE_COUNT> pressed;
     ~Devices() { for (auto* pad : input.pads) if (pad) SDL_CloseGamepad(pad); }
 
     void Handle(const SDL_Event& event) {
         if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
+            for (auto* pad : input.pads)
+                if (pad && SDL_GetGamepadID(pad) == event.gdevice.which) return;
             for (auto*& pad : input.pads) {
                 if (!pad) {
                     pad = SDL_OpenGamepad(event.gdevice.which);
@@ -68,6 +87,11 @@ struct Devices {
 
     Input Sample() {
         Input result = input;
+        for (unsigned i = 0; i < result.pads.size(); ++i) {
+            auto*& pad = result.pads[i];
+            if (pad && !pads.AcceptJoystick(SDL_GetGamepadID(pad), PadHeld(pad), true, i))
+                pad = nullptr;
+        }
         result.keys |= pressed;
         pressed.reset();
 #ifdef EAGLER_NATIVE_TOUCH
@@ -191,6 +215,7 @@ void Run(Game& game, const Options& options, Display display) {
     bool redraw = false, published = false, focused = true;
     double last = FrameTimeSeconds(), elapsed = 0;
     auto resume = [&] {
+        devices.pads.Close();
         devices.input.keys.reset();
         devices.pressed.reset();
         game.Cancel();
