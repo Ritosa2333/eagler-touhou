@@ -23,7 +23,7 @@ export function checkRuns(selected) {
     });
     for (const group of groups.values()) {
       const {game, variant} = group[0];
-      const mode = group.length === 1 ? variant : 'both';
+      const mode = group.every(target => target.variant === variant) ? variant : 'both';
       const label = gate.scope === 'launcher' ? gate.id : [gate.id, game, mode].join('-');
       const env = {
         EAGLER_PORT_CHECK_GAMES: JSON.stringify([...new Set(group.map(target => target.game))]),
@@ -36,7 +36,8 @@ export function checkRuns(selected) {
 }
 
 export function workspaceRuns(env = process.env) {
-  const sources = targets();
+  const sources = targets({variant: env.EAGLER_PORT_CHECK_VARIANT})
+    .filter(target => gates.some(gate => gate.scope !== 'launcher' && applies(gate, target)));
   const games = selectedPortGames([...new Set(sources.map(target => target.game))], env, 'shared workspace');
   return checkRuns(sources.filter(target => games.includes(target.game))).filter(({gate}) => gate.scope !== 'launcher');
 }

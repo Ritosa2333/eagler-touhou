@@ -11,6 +11,7 @@ import {tmpdir} from 'node:os';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {sharedCheckInvocation} from './check.mjs';
+import {checkRuns, workspaceRuns} from './shared-checks.mjs';
 import {missingTests} from '../../launcher/scripts/test-selected.mjs';
 
 const repoRoot=fileURLToPath(new URL('../../',import.meta.url));
@@ -160,6 +161,26 @@ test('single-game inspection is explicit and ordinary tests retain full coverage
     assert.throws(()=>selectedPortGames(['th06'],{EAGLER_PORT_CHECK_GAMES:value}));
   assert.throws(()=>targets({game:'th99'}));
   assert.throws(()=>targets({game:'th20',variant:'multiplayer'}));
+});
+
+test('workspace and shared checks keep the requested games and variants', () => {
+  const workspace = (games, mode) => workspaceRuns({
+    EAGLER_PORT_CHECK_GAMES: JSON.stringify(games), EAGLER_PORT_CHECK_VARIANT: mode,
+  });
+  const mp = workspace(['th075'], 'multiplayer');
+  assert.ok(mp.length);
+  assert.ok(mp.every(run => run.targets.every(target => target.game === 'th075' && target.variant === 'multiplayer')));
+  assert.throws(() => workspace(['thsss'], 'multiplayer'), /thsss/);
+  assert.throws(() => workspace(['th03', 'th075'], 'normal'), /th03/);
+  const normal = targets({variant: 'normal'}).filter(target => ['th06', 'th07'].includes(target.game));
+  const launcher = checkRuns(normal).filter(run => run.gate.scope === 'launcher');
+  assert.ok(launcher.length);
+  for (const {env} of launcher) {
+    assert.deepEqual(JSON.parse(env.EAGLER_PORT_CHECK_GAMES).sort(), ['th06', 'th07']);
+    assert.equal(env.EAGLER_PORT_CHECK_VARIANT, 'normal');
+  }
+  const shared = workspace(['th06'], 'both').find(run => run.gate.scope === 'directory');
+  assert.equal(shared.env.EAGLER_PORT_CHECK_VARIANT, 'both');
 });
 
 test('dependency pins and local edits invalidate evidence while clean checkout state stays portable',()=>{
