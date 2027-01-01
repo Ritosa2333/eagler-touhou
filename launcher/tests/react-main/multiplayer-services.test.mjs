@@ -1133,6 +1133,59 @@ test('input wait retries the original request until the matching receipt, even a
   f.service.dispose();
 });
 
+test('input wait keeps the deciding seat until its receipt even after all game sockets close', async () => {
+  const f = await waitingRoom();
+  f.setWait(true);
+  const result = f.service.confirmInputWaitExit();
+  f.decisions.resolve('confirm');
+  await flush();
+  const [request] = f.sent();
+  const lobby = {...f.room, phase:'lobby', abandonedBy:0};
+  f.socket.message({type:'state', room:lobby});
+  assert.equal(f.status(), 'sending');
+  f.setWait(false);
+  f.clock.tick(1000);
+  assert.deepEqual(f.sent(), [request, request]);
+  f.socket.message({type:'state', room:lobby});
+  f.clock.tick(9000);
+  assert.equal(await result, false);
+  assert.equal(f.status(), 'failed');
+  f.setWait(false);
+  const retry = f.service.confirmInputWaitExit();
+  f.decisions.resolve('confirm');
+  await flush();
+  const next = f.sent().at(-1);
+  assert.notEqual(next.id, request.id);
+  const accept = row => f.socket.message({...row, type:'run-abandon-result', ok:true, seat:0});
+  accept(request);
+  assert.equal(f.status(), 'sending');
+  accept(next);
+  assert.equal(await retry, true);
+  assert.equal(f.status(), undefined);
+  f.clock.tick(10_000);
+  assert.equal(f.sent().length, 11);
+  assert.deepEqual(f.returns, []);
+  f.service.dispose();
+});
+
+test('input wait cannot carry a terminal receipt into the next run', async () => {
+  const f = await waitingRoom();
+  f.setWait(true);
+  const result = f.service.confirmInputWaitExit();
+  f.decisions.resolve('confirm');
+  await flush();
+  const [request] = f.sent();
+  f.socket.message({type:'state', room:{...f.room, phase:'lobby', abandonedBy:0}});
+  assert.equal(f.status(), 'sending');
+  f.socket.message({type:'state', room:{...f.room, startSerial:8}});
+  f.socket.message({...request, type:'run-abandon-result', ok:true, seat:0});
+  assert.equal(await result, false);
+  f.clock.tick(12000);
+  assert.deepEqual(f.sent(), [request]);
+  assert.equal(f.status(), undefined);
+  f.service.dispose();
+});
+
 test('input wait retries a send that fails as the socket closes', async () => {
   const f = await waitingRoom();
   f.setWait(true);

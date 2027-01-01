@@ -35,9 +35,15 @@ export function createRoomInputWait(run: WaitingRun, ports: MultiplayerRoomPorts
     state = undefined;
     stop(false);
   }
+  function awaitingOwnReceipt() {
+    return first === run.seat && (state === 'sending' || state === 'failed');
+  }
+  // The last gameplay socket may close before Relay can deliver our receipt.
+  // Only this run's deciding seat can still be waiting in the terminal lobby.
+  const currentRun = () => run.live(awaitingOwnReceipt());
   function observe(serial: unknown, waiting: unknown) {
     const current = run.live();
-    if (ended || pending || !current || run.seat === null || current.launchSerial !== serial ||
+    if (ended || pending || awaitingOwnReceipt() || !current || run.seat === null || current.launchSerial !== serial ||
         typeof waiting !== 'boolean' || waiting === !!state) return;
     if (!waiting) stop(false);
     state = waiting ? 'waiting' : undefined;
@@ -52,12 +58,13 @@ export function createRoomInputWait(run: WaitingRun, ports: MultiplayerRoomPorts
     // The other players and viewers may have already lost the gameplay stream.
     first = seat;
     const current = run.live(true);
-    if (!current || seat === run.seat) return;
+    if (!current) return;
+    if (seat === run.seat) return awaitingOwnReceipt();
     close();
     ports.onTeamExit?.(current);
   }
   function receive(row: Record<string, unknown>) {
-    if (!pending || !run.live() || row.ok !== true || row.id !== pending.id ||
+    if (!pending || !currentRun() || row.ok !== true || row.id !== pending.id ||
         row.roomInstance !== run.roomInstance || row.serial !== run.serial || !originalSeat(row.seat) ||
         first !== undefined && row.seat !== first) return;
     ended = true;
@@ -66,7 +73,7 @@ export function createRoomInputWait(run: WaitingRun, ports: MultiplayerRoomPorts
     run.changed();
   }
   async function confirm() {
-    const current = run.live();
+    const current = currentRun();
     if (!current || dialog || pending || ended || run.seat === null) return false;
     const owner = new AbortController();
     dialog = owner;
@@ -79,7 +86,7 @@ export function createRoomInputWait(run: WaitingRun, ports: MultiplayerRoomPorts
     }, owner.signal);
     if (dialog !== owner) return false;
     dialog = undefined;
-    if (!yes || !state || ended || run.live() !== current) return false;
+    if (!yes || !state || ended || currentRun() !== current) return false;
     return new Promise<boolean>(resolve => {
       const id = crypto.getRandomValues(new Uint32Array(4)).join('-');
       pending = {id, resolve};
@@ -88,7 +95,7 @@ export function createRoomInputWait(run: WaitingRun, ports: MultiplayerRoomPorts
       let attempts = 0;
       function transmit() {
         if (pending?.id !== id) return;
-        if (run.live() !== current) {
+        if (currentRun() !== current) {
           close();
           run.changed();
           return;

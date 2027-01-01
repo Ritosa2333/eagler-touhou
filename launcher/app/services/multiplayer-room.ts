@@ -759,10 +759,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if (launching && !launching.current()) launching.controller.abort();
     if (queuedLaunch && !queuedLaunch.current()) queuedLaunch = null;
     if (previousSeat !== state.seat) clearInputWait();
-    // A viewer may reconnect after every player has already returned. Relay
-    // retains the deciding seat on this run's final lobby roster.
-    if (runAbandonSupported && (phase === 'running' || phase === 'lobby')) inputWait?.roster(source.abandonedBy);
-    if (phase === 'lobby') clearInputWait();
+    // Relay retains the deciding seat after the last gameplay socket closes.
+    // Notify late viewers, but let the original requester retry a lost receipt.
+    const awaitingReceipt = runAbandonSupported && (phase === 'running' || phase === 'lobby') &&
+      inputWait?.roster(source.abandonedBy);
+    if (phase === 'lobby' && !awaitingReceipt) clearInputWait();
     publish();
     if (state.preparation) reportProgress(state.preparation);
     else void prepareResources();

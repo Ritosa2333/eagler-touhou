@@ -13,7 +13,10 @@ export function RoomInputWait({room, state, onExit}: {
   const {t} = useLocale();
   const {runtime} = state;
   const {inputWait} = room;
-  if (!inputWait || room.room?.phase !== 'running' || room.seat === null || !state.playerOpen ||
+  // Relay can already be back in the lobby while this seat retries its
+  // decision. Only the original requester can retain that state.
+  const receipt = room.room?.phase === 'lobby' && (inputWait === 'sending' || inputWait === 'failed');
+  if (!inputWait || (room.room?.phase !== 'running' && !receipt) || room.seat === null || !state.playerOpen ||
       !runtime?.launched || runtime.runtimeVariant !== 'multiplayer' || runtime.spectator ||
       state.replayViewer || state.th09NetworkOverlayOpen) return null;
 

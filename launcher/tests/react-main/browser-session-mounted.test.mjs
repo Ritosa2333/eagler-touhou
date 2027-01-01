@@ -7071,8 +7071,8 @@ for (const [failure, locale] of [
  }finally{timers.restore();}
 });
 
-for (const game of ['th06', 'th07', 'th128', 'th01', 'th02', 'th03', 'th19'])
-test(`actual BrowserLauncher: ${game} input wait ends only this run after an explicit team decision`, async () => {
+for (const [game, earlyLobby] of [['th06'], ['th07'], ['th128'], ['th01'], ['th02'], ['th03'], ['th19'], ['th19', true]])
+test(`actual BrowserLauncher: ${game} input wait ends only this run after an explicit team decision${earlyLobby ? ' with early lobby' : ''}`, async () => {
   const mixed = ['th01', 'th02', 'th03'].includes(game);
   const product = game + 'mp', fixture = mountedRoomFixture(game, mixed || game === 'th128');
   const f = await mountSyncedRoom({initial:'/?game=' + product + '&mpRoom=1234', ...fixture,
@@ -7126,6 +7126,7 @@ test(`actual BrowserLauncher: ${game} input wait ends only this run after an exp
   const banner = () => env.document.querySelector('.room-input-wait');
   const abandon = () => engine.sent.filter(row => row.type === 'run-abandon');
   const commands = () => f.outbound.filter(m => m.command === 'return-room');
+  const lobby = {...state, room:{...room, phase:'lobby', seats:room.seats.map(s => ({...s, ready:false}))}};
   const before = commands().length;
   await notify(true);
   await notify(true, launch.launchSerial - 1);
@@ -7171,13 +7172,27 @@ test(`actual BrowserLauncher: ${game} input wait ends only this run after an exp
       await React.act(async () => engine.message({...state, room:{...room, abandonedBy:0}}));
       await notify(false, launch.launchSerial);
       await React.act(async () => f.native.emit('room-menu', {launchSerial:launch.launchSerial}));
+      if (earlyLobby) await React.act(async () => engine.message({...lobby, room:{...lobby.room, abandonedBy:0}}));
       assert.equal(service.getSnapshot().inputWait, 'sending');
+      assert.equal(banner()?.dataset.state, 'sending');
+      assert.equal(banner().querySelector('button').disabled, true);
       assert.equal(session.getRuntime().getCurrentRoomRun()?.launchSerial, launch.launchSerial);
       assert.equal(engine.sent.some(m => m.type === 'run-returned'), false);
       await until(() => abandon().length >= 2, 'retry after the engine presented its menu');
       assert.deepEqual(abandon()[1], message);
+      if (earlyLobby) {
+        await until(() => banner()?.dataset.state === 'failed', 'offer a retry after lost receipts', 15_000);
+        assert.equal(abandon().length, 10);
+        await click('.room-input-wait button');
+        await until(dialog, 'retry still requires an explicit team decision');
+        await click('#decisionConfirm');
+        await until(() => abandon().length > 10, 'send the new decision');
+        assert.notEqual(abandon()[10].id, message.id);
+        await React.act(async () => engine.message({...message, type:'run-abandon-result', ok:true, seat:0}));
+        assert.equal(banner()?.dataset.state, 'sending', 'the previous receipt cannot accept a new request');
+      }
     }
-    await React.act(async () => engine.message({...message, type:'run-abandon-result', ok:true, seat:0}));
+    await React.act(async () => engine.message({...abandon().at(-1), type:'run-abandon-result', ok:true, seat:0}));
   }
   if (mixed) {
     await until(() => f.pendingSync.length === 1, 'save before retiring the old game');
@@ -7189,6 +7204,9 @@ test(`actual BrowserLauncher: ${game} input wait ends only this run after an exp
       'retire the preview-only document after saving, then report the return');
     assert.equal(f.outbound.some(m => m.command === 'sync'), true);
     assert.deepEqual(engine.sent.filter(row => row.type === 'run-returned'), [{type:'run-returned', serial:2}]);
+  } else if (earlyLobby) {
+    await until(() => !session.getSnapshot().playerOpen, 'close the player after receiving the receipt in the lobby');
+    assert.equal(engine.sent.some(m => m.type === 'run-returned'), false);
   } else if (game === 'th19') {
     await until(() => engine.sent.some(m => m.type === 'run-returned'), 'report the already presented menu');
     assert.deepEqual(engine.sent.filter(m => m.type === 'run-returned'), [{type:'run-returned', serial:2}]);
@@ -7196,7 +7214,6 @@ test(`actual BrowserLauncher: ${game} input wait ends only this run after an exp
     await until(() => commands().length === before + 1, 'return to the original room');
     assert.equal(commands().at(-1).leaveRun, undefined, 'the team already ended this run');
   }
-  const lobby = {...state, room:{...room, phase:'lobby', seats:room.seats.map(s => ({...s, ready:false}))}};
   if (ownsSocket) {
     await until(() => engine.sent.some(m => m.type === 'prepare-room-handoff'), 'restore the lobby socket');
     await React.act(async () => {
@@ -7204,7 +7221,7 @@ test(`actual BrowserLauncher: ${game} input wait ends only this run after an exp
       const next = f.sockets.at(-1);
       next.open(); next.message(lobby); next.message(accept('lobby'));
     });
-  } else await React.act(async () => engine.message(lobby));
+  } else if (!earlyLobby) await React.act(async () => engine.message(lobby));
   await until(() => !session.getSnapshot().playerOpen && !banner(), 'restore lobby after a team decision');
   assert.equal(commands().length, before + (mixed || game === 'th19' ? 0 : 1));
   assert.equal(service.getSnapshot().seat, 0);
