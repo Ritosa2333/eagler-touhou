@@ -6,7 +6,20 @@
       "multiplayer": "ports/th128-mp",
       "patch": "native/world-coop.patch",
       "base": "5fd2c9187e33ec758aa3870e938d7e450e3a16f3",
-      "history": [],
+      "history": [
+        {
+          "kind": "manual",
+          "base": "3f6a236f767a9cf22b9d1ae80300957db6031baa",
+          "source": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "targetHead": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "paths": [
+            "ports/th128-mp/LICENSE",
+            "ports/th128/NOTICE.md",
+            "ports/th128-mp/README.md"
+          ],
+          "note": "单机和合作版移植代码采用 GPL-3.0-or-later。合作版打包时读取单机目录的 NOTICE.md。"
+        }
+      ],
       "watches": {
         "core": {
           "paths": [
@@ -553,6 +566,16 @@
             "ports/th05-mp/Game/Stage/Boss/BossStage4.cpp"
           ],
           "note": "同步舞的激光转向帧：80–143 帧每 4 帧尝试转向，其余每 8 帧；保留多人版 AimAngle。0–400 帧的转向条件与 ReC98 汇编一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "3f6a236f767a9cf22b9d1ae80300957db6031baa",
+          "source": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "targetHead": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "paths": [
+            "ports/th05-mp/README.md"
+          ],
+          "note": "两版保留 GPLv3 正文，分别在移植说明中更新版权年份。"
         }
       ]
     },
@@ -560,7 +583,20 @@
       "normal": "ports/th075",
       "multiplayer": "ports/th075-mp",
       "base": "9b9417f7bd88f13e11eacd4ea69fae4dd4b27884",
-      "history": [],
+      "history": [
+        {
+          "kind": "manual",
+          "base": "3f6a236f767a9cf22b9d1ae80300957db6031baa",
+          "source": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "targetHead": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "paths": [
+            "ports/th075-mp/LICENSE",
+            "ports/th075-mp/THIRD-PARTY-NOTICES.txt",
+            "ports/th075-mp/portable/LICENSE.eagler-common"
+          ],
+          "note": "两版更新 MIT 年份和共享库署名，启动器声明指向仓库的 GPL 正文。"
+        }
+      ],
       "watches": {
         "audio-output": {
           "paths": [
@@ -750,7 +786,7 @@
     "th08": {
       "normal": "ports/th08",
       "multiplayer": "ports/th08-mp",
-      "base": "2d74c6d5ad027baf15dc54308edc14877e7ac9f8",
+      "base": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
       "history": [
         {
           "kind": "manual",
@@ -877,6 +913,17 @@
             "ports/th08-mp/web/cpp/sdl/GameHost.cpp"
           ],
           "note": "同步二面关底二非的补丁顺序，两版四个难度和掉点开关均已验证。多人版沿用已有手柄映射、共享字体和联机构建依赖。"
+        },
+        {
+          "kind": "manual",
+          "base": "2d74c6d5ad027baf15dc54308edc14877e7ac9f8",
+          "source": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "targetHead": "76b3234e5e7f7e6688398ffd6c02fb971c8c0844",
+          "paths": [
+            "ports/th08-mp/LICENSE",
+            "ports/th08-mp/README.md"
+          ],
+          "note": "两版移植代码采用 GPL-3.0-or-later，构建说明按模式保留。"
         }
       ],
       "origin": {
@@ -940,6 +987,17 @@
             "ports/th10-mp/web/sdl-runtime/startup-branding.mjs"
           ],
           "note": "同步练习页面左右直接调整与公共启动署名；保留多人产品THPrac关闭和各作独立验收说明。真实ImGui导航与正式Web构建通过，隔离投影合并的完整多人内容树与已审阅源码一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "3f6a236f767a9cf22b9d1ae80300957db6031baa",
+          "source": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "targetHead": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "paths": [
+            "ports/th10-mp/LICENSE",
+            "ports/th10-mp/README.md"
+          ],
+          "note": "两版移植代码采用 GPL-3.0-or-later，分别保留普通版和多人版的构建说明。"
         }
       ],
       "origin": {
@@ -1118,6 +1176,18 @@
             "ports/th11-mp/web/sdl-runtime/startup-branding.mjs"
           ],
           "note": "同步练习页面左右直接调整与公共启动署名；保留多人产品THPrac关闭和各作独立验收说明。真实ImGui导航与正式Web构建通过，隔离投影合并的完整多人内容树与已审阅源码一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "3f6a236f767a9cf22b9d1ae80300957db6031baa",
+          "source": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "targetHead": "15c11a0e96a375cf55dfa1ef5d8b89b1a7757d1f",
+          "paths": [
+            "ports/th11-mp/LICENSE",
+            "ports/th11-mp/README.md",
+            "ports/th11-mp/THIRD-PARTY-NOTICES.txt"
+          ],
+          "note": "两版移植代码采用 GPL-3.0-or-later，启动器另列来源和许可。"
         }
       ],
       "origin": {
@@ -1262,6 +1332,17 @@
             "ports/th15-mp/web/sdl-runtime/startup-branding.mjs"
           ],
           "note": "同步练习页面左右直接调整与公共启动署名；保留多人产品THPrac关闭和各作独立验收说明。真实ImGui导航与正式Web构建通过，隔离投影合并的完整多人内容树与已审阅源码一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "3f6a236f767a9cf22b9d1ae80300957db6031baa",
+          "source": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "targetHead": "13338f016056462598dd99a7faac2f2505b201cf",
+          "paths": [
+            "ports/th15-mp/LICENSE",
+            "ports/th15-mp/portable/browser/LICENSE.eagler-common"
+          ],
+          "note": "两版同步 MIT 年份和共享库署名。"
         }
       ],
       "origin": {
@@ -2084,6 +2165,16 @@
             "ports/th12-mp/ADAPTATION.md"
           ],
           "note": "普通版生成的ADAPTATION记录为9/10，失败来自上游hsob工作区配置；多人版9/9，保留其独立适配表。共同代码已完成来源历史合并，本次验证元数据按模式分别维护。"
+        },
+        {
+          "kind": "manual",
+          "base": "3f6a236f767a9cf22b9d1ae80300957db6031baa",
+          "source": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "targetHead": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "paths": [
+            "ports/th12-mp/LICENSE"
+          ],
+          "note": "两版同步 MIT 版权年份。SDL 移植所附上游许可仍对应原始版本。"
         }
       ],
       "watches": {
@@ -3897,6 +3988,17 @@
             "ports/th13-mp/web/sdl-runtime/shell.mjs"
           ],
           "note": "多人版沿用同一 OGG 分片布局与启动前组装，兼容旧版整份音乐资源。"
+        },
+        {
+          "kind": "manual",
+          "base": "3f6a236f767a9cf22b9d1ae80300957db6031baa",
+          "source": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "targetHead": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "paths": [
+            "ports/th13-mp/LICENSE",
+            "ports/th13-mp/NOTICE.md"
+          ],
+          "note": "两版同步 MIT 版权年份和共享组件署名，第三方库沿用各自许可。"
         }
       ],
       "watches": {
@@ -4490,6 +4592,18 @@
             "ports/th17-mp/web/cpp/game/StageVisibility.hpp"
           ],
           "note": "普通版和多人版同步预计算场景裁剪点并按实际相机状态复用裁剪结果。多人版另外重写批量消弹和回滚快照，并在压测包记录实际画面提交时刻。已合并普通版投影并保留双父链写回。"
+        },
+        {
+          "kind": "manual",
+          "base": "3f6a236f767a9cf22b9d1ae80300957db6031baa",
+          "source": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "targetHead": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "paths": [
+            "ports/th17-mp/LICENSE",
+            "ports/th17-mp/README.md",
+            "ports/th17-mp/THIRD-PARTY-NOTICES.txt"
+          ],
+          "note": "两版移植代码采用 GPL-3.0-or-later，启动器和原作素材单列归属。"
         }
       ],
       "watches": {
@@ -4559,13 +4673,25 @@
             "ports/th14-mp/runtimes/th12/th12_web/cpp/game/SceneCompositor.hpp"
           ],
           "note": "同步原生判定点常显修复，玩家仅显示自己的判定点，观战和录像显示所有在场自机。"
+        },
+        {
+          "kind": "manual",
+          "base": "3f6a236f767a9cf22b9d1ae80300957db6031baa",
+          "source": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "targetHead": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "paths": [
+            "ports/th14-mp/LICENSE",
+            "ports/th14-mp/README.md",
+            "ports/th14-mp/runtimes/th12/portable/package-architecture.mjs"
+          ],
+          "note": "两版移植代码采用 GPL-3.0-or-later，预览打包脚本输出相同的启动器署名。"
         }
       ]
     },
     "th16": {
       "normal": "ports/th16",
       "multiplayer": "ports/th16-mp",
-      "base": "6bc7e4c8a73c933cb088df829259c82c5a8ea7ad",
+      "base": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
       "history": [
         {
           "kind": "manual",
@@ -4588,6 +4714,17 @@
             "ports/th16-mp/web/cpp/sdl/GraphicsDevice.hpp"
           ],
           "note": "静态纹理在上传后释放解码像素，文字和翻页手册保留像素。多人录像定位需清空音频流，沿用多人版音频设备及构建依赖。"
+        },
+        {
+          "kind": "manual",
+          "base": "6bc7e4c8a73c933cb088df829259c82c5a8ea7ad",
+          "source": "eb64bc009a617beabcdcfb3974867c97b4ffd753",
+          "targetHead": "a7ff1d698c326a7e36319a88c6e41ae0ba3556be",
+          "paths": [
+            "ports/th16-mp/LICENSE",
+            "ports/th16-mp/README.md"
+          ],
+          "note": "两版移植代码采用 GPL-3.0-or-later。多人版保留房间设置和合作测试说明。"
         }
       ]
     }
