@@ -89,6 +89,7 @@ void NetplayRuntime::Clear() {
     digest_filter_.Clear();
     transport_.Close();
     configured_ = false;
+    pending_room_handoff_ = false;
     local_simulation_ = false;
     next_capture_ = 0;
     timeline_ = {};
@@ -115,13 +116,32 @@ void NetplayRuntime::Clear() {
     spectator_frames_.clear();
 }
 
+bool NetplayRuntime::PrepareRoomWaiting(std::uint64_t session_id) {
+    if (!configured_ || local_simulation_ || spectator_ || setup_.session_id != session_id || channel_.Active())
+        return false;
+    pending_room_handoff_ = true;
+    return true;
+}
+
+bool NetplayRuntime::EnableRoomWaiting(std::uint64_t session_id) {
+    return pending_room_handoff_ && !local_simulation_ && !spectator_ && channel_.EnableRoomWaiting(core_, session_id);
+}
+
 bool NetplayRuntime::Connect(const char* relay_url) {
     if (!configured_ || !relay_url || !*relay_url) {
         error_ = "connect before configure";
         return false;
     }
-    if (!transport_.Connect(relay_url, std::uint8_t(setup_.local_player),
-                           std::uint8_t(setup_.player_count), true)) {
+    const auto seat = std::uint8_t(setup_.local_player), count = std::uint8_t(setup_.player_count);
+#ifdef TH13_NATIVE_ROOM
+    // A direct setup file has no room host or local abandon controls.
+    auto room = Netplay::TransportConfig::Profile.room;
+    room.waitOnInputLoss = pending_room_handoff_;
+    const bool connected = transport_.Connect(relay_url, seat, count, true, room);
+#else
+    const bool connected = transport_.Connect(relay_url, seat, count, true);
+#endif
+    if (!connected) {
         error_ = "transport connect failed";
         return false;
     }
@@ -333,6 +353,7 @@ bool NetplayRuntime::Pump(bool world_ready, std::uint64_t now_ms, bool expects_i
     if (!channel_.Active() && transport_.IsOpen()) {
         Netplay::SessionChannelConfig policy;
         policy.inputResendMs = 16;
+        policy.pendingRoomHandoff = pending_room_handoff_;
         if (!channel_.BeginSession(gate_.Config(), now_ms, policy)) {
             error_ = channel_.ErrorText();
             return false;
