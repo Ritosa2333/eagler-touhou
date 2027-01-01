@@ -5825,11 +5825,10 @@ for (const action of ['leave', 'back']) test('a waiting site update cannot reope
   assert.equal(new URL(reloads[0]).searchParams.has('j'), false);
 });
 
-for (const destination of ['lobby', 'new game']) test('TH10 finishes a delayed room return after a failed restart (' + destination + ')', async () => {
-  const fixture = mountedRoomFixture('th10', true);
-  const f = await mountSyncedRoom({initial: '/en.html?game=th10mp&mpRoom=1234', ...fixture, nativeRoomPreview: true,
+async function startRoomForRestart(game, fixture, nativeRoomPreview) {
+  const f = await mountSyncedRoom({initial: '/en.html?game=' + game + 'mp&mpRoom=1234', ...fixture, nativeRoomPreview,
     seedStorage(storage) {
-      storage.values.set(api.gamePreferenceStorageKey('th10mp'), JSON.stringify({music: 'none', options: {thpracEnabled: false}}));
+      storage.values.set(api.gamePreferenceStorageKey(game + 'mp'), JSON.stringify({music: 'none', options: {thpracEnabled: false}}));
     }});
   const session = api.getTestSession(), service = session.room.service;
   const socket = f.sockets[0], clientId = new URL(socket.url).searchParams.get('lobby');
@@ -5841,9 +5840,38 @@ for (const destination of ['lobby', 'new game']) test('TH10 finishes a delayed r
   await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().launched, 'music');
   if (node('#decisionDialog').open) await click('#decisionConfirm');
   await until(() => session.getRuntime().getSnapshot().launched, 'first game launched');
-  const {firstFrame} = connectRoomRuntime(f.native, 'th10', fixture, 'player');
+  const {firstFrame} = connectRoomRuntime(f.native, game, fixture, 'player');
   await React.act(async () => f.native.emit('first-frame', firstFrame));
   await until(() => !service.getSnapshot().launchBusy, 'first game connected');
+  return {f, session, service, socket, room, firstFrame};
+}
+
+for (const game of ['th06', 'th10']) test(game + ' checks local files before consenting to an unversioned cold restart', async () => {
+  const {f, session, socket, room} = await startRoomForRestart(game, mountedRoomFixture(game), 'preview-only');
+  const runtime = session.getRuntime(), epoch = runtime.getSnapshot().epoch;
+  assert.equal(runtime.getSnapshot().codeGeneration, null);
+  assert.equal(runtime.getSnapshot().roomReturnSupported, false);
+  async function vote(accept) {
+    const id = crypto.randomUUID(), requests = f.fetches.length;
+    const restartVote = {id, status: 'voting', accepted: [], remainingMs: 20_000};
+    await React.act(async () => socket.message({type: 'state', roomDirectory: {version: 1, restartVote: true},
+      room: {...room, restartAvailable: true, restartVote}}));
+    await click('.room-restart-vote-actions button:last-of-type');
+    const replies = () => socket.sent.filter(m => m.type === 'restart-vote' && m.id === id);
+    await until(() => replies().length, 'restart vote checked');
+    assert.deepEqual(replies(), [{type: 'restart-vote', serial: 1, id, accept}]);
+    assert.equal(f.fetches.length, requests);
+  }
+  await vote(true);
+  const file = importPackageFile(game, 'original', Uint8Array.of(4, 5, 6), 'sha256-' + 'd'.repeat(64));
+  await React.act(async () => {await session.acquisition.importPackage({game, file});});
+  await vote(false);
+  assert.equal(runtime.getSnapshot().epoch, epoch);
+  assert.equal(runtime.getSnapshot().launched, true);
+});
+
+for (const destination of ['lobby', 'new game']) test('TH10 finishes a delayed room return after a failed restart (' + destination + ')', async () => {
+  const {f, session, service, socket, room, firstFrame} = await startRoomForRestart('th10', mountedRoomFixture('th10', true), true);
   const epoch = session.getRuntime().getSnapshot().epoch;
   assert.equal(f.fullscreen, node('#player'));
   f.syncMode = 'hold';

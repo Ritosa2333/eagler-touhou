@@ -1873,18 +1873,22 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   async function confirmRestart(id: string, serial: number, seat: number) {
     const answer = (accept: boolean) => send({type: 'restart-vote', serial, id, accept});
     const generation = room?.runtimeGeneration;
-    if (!generation && !preparedRuntimeGeneration) return answer(true);
-    const runtime = ports.runtime?.(), loaded = runtime?.getSnapshot();
-    if (!generation || generation !== preparedRuntimeGeneration || !product || !loaded?.launched ||
-        loaded.epoch == null || loaded.game !== gameIdForProduct(product) || loaded.runtimeVariant !== 'multiplayer' ||
-        loaded.codeGeneration !== generation || loaded.spectator) {
+    const runtime = ports.runtime?.(), loaded = runtime?.getSnapshot(), runtimeEpoch = loaded?.epoch;
+    const ownsGame = (active: typeof loaded) => {
+      // A room adapter without runtime details can only check an unversioned reload.
+      if (!ports.runtime) return !generation && ports.isLaunched();
+      return !!product && runtimeEpoch != null && active?.epoch === runtimeEpoch && active.launched && !active.spectator &&
+        active.game === gameIdForProduct(product) && active.runtimeVariant === 'multiplayer' &&
+        active.codeGeneration === (generation ?? null);
+    };
+    if (!product || generation !== preparedRuntimeGeneration || !ownsGame(loaded)) {
       if (answer(false)) ports.notify(ports.translate('multiplayer.runtimeVersionMismatch'));
       return;
     }
     // A retained game can run its loaded program even if the site no longer
     // offers it. Older programs need to prove they can reload it before voting.
-    if (loaded.roomReturnSupported) return answer(ports.canReuseRuntime?.() !== false);
-    const connection = socket, instance = room?.roomInstance, member = ports.memberId(), runtimeEpoch = loaded.epoch;
+    if (loaded?.roomReturnSupported) return answer(ports.canReuseRuntime?.() !== false);
+    const connection = socket, instance = room?.roomInstance, member = ports.memberId();
     const current = () => {
       const active = runtime?.getSnapshot(), vote = room?.restartVote;
       return socket === connection && state.connected && room?.synced === true && room.roomInstance === instance &&
@@ -1892,8 +1896,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         activeRun() === serial && room.restartAvailable === true && vote?.id === id &&
         vote.status === 'voting' && !vote.accepted.includes(seat) && (room.restartVoteDeadline ?? 0) > Date.now() &&
         room.runtimeGeneration === generation && preparedRuntimeGeneration === generation &&
-        ports.runtime?.() === runtime && active?.epoch === runtimeEpoch && active.launched && !active.spectator &&
-        active.codeGeneration === generation;
+        ports.runtime?.() === runtime && ownsGame(active);
     };
     if (!current() || programCheck?.id === id && programCheck.current()) return;
     cancelProgramCheck();
