@@ -5986,7 +5986,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "39aef764e283dd148a52bf6bd741dec87263849d",
+      "base": "85a8cdd4e4a010a74947132ca1db82f19c996fc0",
       "history": [
         {
           "kind": "manual",
@@ -8302,6 +8302,17 @@
             "ports/th13-mp/portable/build.mjs"
           ],
           "note": "同步手柄入口的内嵌实现，联机版按其编译单元追踪协作规则和回放工作区，保留房间与观战编译入口。"
+        },
+        {
+          "kind": "manual",
+          "base": "39aef764e283dd148a52bf6bd741dec87263849d",
+          "source": "85a8cdd4e4a010a74947132ca1db82f19c996fc0",
+          "targetHead": "5d1e0637c13ec0ecf5711430f44b6796f85d45a6",
+          "paths": [
+            "ports/th13-mp/web/cpp/sdl/BrowserRuntime.cpp",
+            "ports/th13-mp/web/sdl-runtime/shell.mjs"
+          ],
+          "note": "多人网页与普通版沿用 BrowserFocus 窗口复焦判定，失焦当下清键，保留重新激活后的首次输入。原生窗口沿用 SDL 清键。房间、观战和录像入口不变。"
         }
       ],
       "watches": {
