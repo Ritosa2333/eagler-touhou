@@ -1420,7 +1420,9 @@ for (const intact of [true,false]) test(`actual BrowserLauncher: cloud restore d
       assert.equal(commands.filter(m=>m.command==='sync').length,1,'closing must not sync unverified bytes again');
       assert.equal(node('#toastText').textContent,api.translate(session.getSnapshot().locale,expected));
       await until(()=>env.document.querySelector('.cloud-save-recovery button[data-original]'),'recovery offers the pre-write files');
-      assert.match(node('.cloud-save-recovery').textContent,/关闭.*页面.*前/);
+      const description=node('.cloud-save-recovery').getAttribute('aria-describedby');
+      assert.equal(env.document.getElementById(description)?.textContent,
+        api.translate(session.getSnapshot().locale,'cloudSave.saveBeforeClosing'));
       await click('.cloud-save-recovery button[data-original]');
       await until(()=>f.downloads.length===1,'download requested');
       assert.equal(f.downloads[0].name,'th06-original-1.zip');
