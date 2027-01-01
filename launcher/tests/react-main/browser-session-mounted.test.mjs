@@ -5648,7 +5648,7 @@ test('opening Replay in a prepared room pauses its iframe owner and closing resu
 
 test('room settings reload overlay is viewport-scoped and requires an explicit reload or restore', async () => {
   const host = subsetHost(['th06']); host.shared.netplayRelay = 'wss://relay.invalid/socket';
-  const f = await mountSyncedRoom({initial: '/?game=th06mp&mpRoom=1234', host, seedPackages: ['th06']});
+  const f = await mountSyncedRoom({initial: '/en.html?game=th06mp&mpRoom=1234', host, seedPackages: ['th06']});
   const session = api.getTestSession();
   await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'room resources already prepared');
   const saved = session.settings.getSnapshot();
