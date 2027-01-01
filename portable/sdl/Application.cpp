@@ -444,7 +444,11 @@ extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
     auto& app=*static_cast<Application*>(state);
 #ifndef __EMSCRIPTEN__
     if(!eagler::input::IsGameWindowEvent(*event))return SDL_APP_CONTINUE;
-    eagler::input::Keyboard().Handle(*event);
+    // Only main Return toggles fullscreen here. Track both releases before
+    // latching gameplay taps so the chord also stays out of room chat.
+    auto& keyboard=eagler::input::Keyboard();
+    const bool keypad=(event->type==SDL_EVENT_KEY_DOWN||event->type==SDL_EVENT_KEY_UP)&&event->key.key==SDLK_KP_ENTER;
+    if(keypad||!keyboard.FullscreenShortcut(*event))keyboard.Handle(*event);
     eagler::input::Gamepads().Handle(*event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
