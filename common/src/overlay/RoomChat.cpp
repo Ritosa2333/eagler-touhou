@@ -603,6 +603,11 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height, bool sh
     else overlay.Draw([] { Draw(false); },PrepareNavigation);
 }
 
+std::optional<bool> RoomHudReady() {
+    if (!host.Current()) return std::nullopt;
+    return ready;
+}
+
 bool RoomMenuOpen() {
     if (waitPanel.Asking()) return true;
 #ifndef __EMSCRIPTEN__

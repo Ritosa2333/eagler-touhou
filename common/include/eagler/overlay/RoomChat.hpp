@@ -4,6 +4,7 @@
 #include <SDL3/SDL_video.h>
 #include <eagler/overlay/ConnectionStatus.hpp>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace Netplay { class NativeRoomTransport; }
@@ -37,6 +38,9 @@ void DetachRoomChat();
 void DrawRoomHud(SDL_Window* window, int x, int y, int width, int height);
 // Touch settings can cover the warning. Continue drawing the rest of the HUD.
 void DrawRoomHud(SDL_Window* window, int x, int y, int width, int height, bool showReplayWarning);
+// No result until the first visible draw on the current window and GL context.
+// A failed initialization cannot offer an interactive wait on that context.
+std::optional<bool> RoomHudReady();
 bool HandleRoomChatEvent(const SDL_Event& event);
 bool RoomAbandonPromptOpen();
 #ifdef EAGLER_WEB_ROOM_HUD

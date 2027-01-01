@@ -318,6 +318,12 @@ void restartVote(const char* font) {
 
 void roomRecreation(const char* font) {
     using namespace eagler::overlay;
+    check(!RoomHudReady().has_value(),"detached HUD reported ready");
+    AttachRoomChat({},"missing-room-font.otf",RoomChatLayout::Versus);
+    SetWaitingForPeer(true);
+    DrawRoomHud(window,160,30,640,480);
+    check(RoomHudReady()==false,"a missing font offered an interactive wait");
+    DetachRoomChat();
     unsigned sent=0;
     int abandonRequests=0;
     std::optional<bool> reply;
@@ -351,7 +357,9 @@ void roomRecreation(const char* font) {
         return HandleRoomChatEvent(event);
     };
     const auto old=SDL_GetWindowID(window);
+    check(!RoomHudReady().has_value(),"new HUD inherited the old initialization result");
     DrawRoomHud(window,160,30,640,480);
+    check(RoomHudReady()==true,"valid room HUD unavailable");
     SetRoomMatchStats(MatchStats{});
     SetRoomPeerLink(1,{"direct",1},0);
     constexpr RoomMenuBindings menu{1,2,4,8,16,32};
