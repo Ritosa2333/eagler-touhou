@@ -10758,7 +10758,7 @@
     "th19": {
       "normal": "ports/th19",
       "multiplayer": "ports/th19-mp",
-      "base": "39eda28d07f2a61490d05b340a44f6016a58e5d7",
+      "base": "030c8c098068bdac428880f2d22d837fbb6b3efa",
       "history": [
         {
           "kind": "manual",
@@ -10858,6 +10858,25 @@
             "ports/th19-mp/web/sdl-runtime/shell.mjs"
           ],
           "note": "多人适配目录引用普通版 portable/sdl/Runtime.cmake 和联机 BattleInputs。保留适配目录独立来源，Windows 头文件和交换回执由共享 SDL 入口提供。"
+        },
+        {
+          "kind": "manual",
+          "base": "39eda28d07f2a61490d05b340a44f6016a58e5d7",
+          "source": "030c8c098068bdac428880f2d22d837fbb6b3efa",
+          "targetHead": "2c752d11bf8a75df713a4f02e4b425afae4a71a1",
+          "paths": [
+            "ports/th19-mp/multiplayer/Versus.hpp",
+            "ports/th19-mp/portable/sdl/NativeHost.cpp",
+            "ports/th19-mp/portable/sdl/NativeHost.hpp",
+            "ports/th19-mp/portable/sdl/Renderer.cpp",
+            "ports/th19-mp/portable/sdl/Renderer.hpp",
+            "ports/th19-mp/scripts/build-runtime.mjs",
+            "ports/th19-mp/web/cpp/sdl/Application.cpp",
+            "ports/th19-mp/web/sdl-runtime/netplay.mjs",
+            "ports/th19-mp/web/sdl-runtime/peer-socket.mjs",
+            "ports/th19-mp/web/sdl-runtime/shell.mjs"
+          ],
+          "note": "两侧共用普通目录的 SDL 宿主、窗口交换和 Versus 接口。Web 双人从现有构建入口取得首帧、房间标题、等待与离场判定。多人原生目录通过 Runtime.cmake 引用共享实现，保留自身的席位、观战、对战、录像及离场处理，不复制普通目录。"
         }
       ]
     }
