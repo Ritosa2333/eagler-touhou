@@ -1,5 +1,5 @@
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders} from '../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders} from '../../../tools/build/runtime-inputs.mjs';
 import {spawn} from 'node:child_process';
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync,statSync} from 'node:fs';
 import {resolve,dirname,relative} from 'node:path';
@@ -56,16 +56,22 @@ const headers=sdlRuntimeHeaders(commonInclude,[
 ]);
 const hash=createHash('sha256');for(const path of headers)hash.update(path).update(observed(path));
 const flags=[...common,...(thcrap?['-DTH_ENABLE_THCRAP=1']:[]),'-std=c++17','-fno-exceptions','-fno-rtti'],prefix=JSON.stringify([flags,hash.digest('hex')]);
-await printRuntimeInputs({workspace,root,sources:[...sources,renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],headers:[catalog,...headers],flags});
+const soft=resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c');
+const units=[...sources,renderer,soft];
+const embedded=embeddedInputs(units,root,observed,commonInclude,[
+  'eagler/presentation/Extrapolation.hpp','eagler/presentation/SdlGameViewport.hpp',
+  'eagler/replay/Workspace.hpp','eagler/text/Cp932Table.hpp',
+]);
+await printRuntimeInputs({workspace,root,sources:units,headers:[catalog,...headers,...embedded.files],flags});
 const objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
 const overlay=diagnostic?.prepare(out,observed)??[];
-async function compile(source,c=false){const object=sourceObjectPath(objects,workspace,source),key=createHash('sha256').update(prefix).update(observed(source)).digest('hex');if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;
+async function compile(source,c=false){const object=sourceObjectPath(objects,workspace,source),key=createHash('sha256').update(prefix).update(embedded.key(source)).update(observed(source)).digest('hex');if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;
  await run([...(c?[...common,'-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5']:flags),...overlay,'-c',source,'-o',object]);writeFileSync(object+'.key',key);return object;
 }
 console.log('Build '+game+' C++ / SDL3 / Emscripten'+(game==='th08'?' / TH_ENABLE_THCRAP='+(thcrap?'ON':'OFF'):''));
 // Populate SDL's port cache once before parallel translation units use it.
 const rendererObject=await compile(renderer);
-const soft=resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c'),softObject=await compile(soft,true);
+const softObject=await compile(soft,true);
 const outputs=new Array(sources.length);let next=0,done=0;
 const buildJobs=Math.max(1,Math.min(16,Number.parseInt(process.env.TH_BUILD_JOBS||'4',10)||4));
 await Promise.all(Array.from({length:buildJobs},async()=>{while(next<sources.length){const i=next++;outputs[i]=await compile(resolve(root,sources[i]));if(++done%40===0)console.log(done+'/'+sources.length+' translation units');}}));
@@ -75,7 +81,7 @@ const hostImports=[];
 const library=resolve(out,'browser-services.js');writeFileSync(library,'addToLibrary({\n'+hostImports.map(i=>`${JSON.stringify(i.name)}: function() { return Module['services'][${JSON.stringify(i.module)}][${JSON.stringify(i.name)}].apply(null, arguments); }`).join(',\n')+'\n});\n');
 await run([...flags,'--emit-symbol-map','--js-library',library,'-sDEFAULT_TO_CXX=1','--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,worker','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=67108864','-sMAXIMUM_MEMORY=1073741824','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_RUNTIME_METHODS=FS,IDBFS','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0','-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2','-sGL_SUPPORT_AUTOMATIC_ENABLE_EXTENSIONS=0',...outputs,rendererObject,softObject,'-o',output]);
 const wasm=readFileSync(resolve(out,program.wasm)),module=new WebAssembly.Module(wasm),sha=x=>createHash('sha256').update(x).digest('hex');
-const sourceFiles=[catalog,...sources.map(p=>resolve(root,p)),...headers,renderer,soft,resolve(workspace,'portable',game+'-services.json'),...(game==='th08'?[resolve(root,'cpp/game/THPRAC-LICENSE.txt')]:[]),fileURLToPath(import.meta.url),fileURLToPath(new URL('../../../tools/build/source-object.mjs',import.meta.url))].sort();
+const sourceFiles=[catalog,...units.map(p=>resolve(root,p)),...headers,...embedded.files,resolve(workspace,'portable',game+'-services.json'),...(game==='th08'?[resolve(root,'cpp/game/THPRAC-LICENSE.txt')]:[]),fileURLToPath(import.meta.url),fileURLToPath(new URL('../../../tools/build/source-object.mjs',import.meta.url))].sort();
 const inventory=Object.fromEntries(sourceFiles.map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(readFileSync(p))]));
 for(const [path,expected] of capturedInputs)if(sha(readFileSync(path))!==expected)throw Error('Source changed during compilation; do not publish this mixed build. Rebuild: '+path);
 const sdkMetadata=resolve(sdk,'touhou-sdk.json');
