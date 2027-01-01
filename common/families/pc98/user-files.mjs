@@ -91,6 +91,9 @@ export function createUserFiles({root, replayRoot = root, saves, replayExtension
     // A refresh reads both mounts. A write to the first one can finish before
     // the second cursor and would be lost from the map when refresh publishes.
     let pending = Promise.resolve();
+    // Engines can submit scores without awaiting the write. Keep failures local
+    // to this mount and file until a successful replacement or removal.
+    const unsaved = new Map();
     let stale = false;
     function enqueue(operation) {
       const task = pending.then(operation);
@@ -106,19 +109,21 @@ export function createUserFiles({root, replayRoot = root, saves, replayExtension
       for (const entries of results) for (const [path, bytes] of entries) memory.set(path, bytes);
       stale = false;
     }
-    async function update(name, bytes, exclusive = false) {
+    async function update(name, bytes, {exclusive = false, fromCommand = false} = {}) {
       const path = userPath(name);
       const separate = split && replayPath(path);
       const target = separate ? replays : db;
       const key = target.name + '/' + (separate ? path.slice(replayPrefix.length) : path);
       try { await mutate(target, key, bytes, exclusive); }
       catch (error) {
+        if (!fromCommand && !exclusive && bytes && saves.includes(path)) unsaved.set(path, {error, bytes});
         if (!exclusive || error?.name !== 'ConstraintError') throw error;
         // Another writer may have taken an unlisted name. The next import
         // plans its destinations from list, even when the viewer stays open.
         stale = true;
         throw Error('录像文件已存在');
       }
+      unsaved.delete(path);
       if (bytes === null) memory.delete(path);
       else memory.set(path, bytes);
     }
@@ -129,21 +134,45 @@ export function createUserFiles({root, replayRoot = root, saves, replayExtension
     return {
       userPath, memory, multiplayer,
       refresh: () => enqueue(refresh),
+      async sync(requested) {
+        // Only a later launcher request may retry a reported engine save.
+        // A newer write or removal in the queue always takes precedence.
+        if (requested) for (const [path, failure] of unsaved) {
+          if (failure.reported) enqueue(() => {
+            if (unsaved.get(path) === failure) return update(path, failure.bytes);
+          });
+        }
+        // The worker can confirm another score while a previous transaction
+        // is blocked. Concurrent syncs observe the queue, never each other.
+        let tail;
+        do {
+          tail = pending;
+          await tail;
+        } while (tail !== pending);
+        if (requested) for (const failure of unsaved.values()) failure.reported = true;
+        if (unsaved.size) throw unsaved.values().next().value.error;
+      },
       list: () => enqueue(async () => {
         if (stale) await refresh();
         return [...memory].map(([path, bytes]) => ({path, size:bytes.byteLength}));
       }),
       close: () => pending.then(close),
-      async write(name, value, {exclusive = false} = {}) {
-        const bytes = new Uint8Array(value);
-        if (!bytes.length || bytes.length > maxBytes) throw Error('用户文件大小无效');
-        await enqueue(() => update(name, bytes, exclusive));
+      write(name, value, options = {}) {
+        try {
+          const {exclusive, fromCommand} = options;
+          const bytes = new Uint8Array(value);
+          if (!bytes.length || bytes.length > maxBytes) throw Error('用户文件大小无效');
+          return enqueue(() => update(name, bytes, {exclusive, fromCommand}));
+        } catch (error) { return Promise.reject(error); }
       },
       remove: name => enqueue(() => update(name, null)),
     };
   }
   async function manageFiles(store, message, canWrite) {
-    if (message.command === 'sync') return {};
+    if (message.command === 'sync') {
+      await store.sync(typeof message.request === 'string');
+      return {};
+    }
     if (message.command === 'list') return {files:await store.list()};
     const path = store.userPath(message.path);
     if (message.command === 'read') {
@@ -163,7 +192,7 @@ export function createUserFiles({root, replayRoot = root, saves, replayExtension
       if (!validateReplay) throw Error('未启用录像导入');
       await validateReplay(bytes, store.multiplayer);
     }
-    await store.write(path, bytes, {exclusive:replayPath(path)});
+    await store.write(path, bytes, {exclusive:replayPath(path), fromCommand:true});
     return {};
   }
   function canWriteInViewer(path, options) {

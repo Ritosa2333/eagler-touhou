@@ -207,10 +207,32 @@ test('TH03 replay imports reject stale duplicate names and preserve the worker r
   assert.deepEqual(Array.from(store.memory.get('replay/new.TH03R')), bytes);
 });
 
+test('a PC-98 room waits for its own pending score writes before acknowledging sync', async t => {
+  globalThis.indexedDB = new IDBFactory();
+  t.after(() => {delete globalThis.indexedDB;});
+  const {openUserFiles, manageFiles} = await import('../../ports/th01/web/managed-storage.mjs');
+  const room = await openUserFiles({multiplayer:true});
+  const solo = await openUserFiles();
+  t.after(() => Promise.all([room.close(), solo.close()]));
+  await solo.write('scores.dat', [7]);
+  await room.write('scores.dat', [8]);
+  // The network worker publishes confirmed scores without waiting for each transaction.
+  void room.write('scores.dat', [21]);
+  const exits = [manageFiles(room, {command:'sync'}), manageFiles(room, {command:'sync'})];
+  void room.write('scores.dat', [22]);
+  assert.deepEqual(await Promise.all(exits), [{}, {}]);
+  assert.deepEqual([...room.memory.get('scores.dat')], [22]);
+  const next = await openUserFiles({multiplayer:true});
+  t.after(() => next.close());
+  assert.deepEqual([...next.memory.get('scores.dat')], [22]);
+  await solo.refresh();
+  assert.deepEqual([...solo.memory.get('scores.dat')], [7]);
+});
+
 test('the file cache follows overlapping refresh and save transactions and recovers after abort', async t => {
   globalThis.indexedDB = new IDBFactory();
   t.after(() => {delete globalThis.indexedDB;});
-  const {openUserFiles} = createUserFiles({root:'/saves', replayRoot:'/rep', saves:['score.dat'], replayExtension:'.rep'});
+  const {openUserFiles, manageFiles} = createUserFiles({root:'/saves', replayRoot:'/rep', saves:['score.dat'], replayExtension:'.rep'});
   const store = await openUserFiles();
   t.after(() => store.close());
   await store.write('score.dat', [1]);
@@ -218,15 +240,26 @@ test('the file cache follows overlapping refresh and save transactions and recov
   await Promise.all([store.refresh(), store.write('score.dat', [2])]);
   assert.equal(store.memory.get('score.dat')[0], 2);
 
+  await assert.rejects(store.write('score.dat', -1), RangeError);
   const put = IDBObjectStore.prototype.put;
   t.mock.method(IDBObjectStore.prototype, 'put', function(...args) {
     const request = put.apply(this, args);
     this.transaction.abort();
     return request;
-  }, {times:1});
+  }, {times:2});
+  await assert.rejects(manageFiles(store, {command:'write', path:'score.dat', bytes:[3]}), /中断/);
+  assert.deepEqual(await manageFiles(store, {command:'sync'}), {}, 'a rejected file command already reported its error');
   await assert.rejects(store.write('score.dat', [3]), /中断/);
   assert.equal(store.memory.get('score.dat')[0], 2);
+  await store.write('replay/other.rep', [7]);
+  const sync = request => manageFiles(store, {command:'sync', request});
+  await assert.rejects(sync('exit'), /中断/);
+  await assert.rejects(sync(), /中断/, 'a background sync cannot replay a failed save');
+  assert.equal(store.memory.get('score.dat')[0], 2);
+  await sync('retry');
+  assert.equal(store.memory.get('score.dat')[0], 3);
   await store.write('score.dat', [4]);
+  assert.deepEqual(await manageFiles(store, {command:'sync'}), {});
   await store.refresh();
   assert.equal(store.memory.get('score.dat')[0], 4);
 });
