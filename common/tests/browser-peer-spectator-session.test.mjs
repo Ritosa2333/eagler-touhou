@@ -14,8 +14,9 @@ assert.equal(connect(0,120,100,2,1),1);const state=context.globalThis.__eaglerPe
 const descriptor=generation=>({type:'spectator-session',session:(9+generation).toString(16).padStart(16,'0'),seed:417+generation,generation});
 const receive=(socket,session)=>socket.onmessage({data:JSON.stringify(session)});
 state.receiveBinary(new Uint8Array([1]).buffer);receive(state.relay,descriptor(0));assert.equal(state.received.length,0);
-assert.equal(take(256),1);assert.deepEqual([...context.HEAPU32.slice(64,67)],[9,0,417]);assert.equal(take(256),0);
-state.receiveBinary(new Uint8Array([2]).buffer);receive(state.relay,descriptor(1));assert.equal(state.receivedBytes,0);assert.equal(take(256),1);assert.equal(context.HEAPU32[64],10);
+assert.equal(take(256),1);assert.deepEqual([...context.HEAPU32.slice(64,68)],[9,0,417,0]);assert.equal(take(256),0);
+state.receiveBinary(new Uint8Array([2]).buffer);receive(state.relay,{...descriptor(1),bootstrapTarget:622});assert.equal(state.receivedBytes,0);
+assert.equal(take(256),1);assert.deepEqual([...context.HEAPU32.slice(64,68)],[10,0,418,622]);
 for(let attempt=0;attempt<3;++attempt){const old=state.relay;old.onclose({code:1006,reason:''});assert.equal(state.failed,false);const fn=timers.get(state.reconnectTimer);timers.delete(state.reconnectTimer);fn();assert.notEqual(state.relay,old);receive(state.relay,descriptor(1));old.onmessage({data:new Uint8Array([99]).buffer});assert.equal(state.received.length,0);assert.equal(take(256),1);}
 state.relay.onclose({code:1006,reason:'offline'});assert.equal(state.failed,true);assert.equal(state.error,'offline');
 assert.equal(connect(0,120,100,2,1),1);const next=context.globalThis.__eaglerPeerTransport;receive(next.relay,descriptor(0));next.relay.onclose({code:1006,reason:''});assert.ok(timers.has(next.reconnectTimer));next.close();assert.equal(timers.size,0);

@@ -89,7 +89,8 @@ try{
   }
   };
   await selectVersus([0,1]);
-  await wait(async()=>{const values=await Promise.all(frames().slice(0,2).map(f=>f.evaluate(playerFrame)));return values.every(v=>v>120);},'native players advancing');
+  const joinAfter=game==='th16'?480:120;
+  await wait(async()=>{const values=await Promise.all(frames().slice(0,2).map(f=>f.evaluate(playerFrame)));return values.every(v=>v>joinAfter);},'native players advancing');
   const initialRequests=requests.length,viewer=frames()[2],cycles=[];
   for(let attempt=0;attempt<3;attempt++){
     await configure(2,attempt+1);
@@ -106,6 +107,13 @@ try{
       await viewer.evaluate(()=>document.getElementById('spectatorLive').click());
       await wait(async()=>{const p=await viewer.evaluate(versusPlayback);return !!p[7]&&!p[6];},'versus spectator Live');
     }else if(attempt===0){
+      if(game==='th16'){
+        const first=await page.evaluate(()=>{
+          const shown=events.findIndex(e=>e.epoch===3&&e.event==='first-frame');
+          return events.slice(shown).find(e=>e.epoch===3&&e.spectatorPlayback)?.spectatorPlayback;
+        });
+        assert(first?.seeking&&first.position>0&&first.position<first.target,'present a game frame and the timeline during automatic catch-up');
+      }
       const control=async(action,frame)=>page.evaluate(async({action,frame})=>{
         const run=events.findLast(e=>e.epoch===3&&e.spectatorPlayback)?.spectatorPlayback.run;
         await rpc(2,'spectator-playback',{run,action,...frame===undefined?{}:{frame}});
@@ -115,6 +123,14 @@ try{
       const target=await page.evaluate(()=>{const p=events.findLast(e=>e.epoch===3&&e.spectatorPlayback).spectatorPlayback;return Math.floor((p.min+p.edge)/2);});
       await control('seek',target);
       await page.waitForFunction(target=>{const p=events.findLast(e=>e.epoch===3&&e.spectatorPlayback)?.spectatorPlayback;return p?.paused&&!p.seeking&&p.position===target;},{timeout:30000},target);
+      if(game==='th16'){
+        await control('seek',0);
+        await page.waitForFunction(()=>{const p=events.findLast(e=>e.epoch===3&&e.spectatorPlayback)?.spectatorPlayback;return p?.paused&&!p.seeking&&p.position===0;});
+        assert(await viewer.evaluate(()=>{
+          const {core}=window.__th16Runtime;
+          return new Uint32Array(core.memory.buffer,core.sdl_stats(),6)[5]>0;
+        }),'seeking to the start presents the opening scene while paused');
+      }
       await control('live');
       await page.waitForFunction(()=>{const p=events.findLast(e=>e.epoch===3&&e.spectatorPlayback)?.spectatorPlayback;return p?.following&&!p.paused&&!p.seeking;});
     }
