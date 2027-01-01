@@ -652,7 +652,8 @@ void ItemManager::collect(Item& it) {
         if (add_season_gauge()) {
             player->setup_options(*animations, *globals);
             popup(it.pos, -1, 0xffffff40u);
-            play_sfx(0x3f, it.pos.x);
+            if (gui == nullptr || gui->viewer < 0 || globals->active_seat == gui->viewer)
+                play_sfx(0x3f, it.pos.x);
         }
         add_score(10);
         if (gui != nullptr) gui->refresh_season_gauge();   // 0x42c600
