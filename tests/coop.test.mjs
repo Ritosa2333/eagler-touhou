@@ -56,6 +56,11 @@ test('th16 | 多人录像定位到首卡结算时，计时、画面、曲目和�
 });
 
 for (const count of [2, 3]) {
+  for (let seat = 1; seat <= count; ++seat) test(`th16 ${count}P | ${seat}P 出局跨面续关，放炸弹后激光和秋季子机跟随自机`, {
+    skip: !existsSync(dat) && 'original th16.dat not present',
+  }, () => {
+    assert.equal(execFileSync(harness, ['coop-continue', dat, String(count), String(seat)], {encoding: 'utf8'}).trim(), 'ok');
+  });
   test(`th16 ${count}P | 判定点跟随视角，淡化队友子机、射弹和炸弹光圈`, {
     skip: !existsSync(dat) && 'original th16.dat not present',
   }, () => {
