@@ -1732,9 +1732,10 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                             return;
                         }
                         if(this.route!=='relay')return;
-                        // The relay retires a run when its stream closes. Reusing
-                        // that run would invent missing history; offer room return.
-                        this.fail(event.reason||'WebSocket relay session ended');
+                        // Reopening a retired relay stream would invent missing history.
+                        // A confirmed team exit closes the other seats as a normal disconnect.
+                        const teamExit = event.code === 1001 && event.reason === 'run abandoned';
+                        this.fail(teamExit || !event.reason ? 'WebSocket relay session ended' : event.reason);
                     };
                 },
                 // The run is complete for this seat: leave the relay's run while
