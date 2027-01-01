@@ -566,11 +566,16 @@ for (const {product, native, viewer = false, stale = false, mixed = false, moder
   {product:'th03mp', native:true, mixed:true},
   {product:'th01mp', native:true, mixed:true, modern:true},
   {product:'th02mp', native:true, viewer:true, mixed:true, modern:true},
+  {product:'th01mp', native:false, modern:true},
   {product:'th02mp', native:false, modern:true},
+  {product:'th03mp', native:false, modern:true},
+  {product:'th04mp', native:false, modern:true},
+  {product:'th04mp', native:false, viewer:true, modern:true},
   {product:'th02mp', native:true, stale:true},
   {product:'th02mp', native:false},
   {product:'th02mp', native:'true'},
   {product:'th06mp', native:true},
+  {product:'th06mp', native:true, modern:true},
 ]) test(`${product} selects a room protocol from the current seats (native=${JSON.stringify(native)}, viewer=${viewer}, stale=${stale}, modern=${modern})`, async () => {
   const f = roomFixture({
     prepareResources: async () => ({runtimeGeneration:hash}),
@@ -604,7 +609,8 @@ for (const {product, native, viewer = false, stale = false, mixed = false, moder
     assert.equal(query.get('runtimeGeneration'), hash);
     assert.equal(query.get('pc98Native'), mixed ? '1' : null);
     assert.equal(query.has('spectator'), viewer);
-    assert.equal(launch[1].waitOnInputLoss, mixed && modern ? true : undefined);
+    // PC-98 tags both Web and mixed runs. Only the latter use the native protocol.
+    assert.equal(launch[1].waitOnInputLoss, /^th0[1-4]mp$/.test(product) && modern ? true : undefined);
   } finally { f.service.dispose(); }
 });
 
