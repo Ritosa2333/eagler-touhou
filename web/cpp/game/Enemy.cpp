@@ -126,15 +126,15 @@ const char* Enemy::routine_name() const noexcept {
     return program->subroutine(u32(primary.routine)).name.c_str();
 }
 
-Vec3 Enemy::target_position() const noexcept {
-    const auto* target = globals ? globals->aim_target(player) : player;
-    return target ? target->pos : Vec3{};
+Vec3 Enemy::target_position(const Vec3& origin) const noexcept {
+    if (globals) return globals->aim_target(player, origin);
+    return player ? player->pos : Vec3{};
 }
 
 // 0x443840：自机相对 from 的方向角；重合时返回 π/2（DAT_00494534）
 float Enemy::angle_to_player(const Vec3& from) const noexcept {
     if (player == nullptr) return kHalfPi;
-    const auto target = target_position();
+    const auto target = target_position(from);
     const float dy = target.y - from.y;
     const float dx = target.x - from.x;
     if (dy == 0.0f && dx == 0.0f) return kHalfPi;
@@ -2280,9 +2280,10 @@ int Enemy::execute(EclContext& ctx, u16 opcode) {
             return 0;
         }
         case 623: {  // 0x4225d1：(x,y) → 自机方向角
-            const auto target = target_position();
-            const float dx = target.x - farg(1);
-            const float dy = target.y - farg(2);
+            const Vec3 origin{farg(1), farg(2), 0};
+            const auto target = target_position(origin);
+            const float dx = target.x - origin.x;
+            const float dy = target.y - origin.y;
             const float a = float(std::atan2(double(dy), double(dx)));
             float* dst = ctx.float_destination(0);
             if (!dst) return -2;

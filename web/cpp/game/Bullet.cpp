@@ -113,9 +113,9 @@ void BulletManager::unlink_active(Bullet& b) {
 
 // 0x443840
 float BulletManager::angle_to_player(const Vec3& from) const noexcept {
-    const auto* target = globals->aim_target(player);
-    const float dy = target->pos.y - from.y;
-    const float dx = target->pos.x - from.x;
+    const auto target = globals->aim_target(player, from);
+    const float dy = target.y - from.y;
+    const float dx = target.x - from.x;
     if (dy == 0.0f && dx == 0.0f) return kHalfPi;
     return atan2_f(dy, dx);
 }

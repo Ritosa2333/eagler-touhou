@@ -235,7 +235,8 @@ public:
     // ECL 601 / 702 / 703 / 711 / 713 共用：发射器实际发射坐标（ECL 628 绝对坐标优先，否则敌机坐标 + 偏移）
     Vec3 shooter_origin(int slot) const noexcept;
     // EclVariables：0x423810 / 0x423f80（先覆盖 st01 前段用到的）
-    Vec3 target_position() const noexcept;
+    Vec3 target_position(const Vec3& origin) const noexcept;
+    Vec3 target_position() const noexcept { return target_position(pos); }
     float angle_to_player(const Vec3& from) const noexcept;
     Enemy* boss(int slot) const;
     bool integer(i32 id, i32& value) override;
