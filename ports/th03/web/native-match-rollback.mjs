@@ -34,7 +34,9 @@ export function createRollbackMatch({seat,core,channel,engine,sample,observeInpu
   const snapshot=()=>{const slot=freeSlots.pop();if(slot===undefined)throw Error('原生回滚历史已满');if(!engine._th03_classic_capture(slot)){freeSlots.push(slot);return null;}captures++;return {slot,input:input.capture()};};
   const release=s=>{engine._th03_classic_release_visual?.(s.slot);freeSlots.push(s.slot);};
   const restore=s=>{if(!engine._th03_classic_restore(s.slot))throw Error('原生回滚状态恢复失败');restores++;input.restore(s.input);};
-  const sync=new NativeRollback({seat,core,send:text=>channel.send(text),canSpeculate:inputs=>pause.state.owner===null&&!(engine._th03_classic_scene()===9&&((inputs[0]|inputs[1])&(128|2048))),capture:snapshot,restore,release,onError,maxPrediction:NATIVE_ROLLBACK_SLOTS,canConfirm:frame=>frame<correction&&(!needsCharge(frame)||(localCharge.has(frame)&&!!remoteCharge.get(frame))),onCaptureUnavailable(frame){if(!supportsCharge||!needsCharge(frame))return false;chargeBoundaries.add(frame);channel.send(JSON.stringify({type:'native-charge-boundary',frame}));return true;},step(inputs,frame,speculative){
+  // A queued menu choice (2048) only acts while paused. After resume
+  // both peers must still simulate the frame to exchange charge samples.
+  const sync=new NativeRollback({seat,core,send:text=>channel.send(text),canSpeculate:inputs=>pause.state.owner===null&&!(engine._th03_classic_scene()===9&&((inputs[0]|inputs[1])&128)),capture:snapshot,restore,release,onError,maxPrediction:NATIVE_ROLLBACK_SLOTS,canConfirm:frame=>frame<correction&&(!needsCharge(frame)||(localCharge.has(frame)&&!!remoteCharge.get(frame))),onCaptureUnavailable(frame){if(!supportsCharge||!needsCharge(frame))return false;chargeBoundaries.add(frame);channel.send(JSON.stringify({type:'native-charge-boundary',frame}));return true;},step(inputs,frame,speculative){
     // Scene transitions may consult the native music clock (e.g. WIN).
     if(!speculative&&engine._th03_classic_scene()!==9)confirmedAudio?.flush();
     const recordedInputs=[...inputs];
