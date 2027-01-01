@@ -1,3 +1,4 @@
+#include <eagler/presentation/FrameDeadline.hpp>
 #if defined(EAGLER_WEB_ROOM_HUD) || defined(EAGLER_NATIVE_TOUCH)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
@@ -993,7 +994,9 @@ EMSCRIPTEN_KEEPALIVE void th15_loop_start(){
  if(!ThpracUi::initialize(*app)){app->fail("THPrac shared font unavailable: /unifont.otf");th15_browser_frame(0,0,0,0);return;}app->graphics.release_startup_branding();running=true;suspended=false;loading_held=loading_preserve_keyboard=false;previous_frame=-1;cadence.reset();presentation.reset();if(app)app->graphics.presentation.reset();extrapolation_clock.reset();clear_inputs();window_start=0;window_ticks=0;reset_presentation_clock();app->audio_device.suspend(false);
 #ifdef __EMSCRIPTEN__
  emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
-  if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;const double begin=emscripten_get_now(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+  if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;
+  const double begin=emscripten_get_now();
+  const double delta=eagler::presentation::SampleDisplayElapsed(time,previous_frame)/1000.;
   if(suspended
 #if TH15_MULTIPLAYER
  &&!mp_started
