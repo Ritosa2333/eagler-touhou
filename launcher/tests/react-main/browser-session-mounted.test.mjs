@@ -7071,12 +7071,16 @@ for (const [failure, locale] of [
  }finally{timers.restore();}
 });
 
-for (const [game, earlyLobby] of [['th06'], ['th07'], ['th128'], ['th01'], ['th02'], ['th03'], ['th19'], ['th19', true]])
-test(`actual BrowserLauncher: ${game} input wait ends only this run after an explicit team decision${earlyLobby ? ' with early lobby' : ''}`, async () => {
-  const mixed = ['th01', 'th02', 'th03'].includes(game);
-  const product = game + 'mp', fixture = mountedRoomFixture(game, mixed || game === 'th128');
+for (const [game, earlyLobby, mixed] of [
+  ['th06'], ['th07'], ['th128'], ['th19'], ['th19', true],
+  ['th01'], ['th02'], ['th03'], ['th04'],
+  ...['th01', 'th02', 'th03'].map(game => [game, false, true]),
+])
+test(`actual BrowserLauncher: ${game} input wait ends only this run after an explicit team decision${earlyLobby ? ' with early lobby' : ''}${mixed ? ' in a mixed room' : ''}`, async () => {
+  const previewOnly = /^th0[1-4]$/.test(game);
+  const product = game + 'mp', fixture = mountedRoomFixture(game, previewOnly || game === 'th128');
   const f = await mountSyncedRoom({initial:'/?game=' + product + '&mpRoom=1234', ...fixture,
-    nativeRoomPreview:mixed ? 'preview-only' : true, seedStorage(storage) {
+    nativeRoomPreview:previewOnly ? 'preview-only' : true, seedStorage(storage) {
     storage.values.set(api.gamePreferenceStorageKey(product), JSON.stringify({music:'none'}));
   }});
   const session = api.getTestSession(), service = session.room.service;
@@ -7100,9 +7104,9 @@ test(`actual BrowserLauncher: ${game} input wait ends only this run after an exp
   f.native.WebSocket = env.window.WebSocket;
   const launch = f.outbound.findLast(row => row.command === 'launch');
   assert.equal(service.getSnapshot().room.seats[1]?.clientId, 'guest12345');
-  assert.equal(!!session.getRuntime().getSnapshot().roomReturnSupported, !mixed);
-  assert.equal(launch.netplayWaitOnInputLoss, mixed || game === 'th19' ? true : undefined);
-  if (mixed) assert.equal(new URL(f.native.options.netplayUrl).searchParams.get('pc98Native'), '1');
+  assert.equal(!!session.getRuntime().getSnapshot().roomReturnSupported, !previewOnly);
+  assert.equal(launch.netplayWaitOnInputLoss, previewOnly || game === 'th19' ? true : undefined);
+  assert.equal(new URL(f.native.options.netplayUrl).searchParams.get('pc98Native'), mixed ? '1' : null);
   assert.ok(Number.isSafeInteger(launch.launchSerial) && launch.launchSerial > 0);
   assert.notEqual(launch.launchSerial, room.startSerial);
   const {firstFrame} = connectRoomRuntime(f.native, game, fixture, 'player');
@@ -7154,7 +7158,7 @@ test(`actual BrowserLauncher: ${game} input wait ends only this run after an exp
   await until(() => !dialog() && banner(), 'stay in the game');
   assert.equal(commands().length, before);
   assert.deepEqual(abandon(), []);
-  if (mixed) f.syncMode = 'hold';
+  if (previewOnly) f.syncMode = 'hold';
   if (game === 'th07' || game === 'th01') {
     await React.act(async () => engine.message({...state, room:{...room, abandonedBy:1}}));
   } else {
@@ -7194,7 +7198,7 @@ test(`actual BrowserLauncher: ${game} input wait ends only this run after an exp
     }
     await React.act(async () => engine.message({...abandon().at(-1), type:'run-abandon-result', ok:true, seat:0}));
   }
-  if (mixed) {
+  if (previewOnly) {
     await until(() => f.pendingSync.length === 1, 'save before retiring the old game');
     assert.equal(engine.sent.some(row => row.type === 'run-returned'), false);
     assert(session.getSnapshot().playerOpen);
@@ -7223,7 +7227,7 @@ test(`actual BrowserLauncher: ${game} input wait ends only this run after an exp
     });
   } else if (!earlyLobby) await React.act(async () => engine.message(lobby));
   await until(() => !session.getSnapshot().playerOpen && !banner(), 'restore lobby after a team decision');
-  assert.equal(commands().length, before + (mixed || game === 'th19' ? 0 : 1));
+  assert.equal(commands().length, before + (previewOnly || game === 'th19' ? 0 : 1));
   assert.equal(service.getSnapshot().seat, 0);
 });
 

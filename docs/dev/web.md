@@ -69,7 +69,7 @@ node scripts/verify-runtime-release.mjs /path/to/unpacked-runtime-release
 
 #### 等待隐藏的参战页
 
-th06、th07、th128、th19 和 th01 至 th03 的原生混合房由启动器显示等待提示。房间声明支持 `runAbandon` 后，启动器给 th19 和混合房玩家的 `launch` 附上 `netplayWaitOnInputLoss: true`。混合房程序能预览菜单，退出时仍需保存并关闭原文档。只有声明 `ready.roomReturn` 的程序才接收 `return-room`。
+th01 至 th04、th06、th07、th128 和 th19 由启动器显示等待提示。房间声明支持 `runAbandon` 后，启动器给 th01 至 th04 和 th19 玩家本局的 `launch` 附上 `netplayWaitOnInputLoss: true`。PC-98 的纯网页房和原生混合房都用这项授权。前者由网页游戏计时，后者由共用会话计时。PC-98 程序能预览菜单，退出时仍需保存并关闭原文档。只有声明 `ready.roomReturn` 的程序才接收 `return-room`。
 
 th19 只在开战后等待。锁步缺少当前输入，或回滚已不能预测下一步，持续 15 秒才显示提示。心跳和更晚的输入都不能补齐缺帧。选角、旁观和旧房间沿用原超时规则。已确认退出的玩家如果先收到本局的 `room-menu`，启动器保留原局并继续等回执。收到匹配回执后直接复用已显示的菜单，只报告一次回房。
 

@@ -1614,7 +1614,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       plan.configure.options?.replayViewer === true && !plan.configure.options?.replayPath;
     launchRequested = true;
     const roomOptions = plan.configure.options;
-    // A mixed PC-98 run owns a launch serial even though its preview cannot
+    // A PC-98 run owns a launch serial even though its preview cannot
     // be reused. A serial does not grant support for the return-room command.
     const tagged = snapshot.roomReturnSupported ||
       waitOnInputLoss && snapshot.roomPreviewSupported && networked && !!roomOptions?.netplayUrl;

@@ -12,9 +12,10 @@ const { build } = createRequire(new URL('../../launcher/package.json', import.me
 // Keep the authored shell, input adapters and shared keyboard bridge. Substitute
 // the native engine, DOM widgets and storage that expect a built browser runtime.
 const engine = `
-  import {openRoom} from './pc98-web-room.mjs';
+import {openRoom, takeRoomWait} from './pc98-web-room.mjs';
   const boundary = globalThis.boundary;
   boundary.openRoom = openRoom;
+boundary.takeRoomWait = takeRoomWait;
   export const managedAPI = boundary.api;
   export function createNativeSolo({input}) { boundary.input = input; return managedAPI; }
   export const createNativeRoom = createNativeSolo;
@@ -246,6 +247,29 @@ for (const game of ['th01', 'th02', 'th03', 'th04']) {
       ]);
       assert.equal(f.submit('keyboard-clear'), false);
     });
+    if (multiplayer) test(`${game} only reports input waits from the authorized Web launch`, async () => {
+      const f = await setup();
+      const peer = f.context.boundary;
+      const options = {netplayPlayer: 1, netplayPlayerCount: 2,
+        netplayUrl: 'ws://test.invalid/?room=' + game + 'mp-1234&run=7&player=1&member=b&roomInstance=r'};
+      assert.equal((await f.configure(options)).ok, true);
+      assert.equal((await f.rpc('launch', {launchSerial: 82, netplayWaitOnInputLoss: true})).ok, true);
+      const observe = peer.takeRoomWait(peer.options);
+      assert.equal(typeof observe, 'function');
+      observe(true, 0);
+      observe(true, 14999);
+      const waits = () => f.messages.filter(m => m.event === 'runtime-info' && 'netplayInputWaiting' in m);
+      assert.deepEqual(waits(), []);
+      observe(true, 15000);
+      observe(true, 30001);
+      observe(false, 30100);
+      assert.deepEqual(waits().map(m => [m.launchSerial, m.netplayInputWaiting]), [[82, true], [82, false]]);
+      assert.equal((await f.rpc('network-cancel')).ok, true);
+      assert.equal((await f.configure(options)).ok, true);
+      assert.equal((await f.rpc('launch', {launchSerial: 83})).ok, true);
+      assert.equal(peer.takeRoomWait(peer.options), undefined);
+    });
+
     if (multiplayer && game !== 'th04') test(`${game} only reports input waits from the authorized mixed launch`, async () => {
       const f = await setup();
       const peer = f.context.boundary;

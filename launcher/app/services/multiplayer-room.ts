@@ -1924,9 +1924,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   }
   function bindInputWait(options: MultiplayerRuntimeOptions) {
     const instance = room?.roomInstance, serial = state.startSerial, seat = state.seat;
-    // PC-98 only uses the common peer session when playing with a native seat.
-    const mixed = new URL(options.netplayUrl, 'http://localhost').searchParams.get('pc98Native') === '1';
-    if (!room || !instance || !serial || !runAbandonSupported || !(policy()?.launcherInputWait || mixed)) return;
+    const waiting = policy()?.launcherInputWait;
+    if (!room || !instance || !serial || !runAbandonSupported || !waiting) return;
     const spectator = state.spectatorRequested, local = clientId;
     const binding = createRoomInputWait({
       roomInstance: instance, serial, seat, players:room.playerCount, changed:publish,
@@ -1944,7 +1943,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       send: message => runAbandonSupported && room?.synced === true && send(message),
     }, ports);
     inputWait = binding;
-    return mixed || policy()?.launcherInputWait === 'launch';
+    return waiting === 'launch';
   }
   async function launch(startSerial?: number, restarting = false) {
     if (!room || !product || roleChange ||
