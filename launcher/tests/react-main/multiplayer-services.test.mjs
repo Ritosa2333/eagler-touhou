@@ -1004,6 +1004,27 @@ test('room restores created directory session and dispose preserves reload stora
   assert.ok(session.getItem(owner.multiplayerRoomSessionStorageKey('th06mp')));
 });
 
+test('page hide and teardown preserve relay recovery while explicit leave releases the room', async () => {
+  const { service, sockets } = await joinedRoom();
+  service.pageHide();
+  assert.equal(sockets[0].closes.length, 1);
+  assert.notEqual(sockets[0].closes[0].reason, 'leave room');
+  service.pageShow(true);
+  const original = new URL(sockets[0].url).searchParams;
+  const resumed = new URL(sockets[1].url).searchParams;
+  assert.equal(resumed.get('intent'), 'join');
+  for (const key of ['room', 'member', 'lobby']) assert.equal(resumed.get(key), original.get(key));
+  sockets[1].open();
+  service.leave();
+  assert.deepEqual(sockets[1].closes, [{ code: 1000, reason: 'leave room' }]);
+  service.dispose();
+
+  const reload = await joinedRoom();
+  reload.service.dispose();
+  assert.equal(reload.sockets[0].closes.length, 1);
+  assert.notEqual(reload.sockets[0].closes[0].reason, 'leave room');
+});
+
 test('room serial/reconnect/terminal handling distinguishes observed rounds from applied starts and rejects old sockets', async () => {
   const fixture = await joinedRoom(),
     { service, sockets, clock, identity, events } = fixture;
