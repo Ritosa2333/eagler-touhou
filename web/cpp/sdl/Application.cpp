@@ -59,6 +59,7 @@
 #define EMSCRIPTEN_KEEPALIVE
 #endif
 #include "../../../portable/sdl/FrameCadence.hpp"
+#include <eagler/presentation/FrameDeadline.hpp>
 #include "../../../portable/sdl/PresentationCadence.hpp"
 #include "../game/HighRefresh.hpp"
 #include "../../../portable/input/TouchController.hpp"
@@ -1468,7 +1469,8 @@ EMSCRIPTEN_KEEPALIVE void th11_mp_continue_recovery(unsigned epoch){
 #endif
 static bool display_frame(double time){
     using namespace th11::sdl;
-    const double begin=platform_now_ms(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+    const double begin=platform_now_ms();
+    const double delta=eagler::presentation::SampleDisplayElapsed(time,previous_frame)/1000.;
     // Reset before any exact/rollback tick: every internal pump contributes.
     app.audio.begin_pump_profile_frame();
 #ifdef TH11_MULTIPLAYER
