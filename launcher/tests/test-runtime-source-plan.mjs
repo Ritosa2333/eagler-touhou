@@ -318,6 +318,56 @@ test("release planning separates publication changes from game compilation", asy
     solo.package.musicMounts.ogg = '/other';
     await putProduct();
     assert.equal(needsResources(commit()), true, 'adding the program does not mask a music mount change');
+
+    const textureGames = ['th12', 'th13'];
+    const workspace = JSON.parse(await readFile(resolve(root, 'launcher/config/workspace.json'), 'utf8'));
+    for (const game of textureGames) {
+      const runtime = `runtime/${game}/current/${game}.html`;
+      const multiplayerRuntime = `runtime/${game}/multiplayer/current/${game}.html`;
+      const descriptor = `${game}.package.json`;
+      games[game] = {runtime, multiplayerRuntime, package: {descriptor}, gameData: {layout: game}};
+      files.push({path: runtime}, {path: multiplayerRuntime}, {path: descriptor});
+      products[game] = {features: {languages: true}, runtime, multiplayerRuntime};
+      importContent[game] = {dataLayout: game, files: [`${game}.data`]};
+      nextConfig.games[game] = {workspaceRepository: game, variants: {normal: {}, multiplayer: {}}};
+      workspace.repositories[game] = `ports/${game}`;
+    }
+    await put('deployed-site.json', JSON.stringify({games}));
+    await put('deployed-release.json', JSON.stringify({files}));
+    await putProduct();
+    await put('launcher/lib/content-definition.mjs', `export const PRODUCT_CONTENT=${JSON.stringify(importContent)};`);
+    await put('launcher/config/runtime-builds.json', JSON.stringify(nextConfig));
+    await put('launcher/config/workspace.json', JSON.stringify(workspace));
+    const compilerBase = commit();
+    await put('launcher/scripts/th12-language-textures.py', '# sprite composition');
+    const textures = commit();
+    const fullBuild = JSON.parse(execFileSync(process.execPath, [script, compilerBase, textures]));
+    assert.deepEqual(fullBuild.updates.filter(entry => entry.resources).map(entry => entry.game), textureGames);
+    await put('launcher/server/thcrap-compiler.mjs', '// static language overlay');
+    await put('launcher/server/th12-thcrap-compiler.mjs', '// shared texture compiler');
+    const compilerHead = commit();
+    const manifests = [resolve(root, 'deployed-site.json'), resolve(root, 'deployed-release.json')];
+    const result = await promisify(execFile)(process.execPath, [script, compilerBase, compilerHead, ...manifests]);
+    assert.deepEqual(JSON.parse(result.stdout).updates, [], 'the compiler does not replace accepted static packs');
+    assert.match(result.stderr, /language packs.*separately/i);
+    assert.throws(() => execFileSync(process.execPath, [script, compilerBase, compilerHead, ...manifests, '', 'th03'], {stdio: 'pipe'}),
+      /unrelated game change/);
+    const requiresResources = head => plan(head, compilerBase).updates.find(update => update.game === 'th12').resources;
+    for (const missing of [games.th12.package.descriptor, games.th12.multiplayerRuntime]) {
+      await put('deployed-release.json', JSON.stringify({files: files.filter(file => file.path !== missing)}));
+      assert.equal(requiresResources(compilerHead), true, missing);
+    }
+    await put('deployed-release.json', JSON.stringify({files}));
+    games.th12.gameData.layout = 'different';
+    await put('deployed-site.json', JSON.stringify({games}));
+    assert.equal(requiresResources(compilerHead), true, 'the published DATA layout must match the source');
+    games.th12.gameData.layout = importContent.th12.dataLayout;
+    await put('deployed-site.json', JSON.stringify({games}));
+    await put('ports/th12/runtime.cpp', '// program change');
+    assert.deepEqual(plan(commit(), compilerBase).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
+      [{game: 'th12', rebuild: true, resources: false}]);
+    await put('launcher/server/th12-assets.mjs', '// title-specific preparer');
+    assert.equal(requiresResources(commit()), true, 'a compiler change cannot mask a title-specific resource change');
   } finally {await rm(root, {recursive: true, force: true});}
 });
 
