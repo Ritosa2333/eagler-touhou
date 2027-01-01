@@ -318,6 +318,42 @@ function playingRoom(t) {
   return {...waiting,transport,options,url,gameplay,failures};
 }
 
+test('waiting requires a live handoff for the same player, transport and run',t=>{
+  const {room,hud,url,gameplay,options,transport,enter}=playingRoom(t);
+  const socket=hud.openRoomSocket(url,7);
+  const state={type:'state',room,roomDirectory:{runAbandon:true}};
+  socket.receive(state);
+  assert.equal(hud.canWaitForPeer,false);
+  socket.receive({type:'room-handoff-result',ok:true,owner:'game',serial:7});
+  assert.equal(hud.canWaitForPeer,true);
+  socket.receive({...state,roomDirectory:{runAbandon:false}});
+  assert.equal(hud.active,true);
+  assert.equal(hud.canWaitForPeer,false);
+  socket.receive(state);
+  assert.equal(hud.canWaitForPeer,true);
+  options.netplayPlayer=0;
+  assert.equal(hud.canWaitForPeer,false);
+  options.netplayPlayer=1;
+  globalThis.__eaglerPeerTransport={...transport};
+  assert.equal(hud.canWaitForPeer,false);
+  globalThis.__eaglerPeerTransport=transport;
+  socket.receive({...state,room:{...room,phase:'lobby'}});
+  assert.equal(hud.canWaitForPeer,false);
+  for(const [name,value] of [['room','other'],['roomInstance','new'],['member','C'],['player','0'],['run','6'],['spectator','a']]){
+    const other=new URL(gameplay);
+    other.searchParams.set(name,value);
+    options.netplayUrl=other.href;
+    enter(room,true,url);
+    assert.equal(hud.canWaitForPeer,false,name);
+  }
+  options.netplayUrl=gameplay;
+  const relay=enter(room,true,url);
+  transport.route='relay';
+  assert.equal(hud.canWaitForPeer,true);
+  relay.dispatchEvent(new Event('close'));
+  assert.equal(hud.canWaitForPeer,false);
+});
+
 test('the room can end an offline peer connection on behalf of seat zero, without echoing',t=>{
   const {state,room,enter,url,failures}=playingRoom(t);
   const socket=enter(room,true,url);

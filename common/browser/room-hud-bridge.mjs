@@ -132,6 +132,28 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
     queueMicrotask(() => { if (attachment === owner) onReturn(); });
   }
 
+  // A chat handoff can succeed for an old relay or for a different launch.
+  // Waiting and the eventual team decision must refer to the same game.
+  function currentGame(owner) {
+    const {seat,roomInstance,transport,netplayUrl,serial} = owner;
+    if (!owner.supported || !owner.running || !Number.isSafeInteger(serial) || serial < 1 ||
+        !transport || transport !== globalThis.__eaglerPeerTransport ||
+        transport.localPlayer !== seat || transport.closed || transport.disconnected ||
+        transport.failed || transport.relayReleased) return;
+    const options = module.eaglerOptions;
+    if (options?.netplayMode !== 'lan' || options.netplaySpectator || options.replayViewer ||
+        options.netplayPlayer !== seat || netplayUrl !== options.netplayUrl) return;
+    const params = new URL(owner.url).searchParams;
+    const member = params.get('member'), room = params.get('room');
+    if (!params.get('lobby')?.trim() || !member?.trim() || !room?.trim() ||
+        !params.get('roomInstance')?.trim() || params.get('roomInstance') !== roomInstance) return;
+    let game;
+    try { game = new URL(netplayUrl).searchParams; } catch { return; }
+    if (game.get('room') !== room || game.get('roomInstance') !== roomInstance || game.get('member') !== member ||
+        game.get('run') !== String(serial) || game.get('player') !== String(seat) || game.has('spectator')) return;
+    return transport;
+  }
+
   // An ordinary menu return says nothing about the fate of the other seats.
   // A roster may report the decision before this request's receipt arrives.
   function abandon(owner) {
@@ -212,23 +234,12 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
     // by another seat ends the original RTC run just like peer-disconnected.
     // The requesting seat still needs its own matching receipt.
     function applyTeamExit(first = state.abandonedBy) {
-      const {seat,roomInstance,transport,netplayUrl} = attachment;
-      if (!supported || !attachment.running || !Number.isSafeInteger(serial) || serial < 1 ||
-          !originalSeat(first)) return;
+      if (!originalSeat(first)) return;
+      const {seat} = attachment;
       const local = first === seat, peer = state.seats[first], peerId = peer?.clientId;
       if (!local && peer !== null && (typeof peerId !== 'string' || !peerId.trim() || peerId === localClientId)) return;
-      if (!transport || transport !== globalThis.__eaglerPeerTransport ||
-          transport.localPlayer !== seat || first >= transport.playerCount ||
-          transport.closed || transport.disconnected || transport.failed || transport.relayReleased) return;
-      const options = module.eaglerOptions, member = params.get('member');
-      if (options?.netplayMode !== 'lan' || options.netplaySpectator || options.replayViewer ||
-          options.netplayPlayer !== seat || netplayUrl !== options.netplayUrl || !localClientId?.trim() ||
-          !member?.trim() || !room?.trim() || !params.get('roomInstance')?.trim() ||
-          params.get('roomInstance') !== roomInstance) return;
-      let game;
-      try { game = new URL(netplayUrl).searchParams; } catch { return; }
-      if (game.get('room') !== room || game.get('roomInstance') !== roomInstance || game.get('member') !== member ||
-          game.get('run') !== String(serial) || game.get('player') !== String(seat) || game.has('spectator')) return;
+      const transport = currentGame(attachment);
+      if (!transport || first >= transport.playerCount) return;
       if (local) {
         if (!attachment.abandonRequested || transport.gameplayStopped ||
             (transport.route !== 'rtc' && transport.route !== 'relay')) return;
@@ -302,6 +313,12 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
   return Object.freeze({
     openRoomSocket, close,
     get active() {return active;},
+    get canWaitForPeer() {
+      if (!active || !attachment || roomSocket?.readyState !== WebSocket.OPEN || attachment.acknowledged) return false;
+      const transport = currentGame(attachment);
+      return !!transport && !transport.gameplayStopped && attachment.seat < attachment.playerCount &&
+        transport.playerCount === attachment.playerCount && (transport.route === 'rtc' || transport.route === 'relay');
+    },
     ownsKey(event) {
       // SDL receives DOM keyboard events in the bubble phase, after the game mapper.
       return confirming || active && (editor !== null || /^Alt(Left|Right)$/.test(event.code) ||

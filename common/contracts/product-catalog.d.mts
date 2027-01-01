@@ -812,7 +812,7 @@ export declare const PRODUCT_GAMES: Readonly<{
             playerCounts: readonly [2, 3];
             difficulties: readonly string[];
             loadouts: readonly MultiplayerLoadoutConfig[];
-            peerTransportGlobal: "__th12PeerTransport"; nativeTag: "th12mp";
+            peerTransportGlobal: "__th12PeerTransport"; waitOnInputLoss: true; nativeTag: "th12mp";
             spectator: true;
             titleRoomEntry: false;
         }>;
