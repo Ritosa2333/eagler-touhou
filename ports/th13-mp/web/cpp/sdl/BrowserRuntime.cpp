@@ -346,6 +346,10 @@ SampledFrame sample_input() {
     bool physical_hosted_keys[256]{};
     std::vector<std::pair<u32, bool>> hosted_edges;
     const bool live_mp_input = multiplayer::session.Simulating();
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
+    const bool room_input = live_mp_input && !mp_spectator_mode && !mp_playback_pending;
+    const bool menu_open = room_input && eagler::overlay::RoomMenuOpen();
+#endif
 #ifdef __EMSCRIPTEN__
     const auto* physical = SDL_GetKeyboardState(nullptr);
 #else
@@ -370,6 +374,10 @@ SampledFrame sample_input() {
             if (key.scan == 28 || key.scan == 156) physical_hosted_keys[13] = true;
         }
         bool hosted = key.hosted;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
+        // A queued gameplay edge must not choose a room action, or vice versa.
+        if (menu_open) key.pending.clear();
+#endif
         if (live_mp_input && !key.pending.empty()) {
             hosted = key.pending.front();
             key.pending.pop_front();
@@ -404,6 +412,26 @@ SampledFrame sample_input() {
     sampled.touch = {touch.motion, touch.x, touch.y};
     if (app->run && app->run->battle.seat_count < 2) app->run->battle.touch = sampled.touch;
     u32 held = keyboard_keys(keys) | pad_keys;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
+    if (room_input) {
+        using Lanes = multiplayer::InputLanes;
+        // Pack the same mapped actions as CaptureLocal. The menu owns all
+        // input while open, and held choices stay blocked until release.
+        const auto buttons = (held & (Lanes::HeldMask | Lanes::Dialogue)) | ((held & 0x100) ? Lanes::Pause : 0) |
+                             ((held & 0x80000) ? Lanes::Confirm : 0) | ((held & 0x200000) ? Lanes::Restart : 0) |
+                             ((held & 0x10000) ? Lanes::Quit : 0);
+        const auto filtered = eagler::overlay::FilterRoomMenuInput(
+            buttons, {16, 32, 64, 128, 1 | Lanes::Confirm, 2 | Lanes::Pause});
+        if (menu_open) {
+            held = 0;
+            sampled.touch = {};
+            gestures.cancel();
+            app->raw_pad_buttons = 0;
+        } else if (filtered != buttons) {
+            held = Lanes::Controls(Netplay::FrameInput(filtered));
+        }
+    }
+#endif
     controls.update(held);
     sampled.held = held;
     sampled.focus = app->replay_active ? false : lost_focus;
@@ -635,6 +663,9 @@ bool mp_tick(float fps, unsigned& simulated, unsigned& attempted, unsigned& roll
         ++simulated;
         return app->present();
     }
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
+    const auto before_capture = multiplayer::session.CaptureFrame();
+#endif
     const auto capture_due_input = [&]() {
         if (!mp_schedule.owed()) return true;
         const bool correcting = multiplayer::session.Correcting();
@@ -656,6 +687,17 @@ bool mp_tick(float fps, unsigned& simulated, unsigned& attempted, unsigned& roll
         return true;
     };
     if (!capture_due_input()) return false;
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
+    // A stalled frontier has no new capture. Keep the local menu responsive
+    // without advancing the input clock or consuming queued gameplay edges.
+    if (before_capture == multiplayer::session.CaptureFrame() &&
+        multiplayer::session.Runtime().WaitingForConfirmedInput()) {
+#ifdef EAGLER_WEB_ROOM_HUD
+        poll_input_events();
+#endif
+        if (eagler::overlay::RoomMenuOpen()) sample_input();
+    }
+#endif
     if (app->exiting) return true;
     mp_network_wait = false;
     while (multiplayer::session.Correcting()) {
