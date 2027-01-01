@@ -27,6 +27,11 @@ const caveEnd=body.indexOf('\n            }',caveStart);
 if(!legacy){
  if(caveStart<0||caveEnd<caveStart)throw Error('Purple TH08 point-setup boundary changed');
  body=body.slice(0,caveStart)+'                InstallPointSetup(code_cave, sizeof(code_cave));'+body.slice(caveEnd);
+ // Walk the original instructions before the subroutine call shortens the first one from 32 to 16 bytes.
+ const call='ECLCallSub(ecl, 0x1ed8, 27, 0);',timing='ECLTimeFix(0x1ed8, 0, 7);';
+ const parts=body.split(call+'\n            '+timing);
+ if(parts.length!==2)throw Error('Purple TH08_ST2_BOSS3 timing boundary changed');
+ body=parts.join(timing+'\n            '+call);
 }
 if(/GetMem|\*\([^\n]*\*\)/.test(body))throw Error('Unmapped executable address in upstream patch');
 body=body.replace(/[ \t]+$/gm,'');
