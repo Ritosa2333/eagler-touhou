@@ -362,11 +362,11 @@ bool GameBattle::reset_coop_player_scales(){
 bool GameBattle::draw_coop_players(AnmRenderer& renderer){
     for(u32 seat=0;seat<coop_seats;++seat){
         auto& p=pilot(seat);
-        if(pilot_live(seat)){if(!p.draw(renderer,coop_observer||seat==coop_viewer))return false;}
+        if(pilot_live(seat)){if(!p.draw(renderer))return false;}
         else{
             const auto old=p.state.life_state;
             p.state.life_state=1;
-            const bool drawn=p.draw(renderer,false);
+            const bool drawn=p.draw(renderer);
             p.state.life_state=old;
             if(!drawn)return false;
         }

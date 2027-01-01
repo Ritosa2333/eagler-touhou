@@ -45,10 +45,8 @@ bool PlayerMotion::update_th14(const PlayerMotionInput& in){
     s.weapon_mode=s.focused;
     if(s.focused){
         if(!focus_animation){focus_animation=world.create_focus();if(!focus_animation){last_error=2;return false;}}
-        if(auto* vm=animations.find(focus_animation)){
-            const float scale=s.th14_scale_flags&0x10?(s.th14_scale_factor-1.f)*2.f+1.f:1.f;
-            vm->extra_scale={scale,scale};vm->flags|=8;
-        }else focus_animation=0;
+        if(auto* vm=animations.find(focus_animation))s.set_focus_scale(*vm);
+        else focus_animation=0;
     }else{if(animations.find(focus_animation))interrupt(focus_animation,1);focus_animation=0;}
     const i32 speed=s.focused?(s.direction>=5?s.focus_diagonal:s.focus_speed):(s.direction>=5?s.normal_diagonal:s.normal_speed);
     constexpr i32 signs[9][2]={{0,0},{0,-1},{0,1},{-1,0},{1,0},{-1,-1},{1,-1},{-1,1},{1,1}};

@@ -1732,9 +1732,20 @@ bool GameSession::draw(AnmRenderer& renderer,AsciiText* overlay) {
         if(pass.kind==SceneDrawKind::AsciiInner)continue;
 #endif
         if(pass.kind==SceneDrawKind::Animation){
+            AnmVm* marker=nullptr;
+#if PORT_TITLE == 14
+            if(battle_attached&&battle&&battle->stage_active&&PlayerFrame::always_hitbox)
+                marker=battle->hitbox_presentation.layer_first(pass.layer);
+#endif
             // Naming the pass matters: several animation passes run per frame, so a bare
             // "ANM draw failed" cannot tell a stage layer from a HUD, effect or text layer.
-            if(!compositor.draw_animation(renderer,pass.layer)){error="ANM draw failed (priority "+std::to_string(pass.priority)+" kind "+std::to_string(u32(pass.kind))+" layer "+std::to_string(pass.layer)+")";return false;}
+            if(!compositor.draw_animation(renderer,pass.layer,marker)){error="ANM draw failed (priority "+std::to_string(pass.priority)+" kind "+std::to_string(u32(pass.kind))+" layer "+std::to_string(pass.layer)+")";return false;}
+#if PORT_TITLE == 14
+            if(marker)for(u32 seat=0;seat<battle->coop_seats;++seat){
+                if(!battle->pilot_live(seat)||(!battle->coop_observer&&seat!=battle->coop_viewer))continue;
+                if(!battle->pilot(seat).draw_hitbox(renderer,*marker))return fail("hitbox draw failed");
+            }
+#endif
         }else if(scene_compositor_pass(pass.kind)){
             if(!compositor.draw(renderer,pass.kind))return fail("screen compositor draw failed");
         }else if(title&&pass.kind==SceneDrawKind::AsciiOuter){

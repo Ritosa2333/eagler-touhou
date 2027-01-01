@@ -163,6 +163,7 @@ public:
     Vec3 th14_aim(Vec3 origin,Vec3 solo)const override;
     static Vec3 th14_enemy_aim(Vec3 origin,void* battle);
     i32 th14_collision_all(Vec3 origin,const std::function<PlayerCollisionResult(const PlayerFrame&)>&,bool probe=false);
+    AnmManager hitbox_presentation;
     u32 th14_dialogue_skip_frames=0,th14_dialogue_fire_frames=0;
     u32 th14_spell_background=0;
     bool th14_spell_result_requested=false;
@@ -576,8 +577,11 @@ public:
 #if PORT_TITLE == 14
     // 44f60d/44f7df retain the effect27/28 template layer (18).
     bool player_effect(Vec3 p,i32 script)override;
+    AnmVm* create_focus(AnmManager& target){
+        return target.create(resources.core.effect,26,8,14,false,false,nullptr,nullptr,nullptr,true);
+    }
     u32 player_focus()override{
-        auto* vm=animations.create(resources.core.effect,26,8,14,false,false,nullptr,nullptr,nullptr,true);
+        auto* vm=create_focus(animations);
         if(vm&&coop_seats>1)vm->reserved_3a0=24+coop_actor;
         return vm?vm->id:0;
     }

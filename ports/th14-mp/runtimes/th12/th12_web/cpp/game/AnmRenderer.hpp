@@ -29,7 +29,7 @@ public:
 #endif
     int draw_ascii_sprite(AnmVm& vm);
     int draw_ripple(AnmVm& vm);
-    int draw_layer(AnmVm* first);
+    int draw_layer(AnmVm* first,const AnmVm* replaced=nullptr);
     void solid_rectangle(float left,float top,float right,float bottom,u32 color);
     void flush();
     void invalidate();

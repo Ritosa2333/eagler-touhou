@@ -120,7 +120,7 @@ async function makeClient(seat){
    packets:delayedPackets,error:document.querySelector('#error')?.textContent||''});
   globalThis.watchAt=(target)=>{
    const ptr=core.th14_room_live_status(),row=read(ptr,8);
-   if(row&&row[0]===target){globalThis.watchRow=row;return true;}
+   if(row&&(row[0]===target||(seat===-2&&row[0]>target))){globalThis.watchRow=row;return true;}
    return false;
   };
   const raf=requestAnimationFrame;
@@ -196,6 +196,7 @@ try{
  console.log('room started',start.serial,start.room.seed,start.room.adonisMode,start.room.predictionLimit);
  const clients=await Promise.all(members.map((_,seat)=>makeClient(seat)));
  const options=(member,seat)=>({
+  alwaysHitbox:seat===0,
   netplayMode:'lan',netplayUrl:relay+'?'+new URLSearchParams({room:runId,run:String(start.serial),member}),
   netplayLoadouts:loadouts,netplayPlayerCount:count,netplayPlayer:seat,netplaySeed:start.room.seed??1234,
   netplayDifficulty:1,netplayAdonisMode:mode,netplayInputDelay:mode?3:0,netplayAllowWebsocketFallback:false,netplayPredictionLimit:mode?0:12,
@@ -268,14 +269,17 @@ try{
   const recording=await clients[0].cmd('read',{path});
   const replay=await makeClient(-2);
   await replay.frame.evaluate(target=>{watchTarget=target;},target);
-  await replay.cmd('configure',{options:{replayViewer:true},language:'ja',music:'none'});
+  await replay.cmd('configure',{options:{replayViewer:true,alwaysHitbox:true},language:'ja',music:'none'});
   await replay.cmd('write',{path,bytes:recording.bytes});
   await replay.cmd('launch');
   await replay.cmd('playback',{action:'open',path});
   await replay.frame.waitForFunction(()=>!!globalThis.watchRow,null,{timeout:60000});
-  assert.deepEqual(await replay.frame.evaluate(()=>watchRow),expected,'disk replay reproduces the confirmed battle');
-  console.log('disk replay matched frame',target);
-  viewers={spectatorFrame:target,replayFrame:target};
+  const replayRow=await replay.frame.evaluate(()=>watchRow);
+  const replayFrame=replayRow[0];
+  assert.ok(replayFrame<=compared,'replay sample is within the verified battle');
+  assert.deepEqual(replayRow,lastTraces[0].frames.find(f=>f[0]===replayFrame),'disk replay reproduces the confirmed battle');
+  console.log('disk replay matched frame',replayFrame);
+  viewers={spectatorFrame:target,replayFrame};
  }
  const report={version:manifest.version,wasm:manifest.execution.singleThreaded.sha256,mode:mode?'manual-delay':'rollback',count,
   delay,jitter:24,compared,peakBullets,viewers,peers:lastTraces.map(({frames,rollback,...peer})=>{
