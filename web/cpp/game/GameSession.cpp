@@ -664,6 +664,7 @@ bool GameSession::start_coop(const CoopStart& start, bool high_resolution_ascii,
     globals.player_count = start.count;
     globals.challenge = start.challenge;
     globals.keep_bullets_on_miss = start.keep_bullets_on_miss;
+    globals.private_season_items = start.private_season_items;
     globals.set_mode(0);
     globals.difficulty = start.difficulty;
     globals.stage_table = start.difficulty == 4 ? 1 : 0;
@@ -1734,7 +1735,7 @@ void GameSession::destroy_bombs() {
 
 void GameSession::sync_bomb_state() {
     game.enemies.bomb_active = game.enemies.release_active = false;
-    if (game.items_live) game.items->bomb_attract = game.items->release_attract = false;
+    if (game.items_live) game.items->attract_seats = 0;
     for (int seat = 0; seat < globals.player_count; ++seat) {
         auto& bombs = game.pilot_bombs(seat);
         const Bomb* main = bombs.main();
@@ -1743,10 +1744,9 @@ void GameSession::sync_bomb_state() {
         const bool release_active = release && release->active == 1;
         game.enemies.bomb_active |= main_active;
         game.enemies.release_active |= release_active;
-        if (game.items_live) {
-            game.items->bomb_attract |= main_active && main->timer.current < 0x3c;
-            game.items->release_attract |= release_active && release->timer.current < 10000;
-        }
+        if (game.items_live && ((main_active && main->timer.current < 0x3c) ||
+                                (release_active && release->timer.current < 10000)))
+            game.items->attract_seats |= 1u << seat;
     }
     if (globals.player_count > 1 && game.enemies.bomb_active) {
         globals.for_each_player(&game.player, [](Player& pilot, int) {

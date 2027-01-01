@@ -46,6 +46,7 @@ public:
     struct CoopStart {
         int count = 0;
         bool challenge = false, keep_bullets_on_miss = false;
+        bool private_season_items = true;
         int difficulty = 1;
         u32 seed = 0;
         int shot[GameGlobals::kMaxPlayers] = {};

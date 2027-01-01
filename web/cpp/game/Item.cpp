@@ -60,6 +60,7 @@ void ItemManager::reset() {
     // 0x4184a0：memset 全池（VM 亦清零），两条空闲链按下标顺序头插 → 下标最大的槽最先分配
     spawn_count = 0;
     serial = 0;
+    attract_seats = 0;
     point_active = 0;
     active_count = 0;
     occupied.fill(0);
@@ -114,7 +115,7 @@ void ItemManager::release(Item& it) {
 // ---------------------------------------------------------------------------------------------
 // 0x430960
 
-Item* ItemManager::spawn(i32 type, const Vec3& pos, float angle, float speed, i32 flag) {
+Item* ItemManager::spawn(i32 type, const Vec3& pos, float angle, float speed, i32 flag, int season_owner) {
     spawn_count = spawn_count + 1;
     if (!is_season_value(type) && type != kItemSeason) {
         Item* it = pop_front(normal_free);
@@ -152,7 +153,19 @@ Item* ItemManager::spawn(i32 type, const Vec3& pos, float angle, float speed, i3
     else it->counter = spawn_count % 32 + 0x10;
     it->state = 6;
     it->type = type;
-    if (type == kItemSeason) season_slots[it->index / 32] |= 1u << (it->index % 32);
+    if (type == kItemSeason) {
+        season_slots[it->index / 32] |= 1u << (it->index % 32);
+        if (globals->private_season_items) {
+            if (season_owner < 0) {
+                for (int n = 0; n < globals->player_count; ++n) {
+                    season_owner = serial;
+                    serial = (serial + 1) % globals->player_count;
+                    if (!globals->stock(season_owner).eliminated) break;
+                }
+            }
+            it->recipient = i8(season_owner);
+        }
+    }
     it->offscreen_indicator = type;
     it->pos = pos;
     it->direction = PolarDirection(angle);
@@ -185,7 +198,8 @@ void ItemManager::appear(Item& it) {
     int script;
     if (it.type == kItemSeason) {
         it.state = 3;
-        script = kSeasonItemScriptBase + globals->season;
+        const int season = it.recipient >= 0 ? globals->stock(it.recipient).season : globals->season;
+        script = kSeasonItemScriptBase + season;
     } else {
         script = kItemScripts[it.type][0];
         it.state = 2;
@@ -213,7 +227,6 @@ void ItemManager::update(float gs) {
     active_count = 0;
     const float scale = attract_scale;
     Player* primary = player;
-    const bool force_attract = bomb_attract || release_attract || dialogue;
     // 道具结算不会移动自机、改变机体或复活出局玩家。每帧只筛一次可拾取的座位。
     struct Collector {
         Player* pilot;
@@ -229,7 +242,6 @@ void ItemManager::update(float gs) {
         collectors[count++] = {&pilot, seat, above};
         team_above_line |= above;
     });
-    const bool player_can_collect = count != 0;
 
     for (int i = next_active(0); i < kSlots; i = next_active(i + 1)) {
         Item& it = items[i];
@@ -240,21 +252,29 @@ void ItemManager::update(float gs) {
             continue;   // 出现当帧不推进 VM / 计时
         }
 
+        const bool personal = it.type == kItemSeason && globals->private_season_items;
         const bool resource = globals->player_count > 1 && (it.type == kItemPower || it.type == kItemBigPower ||
-                              it.type == kItemFullPower || it.type == kItemSeason);
+                              it.type == kItemFullPower || (it.type == kItemSeason && !personal));
         auto distance2 = [&](int j) {
             const Vec3& pos = collectors[j].pilot->pos;
             const float dx = pos.x - it.pos.x, dy = pos.y - it.pos.y;
             return dx * dx + dy * dy;
         };
         int best = 0;
+        bool player_can_collect = count != 0;
         if (it.recipient >= 0) {
             while (best < count && collectors[best].seat != it.recipient) ++best;
             if (best == count) {
-                if (it.life_donor >= 0) { release(it); continue; }
-                it.recipient = -1;
-                it.state = 1;
-                it.velocity = {};
+                if (it.life_donor >= 0 || (personal && globals->stock(it.recipient).eliminated)) {
+                    release(it);
+                    continue;
+                }
+                if (personal) player_can_collect = false;
+                else it.recipient = -1;
+                if (!personal || it.state == 4 || it.state == 5) {
+                    it.state = 1;
+                    it.velocity = {};
+                }
                 best = 0;
             }
         }
@@ -274,6 +294,8 @@ void ItemManager::update(float gs) {
             }
         }
         player = player_can_collect ? collectors[best].pilot : primary;
+        const bool bomb_attract = personal ? (attract_seats & (1u << it.recipient)) != 0 : attract_seats != 0;
+        const bool force_attract = (!personal || player_can_collect) && (bomb_attract || dialogue);
         const bool above_line = player_can_collect && (resource ? team_above_line : collectors[best].above_line);
         auto assign_resource = [&](bool automatic) {
             if (!resource || !player_can_collect) return false;
@@ -383,7 +405,7 @@ void ItemManager::update(float gs) {
             const Vec3 v = it.direction.scaled(speed);
             it.velocity.x = v.x;
             it.velocity.y = v.y;
-            if (bomb_attract || release_attract) it.flag = 1;
+            if (bomb_attract) it.flag = 1;
             if (it.speed <= 0.0f) {
                 it.velocity = {0.0f, 0.0f, 0.0f};
                 it.speed = 0;
@@ -441,7 +463,7 @@ void ItemManager::update(float gs) {
             } else if (contact) {
                 PilotScope scope(*globals, player_can_collect ? collectors[best].seat : 0);
                 collect(it);
-                play_sfx(0x25, it.pos.x);
+                if (visible(it)) play_sfx(0x25, it.pos.x);
                 release(it);
                 continue;
             }
@@ -621,10 +643,10 @@ void ItemManager::add_point_value(float value) {
 }
 
 bool ItemManager::add_season_gauge() {
-    // 0x43de50：量表 +1（封顶），返回是否跨过子机阈值
+    // 0x43de50：量表封顶，返回是否跨过子机阈值
     if (globals->season_gauge_max <= globals->season_gauge) return false;
     const i32 before = globals->season_option_count();
-    i32 next = globals->season_gauge + 1;
+    i32 next = globals->season_gauge + globals->player_count;
     if (globals->season_gauge_max < next) next = globals->season_gauge_max;
     globals->season_gauge = next;
     return before != globals->season_option_count();
@@ -651,7 +673,7 @@ void ItemManager::collect(Item& it) {
     case kItemSeason:
         if (add_season_gauge()) {
             player->setup_options(*animations, *globals);
-            popup(it.pos, -1, 0xffffff40u);
+            if (visible(it)) popup(it.pos, -1, 0xffffff40u);
             if (gui == nullptr || gui->viewer < 0 || globals->active_seat == gui->viewer)
                 play_sfx(0x3f, it.pos.x);
         }
@@ -672,15 +694,19 @@ void ItemManager::collect(Item& it) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 0x4307a0
+bool ItemManager::visible(const Item& it) const {
+    return it.type != kItemSeason || !globals->private_season_items || !gui ||
+           gui->viewer < 0 || gui->viewer == it.recipient;
+}
 
+// 0x4307a0
 void ItemManager::draw(AnmRenderer& renderer, bool season_pass) {
     for (int word = 0; word < int(occupied.size()); ++word) {
         u32 bits = season_pass ? season_slots[word] : occupied[word] & ~season_slots[word];
         for (; bits; bits &= bits - 1) {
             const int i = word * 32 + __builtin_ctz(bits);
             Item& it = items[i];
-            if ((it.vm.flags_lo & 1u) == 0 || it.counter >= 1) continue;
+            if ((it.vm.flags_lo & 1u) == 0 || it.counter >= 1 || !visible(it)) continue;
             it.vm.entity_offset = it.pos;
             if (i < kNormalSlots) indicators[i].entity_offset = it.pos;
             if (it.vm.pos.y >= -8.0f) {

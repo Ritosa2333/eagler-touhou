@@ -29,6 +29,7 @@ struct GameGlobals : PilotStock {
     static constexpr int kMaxPlayers = 3;
     int player_count = 1;
     bool challenge = false, keep_bullets_on_miss = false;
+    bool private_season_items = false;
     int active_seat = 0;
     Player* pilots[kMaxPlayers] = {};
     PilotStock inactive[kMaxPlayers];

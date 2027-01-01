@@ -52,13 +52,14 @@ bool Room::fail(const char* reason) {
 
 bool Room::open(const u32* words, u32 count, const char* url, const char* viewer, u64 now) {
     if (!words || count != 16 + build.size() || !url || words[0] > GameGlobals::kMaxPlayers ||
-        words[1] >= words[0] || words[4] > 9 || !words[7] || words[19] > 3 ||
+        words[1] >= words[0] || words[4] > 9 || !words[7] || words[19] > 7 ||
         (words[18] && (words[18] != FrameState::limit || words[4]))) return false;
     start.count = int(words[0]);
     start.difficulty = int(words[2]);
     start.seed = words[3];
     start.challenge = words[19] & 1;
     start.keep_bullets_on_miss = words[19] & 2;
+    start.private_season_items = words[19] & 4;
     std::copy_n(words + 14, build.size(), build.begin());
     for (int seat = 0; seat < start.count; ++seat) {
         start.shot[seat] = int(words[8 + seat * 2]);

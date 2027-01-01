@@ -151,6 +151,13 @@ void mark_for_destroy(Laser& l) noexcept {
     l.lifecycle = (l.lifecycle & ~0x4u) | 0x2u;
 }
 
+// 整条消掉的激光要到下次更新才摘链，重叠的炸弹或解放不能再领一份私有掉落。
+bool can_cancel(const Laser& l, i32 item_mode, const BulletManager* bullets) {
+    if (l.state == LaserState::Dead) return false;
+    if (!(l.lifecycle & kLaserDestroyCountMask) || (item_mode != 4 && item_mode != 5)) return true;
+    return !bullets || !bullets->globals || !bullets->globals->private_season_items;
+}
+
 // 原版各遍历（0x431510 / 0x431a70 / 0x431af0 / 0x431950 / 0x4319e0）都先取好 next 再处理当前激光：
 // 链尾激光处理期间派生的子激光（反弹 / 切分）要到下一次遍历才被访问。fn 返回 true 表示摘除当前激光
 template <typename Fn>
@@ -230,7 +237,10 @@ Laser* LaserManager::allocate(LaserKind kind) {
     Laser& l = *lasers.back();
     l.kind = kind;
     l.id = next_handle;
-    l.age_timer.reset();  // 0x430fc0：构造只复位存活计时（previous = -1），其余计时器留给各 init
+    l.age_timer.reset();
+    if (kind != LaserKind::Beam) {
+        for (auto& timer : l.graze_timer) timer.reset();
+    }
     l.vm_beam.owner = &l;
     l.vm_origin.owner = &l;
     l.vm_tip.owner = &l;
@@ -455,19 +465,20 @@ bool LaserManager::step(Laser& l) {
 }
 
 void LaserManager::collide_player(Laser& l, bool force_graze) {
-    auto collide = [&]() {
+    auto collide = [&](Timer& timer) {
         switch (l.kind) {
-        case LaserKind::Line: collide_player_line(l, force_graze); break;
-        case LaserKind::Infinite: collide_player_infinite(l, force_graze); break;
-        case LaserKind::Curve: collide_player_curve(l, force_graze); break;
+        case LaserKind::Line: collide_player_line(l, force_graze, timer); break;
+        case LaserKind::Infinite: collide_player_infinite(l, force_graze, timer); break;
+        case LaserKind::Curve: collide_player_curve(l, force_graze, timer); break;
         case LaserKind::Beam: break;
         }
     };
-    if (!bullets || !bullets->globals || bullets->globals->player_count == 1) return collide();
+    const auto* globals = bullets ? bullets->globals : nullptr;
+    if (!globals || globals->player_count == 1) return collide(l.graze_timer[0]);
     Player* primary = player;
-    bullets->globals->for_each_player(primary, [&](Player& pilot, int) {
+    globals->for_each_player(primary, [&](Player& pilot, int seat) {
         player = &pilot;
-        collide();
+        collide(l.graze_timer[globals->private_season_items ? seat : 0]);
     });
     player = primary;
 }
@@ -538,7 +549,6 @@ void LaserManager::init_line(Laser& l) {
     l.spawn_grace_timer.set(30);
     l.invuln_timer.set(3);
     if (a.spawn_sfx >= 0) push_sfx(a.spawn_sfx);
-    l.graze_timer.reset();
     l.frame_timer.reset();
     l.pos = a.origin;
     if (a.start_offset != 0.0f) {
@@ -873,7 +883,7 @@ void LaserManager::graze_at_player_foot(const Vec3& seg_origin, float seg_angle,
 }
 
 // 0x433510：直线激光默认跳过前 1/10 长度、只取 4/5 长参与判定（flags bit1 = 全长）
-void LaserManager::collide_player_line(Laser& l, bool force_graze) {
+void LaserManager::collide_player_line(Laser& l, bool force_graze, Timer& graze_timer) {
     if (!(16.0f < l.length && 3.0f < l.width)) return;
     const bool full_length = (l.line.flags & 0x2u) != 0;
     Vec3 origin = l.pos;
@@ -889,8 +899,8 @@ void LaserManager::collide_player_line(Laser& l, bool force_graze) {
         return;
     }
     if (r == 2) {
-        if (l.graze_timer.current % 3 == 0) graze_at_player_foot(origin, l.angle, full_length ? l.pos.z : 0.0f);
-        l.graze_timer.tick(game_speed);
+        if (graze_timer.current % 3 == 0) graze_at_player_foot(origin, l.angle, full_length ? l.pos.z : 0.0f);
+        graze_timer.tick(game_speed);
     }
 }
 
@@ -918,7 +928,6 @@ void LaserManager::init_infinite(Laser& l) {
     l.ex_index = a.start_ex;
     l.width = 2.0f;
     l.id = a.handle;
-    l.graze_timer.reset();
     l.curve_full_width = 0.0f;
 }
 
@@ -1000,7 +1009,7 @@ bool LaserManager::step_infinite(Laser& l) {
 }
 
 // 0x435610：仅展开 / 维持期判定，取 9/10 长
-void LaserManager::collide_player_infinite(Laser& l, bool force_graze) {
+void LaserManager::collide_player_infinite(Laser& l, bool force_graze, Timer& graze_timer) {
     if (!(l.state == LaserState::Expand || l.state == LaserState::Active) || !(16.0f < l.length)) return;
     const float hit_width = (32.0f > l.width) ? l.width * 0.5f : l.width - (l.width + 16.0f) / 3.0f;
     const int r = test_player_segment(l.pos, l.angle, l.length * 0.9f, hit_width, force_graze);
@@ -1009,8 +1018,8 @@ void LaserManager::collide_player_infinite(Laser& l, bool force_graze) {
         return;
     }
     if (r == 2) {
-        if (l.graze_timer.current % 3 == 0) graze_at_player_foot(l.pos, l.angle, 0.0f);
-        l.graze_timer.tick(game_speed);
+        if (graze_timer.current % 3 == 0) graze_at_player_foot(l.pos, l.angle, 0.0f);
+        graze_timer.tick(game_speed);
     }
 }
 
@@ -1221,7 +1230,6 @@ void LaserManager::init_curve(Laser& l) {
 
     l.spawn_grace_timer.set(30);
     if (a.spawn_sfx >= 0) push_sfx(a.spawn_sfx);
-    l.graze_timer.reset();
 }
 
 // 0x438cb0：曲线激光的 Ex 解释——Ex 4 / 8 不直接改速度，而是追加一段新的运动律
@@ -1366,7 +1374,7 @@ bool LaserManager::step_curve(Laser& l) {
 }
 
 // 0x437cf0：逐节点线段判定（累计 16 像素后才开始），擦弹点取首个命中的节点
-void LaserManager::collide_player_curve(Laser& l, bool force_graze) {
+void LaserManager::collide_player_curve(Laser& l, bool force_graze, Timer& graze_timer) {
     const i32 n = l.curve.node_count;
     if (player && n >= 2 && i32(l.curve_nodes.size()) >= n) {
         float accumulated = 0.0f;
@@ -1388,14 +1396,14 @@ void LaserManager::collide_player_curve(Laser& l, bool force_graze) {
             const int r = test_player_segment(seg_origin, node.angle, node.speed, l.width * 0.5f, force_graze);
             if (r == 1) {
                 cancel_curve_rect(l, player->pos, Vec3{32.0f, 32.0f, 0.0f}, 0.0f, 0, true);
-            } else if (r == 2 && !graze_recorded && l.graze_timer.current % 3 == 0) {
+            } else if (r == 2 && !graze_recorded && graze_timer.current % 3 == 0) {
                 graze_pos = Vec3{seg_origin.x, seg_origin.y, 0.0f};  // z 口径见 graze_at_player_foot
                 graze_recorded = true;
             }
         }
         if (graze_recorded && bullets) bullets->graze(graze_pos, player);
     }
-    l.graze_timer.tick(game_speed);
+    graze_timer.tick(game_speed);
 }
 
 // =============================================================================================
@@ -1493,7 +1501,7 @@ i32 LaserManager::cancel_radius(const Vec3& center, float radius, i32 item_mode,
     last_cancel_center = center;
     i32 total = 0;
     visit_existing(lasers, [&](Laser& l) {
-        if (l.state != LaserState::Dead) total += cancel_circle(l, center, radius, item_mode, respect_immunity);
+        if (can_cancel(l, item_mode, bullets)) total += cancel_circle(l, center, radius, item_mode, respect_immunity);
         return false;
     });
     return total;
@@ -1505,7 +1513,7 @@ i32 LaserManager::cancel_rect(const Vec3& center, const Vec3& size, float rect_a
     last_cancel_size = size;
     i32 total = 0;
     visit_existing(lasers, [&](Laser& l) {
-        if (l.state != LaserState::Dead && (l.lifecycle & kLaserRanOnce) != 0)
+        if (can_cancel(l, 5, bullets) && (l.lifecycle & kLaserRanOnce) != 0)
             total += cancel_rect_single(l, center, size, rect_angle, 5, true);
         return false;
     });

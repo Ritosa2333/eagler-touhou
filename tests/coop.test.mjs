@@ -71,6 +71,11 @@ for (const count of [2, 3]) {
   }, () => {
     assert.equal(execFileSync(harness, ['coop-visuals', dat, String(count)], {encoding: 'utf8'}).trim(), 'ok');
   });
+  test(`th16 ${count}P | 季节道具独立显示、拾取、擦弹与伤害分配`, {
+    skip: !existsSync(dat) && 'original th16.dat not present',
+  }, () => {
+    assert.equal(execFileSync(harness, ['coop-season', dat, String(count)], {encoding: 'utf8'}).trim(), 'ok');
+  });
   test(`th16 ${count}P | 按席位增加火力、自动收点、转赠与救援`, {
     skip: !existsSync(dat) && 'original th16.dat not present',
   }, () => {
