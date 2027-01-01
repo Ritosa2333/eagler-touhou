@@ -11,8 +11,8 @@ for (const port of ['th08', 'th08-mp', 'th09', 'th10', 'th10-mp', 'th13', 'th13-
     const {loader, wasm} = compileRenderer(root, {swapFailure: true});
     const browser = await launchBrowser();
     t.after(() => browser.close());
-    // TH08 draws its loading screen synchronously and checks present() itself.
-    const modes = port.startsWith('th08') ? [false, true] : [false];
+    // TH08 loading and TH10 interpolated draws both read the immediate result.
+    const modes = port.startsWith('th08') || port.startsWith('th10') ? [false, true] : [false];
     for (const immediate of modes) for (const loss of [false, true]) {
       const operation = immediate ? 'immediate' : 'deferred';
       await t.test(operation + (loss ? ' lost WebGL context' : ' SDL swap failure'), async sub => {
