@@ -63,6 +63,20 @@ int main()
         }
         assert(swaps.Delay(time + scan * 9, scan) == 0);
     }
+    using eagler::presentation::SampleDisplayElapsed;
+    double last = -1.;
+    assert(SampleDisplayElapsed(0., last) == 0.);
+    assert(SampleDisplayElapsed(100., last) == 100.);
+    for (double stale : {100., 5., -1., std::numeric_limits<double>::infinity(),
+                         std::numeric_limits<double>::quiet_NaN()}) {
+        assert(SampleDisplayElapsed(stale, last) == 0.);
+        assert(SampleDisplayElapsed(100., last) == 0.);
+    }
+    assert(SampleDisplayElapsed(116., last) == 16.);
+    last = -1.;
+    assert(SampleDisplayElapsed(300., last) == 0.);
+    assert(SampleDisplayElapsed(317., last) == 17.);
+
     constexpr double period = 1.0 / 60.0;
     const double tolerance = WebFrameEarlyTolerance(period);
     double previous = 0.0;
