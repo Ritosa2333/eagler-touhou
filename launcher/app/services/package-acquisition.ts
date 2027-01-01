@@ -11,7 +11,7 @@ import {fetchPackageFile, installPackageFromAcquisition, installParsedPackageZip
 import {parsePackageZip} from '../../package/package-zip.mjs';
 import {readCurrentPackageGeneration, readPackageObject, packageObjectMatches, reuseVerifiedPackageObjects,garbageCollectPackageStore} from '../../package/package-store.mjs';
 import {adaptLegacyGamePackToPackage} from '../../compat/legacy-package-adapter.mjs';
-import {isLegacyPreloadPackage, readPreloadOriginalFiles, splitPreloadPackage} from '../../compat/preload-original-files.mjs';
+import {isLegacyPreloadPackage, preloadOutputLayout, readPreloadOriginalFiles, splitPreloadPackage} from '../../compat/preload-original-files.mjs';
 import {legacyPreloadPath} from '../../src/contracts/legacy-preload.mts';
 import {parseStoredGameDataPack} from '../../compat/legacy-game-pack.mjs';
 import {HOST_PROTOCOL, PRODUCT_GAMES, gameIdForProduct, isMultiplayerProductId, productEnabledForBuild,
@@ -118,6 +118,13 @@ const isPC98 = (game: GameId) => game === 'th01' || game === 'th02' || game === 
 const isNativePC98 = (game: GameId): game is 'th02'|'th03' => game === 'th02' || game === 'th03';
 const incompatiblePC98 = (game: GameId, descriptor: PackageDescriptor) => isNativePC98(game) &&
   (descriptor.runtimeRequirement?.dataLayout !== PRODUCT_GAMES[game].dataLayout || !!descriptor.components?.['pc98-manifest']);
+function incompatibleLayout(descriptor: PackageDescriptor, required?: string) {
+  const actual = descriptor.runtimeRequirement?.dataLayout;
+  if (!required || !actual || actual === required) return false;
+  if (preloadOutputLayout(descriptor) === required) return false;
+  return !(isTh075Resources({game: descriptor.game, descriptor}) &&
+    required === 'sha256-31f13ab255731fc7490659c30a8105ce7377a873c26ef64c8c7af1e9e0669759');
+}
 function requiredShared(game: GameId) {const product = PRODUCT_GAMES[game]; return 'requiredShared' in product ? product.requiredShared : [];}
 
 /** Main app 3887–3978, 3980–4110, 5678–5953. Canonical Package Store and
@@ -165,17 +172,20 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     metadata.getSnapshot().siteManifest?.games.th075?.gameData.path === 'th075.data';
   const installPublished: typeof installPublishedPackage = (game, options) => {
     const gameVersion = options.gameVersion ?? getGameVersion(game as GameId);
-    if (gameVersion !== 'original' || !isPC98(game as GameId)) return deps.installPublished(game, {...options, gameVersion});
+    if (gameVersion !== 'original') return deps.installPublished(game, {...options, gameVersion});
     const hosted = metadata.getSnapshot().siteManifest?.games[game as GameId]?.gameData;
     return deps.installPublished(game, {...options, gameVersion, validatePublication: descriptor => {
       const requirement = descriptor.runtimeRequirement;
       const data = requirement && descriptor.files[requirement.dataFile];
-      if (requirement?.protocol !== HOST_PROTOCOL || requirement.target !== game ||
+      if (isPC98(game as GameId) && (requirement?.protocol !== HOST_PROTOCOL || requirement.target !== game ||
           incompatiblePC98(game as GameId, descriptor) ||
           (hosted?.layout && requirement?.dataLayout !== hosted.layout) ||
           (hosted?.sha256 && data?.sha256 !== hosted.sha256) ||
-          (hosted?.bytes && data?.bytes !== hosted.bytes)) {
+          (hosted?.bytes && data?.bytes !== hosted.bytes))) {
         throw new GameDataAcquisitionError('游戏资源与运行版本不匹配');
+      }
+      if (incompatibleLayout(descriptor, hosted?.layout)) {
+        throw new GameDataAcquisitionError('游戏资源与当前版本不兼容，请更新游戏资源');
       }
       options.validatePublication?.(descriptor);
     }});
@@ -232,13 +242,15 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
           const bytes = await response.arrayBuffer(); checkPreparationAbort(request.signal); return bytes;
         }, onProgress: value => progress(request, 'package.installingResourcesProgress', {...value}),
       });
-      checkPreparationAbort(request.signal); await installedChanged(game); return result;
+      await installedChanged(game); checkPreparationAbort(request.signal); return result;
     } finally {request.onAcquisitionActivity?.(false);}
   }
   const installRequestedPackage = installPublished;
 
   async function migratePreload(generation:InstalledPackageGeneration, request:AcquisitionRequest, source:'local'|'remote'='remote') {
     if (!isLegacyPreloadPackage(generation)) return generation;
+    if (descriptorGameVersion(generation.descriptor) === 'original' &&
+        incompatibleLayout(generation.descriptor, metadata.getSnapshot().siteManifest?.games[generation.game]?.gameData.layout)) return generation;
     const read = async (id:string):Promise<Blob> => {
       checkPreparationAbort(request.signal);
       const declaration=generation.descriptor.files[id], objectId=generation.files[id]?.objectId;
@@ -275,7 +287,12 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     const installPublished: typeof installRequestedPackage = async (game, options) => {
       const result=await installRequestedPackage(game, game === 'th128' && options.preferredLanguage == null
         ? {...options, preferredLanguage: request.language} : options);
-      return {...result,generation:await migratePreload(result.generation,request)};
+      // Refresh the committed installation even if cancellation stops preload migration.
+      let generation: InstalledPackageGeneration;
+      try {generation = await migratePreload(result.generation, request);}
+      finally {await installedChanged(result.generation.game);}
+      checkPreparationAbort(request.signal);
+      return {...result, generation};
     };
     checkPreparationAbort(request.signal);
     const game = gameIdForProduct(request.productId);
@@ -301,7 +318,6 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         const result = await installPublished(game, {...publication, gameVersion, addComponents: [], onTotals: request.onPackageTotals,
           fetchImpl: getPackageFetch(game, request), signal: request.signal,
           onProgress: value => progress(request, 'package.installingResourcesProgress', {...value})});
-        checkPreparationAbort(request.signal); await installedChanged(game);
         return {kind: 'managed', generation: result.generation, deferredUpdate: null};
       } catch (error) {
         checkPreparationAbort(request.signal);
@@ -362,7 +378,6 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
             expectedGenerationId: installed.generation.id, fetchImpl: getPackageFetch(game, request), preferredLanguage: request.language,
             onTotals: request.onPackageTotals,
             signal: request.signal, onProgress: value => progress(request, 'package.installingResourcesProgress', {...value})});
-          checkPreparationAbort(request.signal); await installedChanged(game);
           return {kind: 'managed', generation: result.generation, deferredUpdate: null};
         } finally {request.onAcquisitionActivity?.(false);}
       }
@@ -398,31 +413,32 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
             const result = await installPublished(game, {catalog: metadataSnapshot.releaseCatalog!, catalogUrl,
               gameVersion, expectedGenerationId: generation.id, preserveLocalSource: true, signal: request.signal, onTotals: request.onPackageTotals,
               fetchImpl: getPackageFetch(game, request), onProgress: value => progress(request, 'package.installingResourcesProgress', {...value})});
-            checkPreparationAbort(request.signal);
-            await installedChanged(game);
             return {kind: 'managed', generation: result.generation, deferredUpdate: null};
           } finally {request.onAcquisitionActivity?.(false);}
         }
       } else {
       const requiredLayout = metadata.getSnapshot().siteManifest?.games[game]?.gameData.layout;
-      const installedLayout = installed.generation!.descriptor.runtimeRequirement?.dataLayout;
-      if (!isLegacyPreloadPackage(installed.generation) && requiredLayout && installedLayout && requiredLayout !== installedLayout &&
-          !(isTh075Resources(installed.generation) && requiredLayout === 'sha256-31f13ab255731fc7490659c30a8105ce7377a873c26ef64c8c7af1e9e0669759')) {
+      if (incompatibleLayout(installed.generation!.descriptor, requiredLayout)) {
         request.onAcquisitionActivity?.(true);
         try {
           progress(request, 'package.installingResources');
           if (originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) throw new GameDataAcquisitionError(t('package.importServerNoFiles'));
           const publication = await getPublication(gameVersion, request.signal);
           if (!publication.catalog?.games[game]) throw new Error('游戏资源与当前版本不兼容，请更新游戏资源');
+          const checkLayout = (descriptor: PackageDescriptor) => {
+            if (descriptor.runtimeRequirement?.dataLayout !== requiredLayout)
+              throw new Error('游戏资源与当前版本不兼容，请更新游戏资源');
+          };
           const result = await installPublished(game, {...publication, gameVersion,
             expectedGenerationId: installed.generation!.id, preserveLocalSource: true,
+            validatePublication: descriptor => {
+              // A legacy preload acquires its new layout when it is split into original files.
+              if (!isLegacyPreloadPackage({descriptor})) checkLayout(descriptor);
+            },
             addComponents: [], signal: request.signal, fetchImpl: getPackageFetch(game, request), onTotals: request.onPackageTotals,
             onProgress: value => progress(request, 'package.installingResourcesProgress', {...value})});
-          checkPreparationAbort(request.signal);
-          if (result.generation.descriptor.runtimeRequirement?.dataLayout !== requiredLayout)
-            throw new Error('游戏资源与当前版本不兼容，请更新游戏资源');
+          checkLayout(result.generation.descriptor);
           installed = {...installed, generation: result.generation};
-          await installedChanged(game);
         } catch (error) {
           checkPreparationAbort(request.signal);
           throw new GameDataAcquisitionError(downloadFailureDetail(error, t) || preparationErrorText(error), {cause: error});
@@ -445,7 +461,6 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         const result = await installPublished(game, {catalog, catalogUrl, gameVersion: request.gameVersion ?? "original", addComponents: [], fetchImpl: getPackageFetch(game, request), signal: request.signal,
           onTotals: request.onPackageTotals,
           onProgress: value => progress(request, 'package.installingResourcesProgress', {...value})});
-        checkPreparationAbort(request.signal); await installedChanged(game);
         return {kind: 'managed', generation: result.generation, deferredUpdate: null};
       } catch (error) {
         checkPreparationAbort(request.signal);
@@ -882,7 +897,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
             expectedGenerationId: installed.generation.id, preserveLocalSource: true, signal: request.signal,
             fetchImpl: getPackageFetch(game), preferredLanguage: request.language,
             onProgress: value => progress(request, 'package.installingResourcesProgress', {...value})});
-          checkPreparationAbort(request.signal); await installedChanged(game);
+          await installedChanged(game); checkPreparationAbort(request.signal);
           return {kind: 'managed', generation: result.generation, deferredUpdate: null};
         } finally {request.onUpdateActivity?.(false);}
       }

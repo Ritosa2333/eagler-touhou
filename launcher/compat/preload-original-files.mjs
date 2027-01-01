@@ -29,8 +29,13 @@ export async function readPreloadOriginalFiles(game, blob, overrides = new Map()
 }
 
 /** Prepare the new generation without touching the current installation. */
+export function preloadOutputLayout(descriptor) {
+  return isLegacyPreloadPackage({descriptor}) ? PRODUCT_CONTENT[descriptor.game].dataLayout : null;
+}
+
 export async function splitPreloadPackage(generation, {read, signal}) {
-  if (!isLegacyPreloadPackage(generation)) return null;
+  const dataLayout = preloadOutputLayout(generation?.descriptor);
+  if (!dataLayout) return null;
   const descriptor = structuredClone(generation.descriptor), game = descriptor.game;
   delete descriptor.runtime;
   delete descriptor.runtimes;
@@ -73,7 +78,7 @@ export async function splitPreloadPackage(generation, {read, signal}) {
     if (index>=0) {if (!descriptor.base.files.includes(id)) descriptor.base.files.push(id);dataFiles.push(id);}
     else {descriptor.components['focus-hitbox'] = {type:'resource',files:[id]};descriptor.base.files.push(id);dataFiles.push(id);}
   }
-  descriptor.runtimeRequirement = {...descriptor.runtimeRequirement, dataFile:dataId, dataFiles, dataLayout:PRODUCT_CONTENT[game].dataLayout};
+  descriptor.runtimeRequirement = {...descriptor.runtimeRequirement, dataFile:dataId, dataFiles, dataLayout};
   descriptor.revision = 'original-' + (await sha256Hex(new TextEncoder().encode(JSON.stringify(descriptor.files)))).slice(0,32);
   return {descriptor,payloads};
 }
