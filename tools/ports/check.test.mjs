@@ -212,6 +212,22 @@ test('a report contains only the game and mode actually selected for this run', 
   assert.deepEqual(check([{...record, gates:[inputs, {...built, evidence:{sha256:'b'.repeat(64)}}]}]), []);
 });
 
+test('source inputs bind shared formats to the games that consume them', () => {
+  const content = resolve(repoRoot, 'common/formats/th075-content.mjs');
+  const replay = resolve(repoRoot, 'common/formats/th09-replay.mjs');
+  const encoding = resolve(repoRoot, 'common/tools/cp932.mjs');
+  for (const game of ['th075', 'th09']) {
+    for (const target of targets({game})) {
+      const {inputFiles} = inspectInputs(target);
+      const files = new Set(inputFiles);
+      assert.equal(inputFiles.length, files.size);
+      assert.equal(files.has(content), game === 'th075');
+      assert.equal(files.has(encoding), game === 'th075');
+      assert.equal(files.has(replay), game === 'th09');
+    }
+  }
+});
+
 test('th12 source identity includes the shipped SDL browser boundary in both variants',()=>{
   for(const target of targets({game:'th12',variant:'both'})){
     const input=inspectInputs(target),suffixes=input.inputFiles.map(file=>file.replaceAll('\\','/'));
