@@ -50,6 +50,17 @@ bool user_replay_name(const std::string& name) {
            name.compare(name.size() - 4, 4, ".rpy") == 0;
 }
 #endif
+
+void present_frame(Application& app) {
+#if TH_ENABLE_THPRAC
+    app.practice.render(app);
+    const auto before = app.graphics.backend.stats.presentations;
+#endif
+    app.graphics.present();
+#if TH_ENABLE_THPRAC
+    if (app.graphics.backend.stats.presentations != before) app.practice.presented();
+#endif
+}
 }  // namespace
 
 Application::~Application() {
@@ -348,13 +359,7 @@ bool Application::step(FrameTiming* timing) {
         timing->audio = host_now_ns() - began;
         began = host_now_ns();
     }
-#if TH_ENABLE_THPRAC
-    practice.render(*this);
-#endif
-    graphics.present();
-#if TH_ENABLE_THPRAC
-    practice.presented();
-#endif
+    present_frame(*this);
     if (timing != nullptr) timing->present = host_now_ns() - began;
     ++frames;
     if (!graphics.error.empty()) failure = graphics.error;
@@ -398,13 +403,7 @@ bool Application::step_at(double wall_seconds, FrameTiming* timing) {
         began = host_now_ns();
     }
     if (steps != 0) {
-#if TH_ENABLE_THPRAC
-        practice.render(*this);
-#endif
-        graphics.present();
-#if TH_ENABLE_THPRAC
-        practice.presented();
-#endif
+        present_frame(*this);
     }
     if (timing != nullptr) timing->present = host_now_ns() - began;
     ++frames;

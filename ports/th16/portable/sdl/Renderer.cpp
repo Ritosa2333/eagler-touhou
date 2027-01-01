@@ -1,4 +1,5 @@
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlWindowSwap.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
@@ -359,7 +360,6 @@ bool Renderer::commit(bool repeat){u32 id=pending;if(!id){if(!repeat||!presented
  auto s=resolve(owner,id);auto& g=surface(id);pending=0;presented=id;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
 #ifdef __EMSCRIPTEN__
  glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,0,flip_present_y?0:height,width,flip_present_y?height:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
- SDL_GL_SwapWindow(window);
 #else
  const auto view=eagler::presentation::SdlGameViewport(width,height);
  const int top=height-view.y,bottom=top-view.height;
@@ -375,9 +375,9 @@ bool Renderer::commit(bool repeat){u32 id=pending;if(!id){if(!repeat||!presented
  drawState=DrawStateCache{};
  currentProgram=currentLayout=0;
  boundTexture=readFramebuffer=drawFramebuffer=~0u;
- // A failed swap means the window can no longer show frames; the host exits on it.
- if(!SDL_GL_SwapWindow(window)){failure=SDL_GetError();return false;}
 #endif
+ // A failed swap means the window can no longer show frames; the host exits on it.
+ if(!eagler::presentation::SwapSdlWindow(window)){failure=SDL_GetError();return false;}
  stats.presentations++;
  if(gl_checks){const GLenum error=glGetError();if(error&&error!=last_gl_error)std::fprintf(stderr,"SDL GL error after present: 0x%x\n",error);last_gl_error=error;}
  return true;}

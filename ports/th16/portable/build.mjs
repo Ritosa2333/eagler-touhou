@@ -68,6 +68,7 @@ const allHeaders = [
   resolve(sharedRoot, 'include/eagler/io/SdlReadFile.hpp'),
   resolve(sharedRoot, 'include/eagler/text/Cp932Table.hpp'),
   resolve(sharedRoot, 'include/eagler/presentation/SdlGameViewport.hpp'),
+  resolve(sharedRoot, 'include/eagler/presentation/SdlWindowSwap.hpp'),
   resolve(sharedRoot, 'browser/browser-gamepad-input.hpp'),
 ];
 await printRuntimeInputs({workspace, root, sources: sources.map(p => resolve(root, p)), headers: allHeaders, flags});
