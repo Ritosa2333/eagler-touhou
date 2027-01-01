@@ -18,8 +18,7 @@ globalThis.__thsssArchive = new Uint8Array([1]);
 const { launchRuntime } = await import(main);
 hooks.deregister();
 
-async function start(unlocked) {
-  let now = 0;
+async function start(unlocked, now = 0) {
   let nextFrame;
   const draws = [];
   let logic = 0;
@@ -40,11 +39,11 @@ async function start(unlocked) {
   });
   assert.equal(requested, Number(unlocked));
   return {
-    advance(ms) {
+    advance(ms, timestamp) {
       now += ms;
       const frame = nextFrame;
       nextFrame = undefined;
-      frame(now);
+      frame(timestamp ?? now);
       assert.equal(globalThis.__thsssFrameError, undefined);
     },
     get logic() { return logic; },
@@ -87,6 +86,17 @@ for (const unlocked of [false, true]) {
     assert.ok(run.draws.every(alpha => alpha >= 0 && alpha <= 1));
     run.stop();
   }
+  // The refresh can begin before launchRuntime samples performance.now().
+  // Charge the first 14 ms once, even when the first display time was 97.
+  const startup = await start(unlocked, 100);
+  startup.advance(1, 97);
+  startup.advance(13);
+  assert.equal(startup.logic, 0);
+  assert.equal(startup.draws.length, unlocked ? 2 : 0);
+  startup.advance(2);
+  assert.equal(startup.logic, 1);
+  startup.stop();
+
   const early = await start(unlocked);
   for (const [delta, count] of [[16, 1], [0, 1], [16, 1], [1, 2]]) {
     early.advance(delta);
