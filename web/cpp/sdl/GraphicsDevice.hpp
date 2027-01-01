@@ -1,6 +1,6 @@
 // th16 设备层：RenderDevice 的真机实现——ANM 纹理句柄 → 共享语义 GLES3 后端（portable/sdl/Renderer，与 th13/th15 同源不分叉）。
 //
-// 原版 0x46cdd0 族把 THTX 交给 D3D9 纹理；这里 CPU 解码为 BGRA8 后由 Renderer::surface() 惰性上传。
+// 原版 0x46cdd0 族把 THTX 交给 D3D9 纹理；这里由 Renderer::prepare() 同步上传解码后的 BGRA8。
 // text.anm 的 '@R' 渲染目标 entry（0x46d3b0 改写为后备缓冲尺寸）与后备缓冲都直接使用 GPU 表面；
 // 所有目标共用同一块深度缓冲（D3D 的自动深度 / 模板面不随 SetRenderTarget 切换）。
 //
@@ -24,7 +24,6 @@ class GraphicsDevice final : public RenderDevice {
         u32 width = 0, height = 0, revision = 0, renderScale = 1;
         touhou::graphics::PixelFormat format = touhou::graphics::PixelFormat::Bgra8;
         std::vector<u8> pixels;
-        std::vector<u8>* source = nullptr;  // 与 resources 中的 ANM 资源同寿命，首次写入时分离
         std::string identity;
     };
     std::map<u32, Texture> textures;
@@ -49,7 +48,7 @@ public:
 
     bool initialize(u32 render_scale);
     void set_skip_backbuffer_color(bool skip) { skip_backbuffer_color_ = skip; }
-    // 为 AnmResource 的每个 entry 建纹理句柄；无贴图且非 '@R' 的 entry 句柄为 0
+    // 建立纹理句柄并释放静态贴图的解码像素。资源复用时只需查询句柄表。
     bool preload(AnmResource&);
     void unload(const AnmResource&);
     u32 texture(const AnmResource&, u32 entry);
