@@ -635,6 +635,13 @@ async function command(m) {
     }
     case 'return-room':
       if (!runtimeBuild.multiplayer) throw Error('此 Runtime 不支持返回房间');
+      if (m.leaveRun === true) {
+        // The retained document may already have a different seat or run.
+        if (!launched || !Number.isSafeInteger(launchSerial) || launchSerial < 1 || m.launchSerial !== launchSerial)
+          throw Error('本次离开请求所属的对局已结束');
+        if (options.netplayMode === 'lan' && !options.netplaySpectator && !options.replayViewer)
+          globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
+      }
       roomOwned = true;
       roomHud?.close();
       spectatorPlayback?.stop();
@@ -651,8 +658,8 @@ async function command(m) {
       display.requireCurrent();
       return {presented: true};
     case 'launch':
-      launchSerial = Number(m.launchSerial) || 0;
       if (!launched) {
+        launchSerial = Number(m.launchSerial) || 0;
         if (roomPreview) core._th13_loop_stop();
         else await initializeTitle();
         launched = true;
