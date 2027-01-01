@@ -14,8 +14,9 @@ jobs:
     needs: scope
     name: Source history
     runs-on: ubuntu-latest
-    # A new join can require walking both parents across the full import history.
-    timeout-minutes: 60
+    # Multiple source joins can require two full waves of four subtree
+    # exports. Keep both parent chains and the standard Git ancestry checks.
+    timeout-minutes: 120
     steps:
     - uses: actions/checkout@v7
       with:
