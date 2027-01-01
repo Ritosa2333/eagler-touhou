@@ -93,4 +93,9 @@ test("an independent archive cannot change its game, omit a file or replace decl
     await writeFile(archive, zipSync(entries));
     rejection(verify("th06"), reason);
   }
+  await writeFile(archive, zipSync({
+    "package.json": strToU8(JSON.stringify(offlineDescriptor("th06"))),
+    "runtime.html": payload, "th075/runtime.html": payload,
+  }));
+  rejection(verify("th06"), /undeclared file th075\/runtime\.html/);
 });

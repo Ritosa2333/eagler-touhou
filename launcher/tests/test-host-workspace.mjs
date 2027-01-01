@@ -1,12 +1,13 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
 import { nodeHostExecutable } from "../lib/node-runtime.mjs";
 import { HOST_WORKSPACE_GAMES, inspectHostWorkspace, hostWorkspacePaths } from "../lib/host-workspace.mjs";
+import { writeOfflineSite } from "./support/offline-package.mjs";
 import { writeSyntheticRuntimeRelease } from "../tests/support/runtime-release-fixture.mjs";
 
 test("mixed sites need original inputs and Import ZIPs for downloadable games only", async ({onTestFinished}) => {
@@ -26,8 +27,15 @@ test("mixed sites need original inputs and Import ZIPs for downloadable games on
     await mkdir(site, { recursive: true });
     for (const file of ["deployment.json", "release-manifest.json", "checksums.txt"]) await writeFile(join(site, file), "{}");
   }
-  await mkdir(layout.importPackages);
-  await writeFile(join(layout.importPackages, "th06.zip"), "one");
+  await writeOfflineSite(layout.site, checked.packageGames);
+  const archive = game => join(layout.importPackages, game + ".zip");
+  const publish = (game, ...args) => {
+    const result = spawnSync(nodeHostExecutable(), [
+      "scripts/package-offline-game.mjs", layout.site, game, archive(game), ...args,
+    ], { encoding: "utf8", windowsHide: true });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  publish("th06");
   const inspect = (...args) => spawnSync(nodeHostExecutable(), [
     "scripts/inspect-host.mjs", "--root=" + root, "--post-import=1", "--music=midi", "--games=" + games.join(","),
     ...args,
@@ -39,7 +47,16 @@ test("mixed sites need original inputs and Import ZIPs for downloadable games on
   const empty = inspect("--json=1");
   assert.equal(empty.status, 1);
   assert.deepEqual(JSON.parse(empty.stdout).outputs.packages, { th06: true, th075: false });
-  await writeFile(join(layout.importPackages, "th075.zip"), "two");
+  await copyFile(archive("th06"), archive("th075"));
+  const wrong = inspect("--json=1");
+  assert.equal(wrong.status, 1, "A ZIP for another game cannot satisfy this slot");
+  assert.deepEqual(JSON.parse(wrong.stdout).outputs.packages, { th06: true, th075: false });
+  publish("th075", "--deflate");
+  await copyFile(archive("th06"), archive("th128"));
+  const extra = inspect("--json=1");
+  assert.equal(extra.status, 1, "Import-only games cannot have downloadable ZIPs");
+  assert.deepEqual(JSON.parse(extra.stdout).outputs.unexpectedPackages, ["th128.zip"]);
+  await rm(archive("th128"));
   const complete = inspect();
   assert.match(complete.stdout, /TH075 Import ZIP\s+READY/);
   assert.doesNotMatch(complete.stdout, /TH128 Import ZIP|generated outputs are incomplete/);
