@@ -79,6 +79,7 @@ export function RoomWorkspace(props: RoomViewProps) {
   const startingSpectator = state.spectatorRequested && state.launchBusy && preparation?.status === 'ready' && !context.launched;
   const launching = !!context.launchStage || startingSpectator || checking;
   const preparing = preparation?.status === 'preparing' || preparation?.status === 'importing';
+  const creatingRoom = room.created && !room.synced;
   const awaitingRoom = !room.synced && preparation?.status !== 'failed' && preparation?.status !== 'cancelled';
   const connecting = awaitingRoom && !launching && !preparing;
   const loading = launching || preparing || awaitingRoom;
@@ -109,7 +110,8 @@ export function RoomWorkspace(props: RoomViewProps) {
           {th075Score && <strong className="room-workspace-score" role="img" aria-label={`${t('th09.score')} ${th075Score.wins.join(' : ')}`}>
             {th075Score.wins.join(' : ')}
           </strong>}
-          <UiButton size="lg" className="mp-room-code mp-room-top-action" id="mpCopyRoomCode" type="button" aria-label={t('multiplayer.copyRoomCode')} onClick={()=>{void props.onCopyRoomCode(room.code);}}><span className="mp-room-code-label">{t('multiplayer.roomCode')}</span><strong id="mpRoomCode">{room.code}</strong>{icon('room-copy')}</UiButton>
+          <UiButton size="lg" className="mp-room-code mp-room-top-action" id="mpCopyRoomCode" type="button" hidden={creatingRoom} disabled={creatingRoom}
+            aria-label={t('multiplayer.copyRoomCode')} onClick={()=>{void props.onCopyRoomCode(room.code);}}><span className="mp-room-code-label">{t('multiplayer.roomCode')}</span><strong id="mpRoomCode">{room.code}</strong>{icon('room-copy')}</UiButton>
           <UiButton size="lg" className="mp-room-top-action" id="mpSettingsRoomDrawerToggle" type="button" aria-label={t('settings.title')} aria-expanded={props.settingsOpen} aria-controls="mpSettingsRoomDrawer" disabled={locked} onClick={props.onOpenSettings}>{icon('room-gear-six')}<span>{t('room.gameSettingsGroup')}</span></UiButton></div>
       </header>
       <div className="room-workspace-column"><Tabs value={tab} onValueChange={value=>setTab(value as 'chat'|'game')} render={<aside/>} className="room-workspace-sidebar"><div className="room-workspace-tab-bar"><TabsList className="room-workspace-tabs" aria-label={t('multiplayer.gameSettings')}>
