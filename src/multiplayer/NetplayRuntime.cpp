@@ -51,9 +51,7 @@ bool NetplayRuntime::Configure(const SessionSetup& setup,unsigned delay,bool rea
     pacing_statistics_={{1,8,0,0,0,1,1,0}};return true;
 }
 void NetplayRuntime::Clear(){
-#ifdef TH12_NATIVE_ROOM
     launcher_player_=false;
-#endif
     capture_clock_.Reset();capture_now_us_=0;capture_ui_=false;
     transport_.Close();channel_.Clear();calibration_.Clear();gate_.Clear();core_.Clear();
     configured_=network_=playback_=spectator_=retired_=false;timing_ready_=timing_sent_=publish_failed_=spectator_publisher_started_=false;
@@ -68,6 +66,10 @@ bool NetplayRuntime::BeginChannel(unsigned prediction){
     Netplay::SessionChannelConfig policy;
 #ifdef TH12_NATIVE_ROOM
     if(launcher_player_)policy=Netplay::SessionChannelConfig::ForRoom(Mode(),prediction);
+#elif defined(__EMSCRIPTEN__)
+    // Web transfers the room only after the game and its peer links are live.
+    launcher_player_=false;
+    policy.pendingRoomHandoff=true;
 #endif
     policy.adonisPhase=setup_.mode!=0;
     policy.adonisPredictionFrames=policy.adonisPhase?prediction:0;
@@ -142,6 +144,11 @@ bool NetplayRuntime::Pump(bool ready,bool capture_follows){
     }
     if(calibration_.Waiting())return true;
     const bool active=ready&&InitialInputsReady()&&!retired_;
+#ifdef __EMSCRIPTEN__
+    // A verified handoff survives a lobby outage for this run only.
+    if(active&&!launcher_player_&&EM_ASM_INT({return window.__eaglerRoomHud?.canWaitForPeer===true;}))
+        launcher_player_=channel_.EnableRoomWaiting(core_,setup_.session_id);
+#endif
     const bool defer=capture_follows&&active&&setup_.mode==0&&NeedsCapture();
     if(!channel_.Pump(gate_,core_,now_ms_,active,defer))return Fail(channel_.ErrorText());
     if(ready&&CanStart()&&!InitialInputsReady()){
