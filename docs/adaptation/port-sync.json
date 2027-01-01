@@ -776,7 +776,7 @@
     "th08": {
       "normal": "ports/th08",
       "multiplayer": "ports/th08-mp",
-      "base": "caa6c3ad4e01da50e4de3cff718e275969cd8a71",
+      "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
       "history": [
         {
           "kind": "manual",
@@ -1263,6 +1263,21 @@
             "ports/th08-mp/web/sdl-runtime/startup-branding.mjs"
           ],
           "note": "两版用共享 60 Hz 截止时间处理浏览器取整，构建同时跟踪两个时钟头。渲染探针与操作用例归根目录，保留按席位绘制、房间存档、联机追帧和观战路径。"
+        },
+        {
+          "kind": "manual",
+          "base": "caa6c3ad4e01da50e4de3cff718e275969cd8a71",
+          "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+          "targetHead": "19bcbdeb7e68b5ac7dca4f0c942f5f79d9b2428a",
+          "paths": [
+            "ports/th08-mp/portable/build.mjs",
+            "ports/th08-mp/portable/package-eagler.mjs",
+            "ports/th08-mp/portable/sdl/Renderer.cpp",
+            "ports/th08-mp/portable/sdl/Renderer.hpp",
+            "ports/th08-mp/web/cpp/sdl/GraphicsHost.cpp",
+            "ports/th08-mp/web/sdl-runtime/shell.mjs"
+          ],
+          "note": "内联绘制和加载页按实际交换结果处理，图形环境失效时停止旧循环。保留多人房间预览、单局呈现计数、观战与回放。"
         }
       ],
       "origin": {
@@ -2223,7 +2238,7 @@
     "th11": {
       "normal": "ports/th11",
       "multiplayer": "ports/th11-mp",
-      "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+      "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
       "history": [
         {
           "kind": "manual",
@@ -2749,6 +2764,18 @@
             "ports/th11-mp/web/tests/cpp/world-replays.test.mjs"
           ],
           "note": "统一非舞台连续运动门限与普通帧时钟。MP 保持各席 HUD 的屏幕位置，单独调度精确回放、网络回滚和观战，存档使用房间路径。"
+        },
+        {
+          "kind": "manual",
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+          "targetHead": "19bcbdeb7e68b5ac7dca4f0c942f5f79d9b2428a",
+          "paths": [
+            "ports/th11-mp/web/cpp/sdl/Application.cpp",
+            "ports/th11-mp/web/sdl-runtime/eagler-host.mjs",
+            "ports/th11-mp/web/sdl-runtime/shell.mjs"
+          ],
+          "note": "同关复活从新位置继续主指，按编号取消副指，浏览器时间倒退不重复推进。保留多人 HUD、断线菜单、分席碰撞与房间回执。"
         }
       ],
       "origin": {
@@ -2770,7 +2797,7 @@
             "web/cpp/game/HighRefresh.hpp",
             "web/cpp/sdl/Application.cpp"
           ],
-          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
           "history": [
             {
               "kind": "manual",
@@ -2788,6 +2815,16 @@
                 "ports/th11-mp/web/cpp/sdl/Application.cpp"
               ],
               "note": "两版都在位移超过 64 时停止外推，舞台前后景门限为 32。普通 60 Hz 画面纳入浏览器时间精度补偿，联机等待仍由帧调度处理。"
+            },
+            {
+              "kind": "manual",
+              "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+              "targetHead": "19bcbdeb7e68b5ac7dca4f0c942f5f79d9b2428a",
+              "paths": [
+                "ports/th11-mp/web/cpp/sdl/Application.cpp"
+              ],
+              "note": "两版保留单调显示采样。房间联机步与观战按多人调度执行。高刷新位置仍沿用原分席数据。"
             }
           ]
         },
@@ -2894,7 +2931,7 @@
             "web/tests/sdl/application-exports.cpp",
             "web/tests/sdl/render-loading-lifecycle-browser.test.mjs"
           ],
-          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
           "history": [
             {
               "kind": "manual",
@@ -2925,6 +2962,16 @@
                 "ports/th11-mp/web/cpp/sdl/GraphicsDevice.hpp"
               ],
               "note": "两版沿用原有 ASCII 图元及显示后端，采用实际交换结果计数。MP 的各席 HUD 单独验证。"
+            },
+            {
+              "kind": "manual",
+              "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+              "targetHead": "19bcbdeb7e68b5ac7dca4f0c942f5f79d9b2428a",
+              "paths": [
+                "ports/th11-mp/web/cpp/sdl/Application.cpp"
+              ],
+              "note": "入口同步本次触点取消及回调计时，字体按原有动态文字接口绘制，保留多人渲染入口。"
             }
           ]
         },
@@ -9047,7 +9094,7 @@
     "th15": {
       "normal": "ports/th15",
       "multiplayer": "ports/th15-mp",
-      "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+      "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
       "history": [
         {
           "kind": "manual",
@@ -9703,6 +9750,17 @@
             "ports/th15-mp/web/tests/sdl/topology-streaming-browser.test.mjs"
           ],
           "note": "选项菜单随外部音量变化刷新读数，房间预览沿用普通版单步节拍。开局后保留已有追帧、缺帧重试、观战与录像调度，联机继续按席位接收输入。"
+        },
+        {
+          "kind": "manual",
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+          "targetHead": "19bcbdeb7e68b5ac7dca4f0c942f5f79d9b2428a",
+          "paths": [
+            "ports/th15-mp/web/cpp/sdl/AudioDevice.cpp",
+            "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp"
+          ],
+          "note": "浏览器采样忽略重复和倒退的时间戳，保留等待帧重试、追帧与观战。音频暂停、恢复被拒时，两版均保留设备与混音状态。"
         }
       ],
       "origin": {
@@ -9752,7 +9810,7 @@
             "web/cpp/sdl/BrowserRuntime.cpp",
             "web/cpp/sdl/ThpracUi.hpp"
           ],
-          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
           "history": [
             {
               "kind": "manual",
@@ -9764,6 +9822,16 @@
                 "ports/th15-mp/web/cpp/sdl/ThpracUi.hpp"
               ],
               "note": "浏览器及原生入口均按触点编号取消，焦点中断仍释放所有输入。保留 MP 的本地席位和旁观权限。"
+            },
+            {
+              "kind": "manual",
+              "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+              "targetHead": "19bcbdeb7e68b5ac7dca4f0c942f5f79d9b2428a",
+              "paths": [
+                "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp"
+              ],
+              "note": "浏览器回调只累计新时间，保留多人暂停中触控路由和等待输入。"
             }
           ]
         },
@@ -9772,7 +9840,7 @@
             "web/cpp/sdl/BrowserRuntime.cpp",
             "web/sdl-runtime/shell.mjs"
           ],
-          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
           "history": [
             {
               "kind": "manual",
@@ -9795,6 +9863,16 @@
                 "ports/th15-mp/web/sdl-runtime/shell.mjs"
               ],
               "note": "保留 Web 图形上下文检测、恢复与交换确认。预览画面在浏览器时间取整或长帧时按单步推进。"
+            },
+            {
+              "kind": "manual",
+              "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+              "targetHead": "19bcbdeb7e68b5ac7dca4f0c942f5f79d9b2428a",
+              "paths": [
+                "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp"
+              ],
+              "note": "显示回调不重复计时，保留多人视口、触控和插值时机。"
             }
           ]
         },
@@ -9803,7 +9881,7 @@
             "web/cpp/sdl/AudioDevice.cpp",
             "web/scripts/build-sdl-application.mjs"
           ],
-          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
           "history": [
             {
               "kind": "manual",
@@ -9826,6 +9904,16 @@
                 "ports/th15-mp/web/scripts/build-sdl-application.mjs"
               ],
               "note": "两版沿用 SDL 设备和按实际混音进度记录的续关曲目位置，MP 保留回滚和静音处理。"
+            },
+            {
+              "kind": "manual",
+              "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+              "targetHead": "19bcbdeb7e68b5ac7dca4f0c942f5f79d9b2428a",
+              "paths": [
+                "ports/th15-mp/web/cpp/sdl/AudioDevice.cpp"
+              ],
+              "note": "两侧在 SDL 拒绝暂停或恢复时同步处理混音与设备状态。多人仍按确认帧交付音效。"
             }
           ]
         },
@@ -9840,7 +9928,7 @@
             "web/cpp/sdl",
             "web/scripts/build-sdl-application.mjs"
           ],
-          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
           "history": [
             {
               "kind": "manual",
@@ -9903,6 +9991,17 @@
                 "ports/th15-mp/web/scripts/build-sdl-application.mjs"
               ],
               "note": "两版保留独立原生程序、公共音量和触控接口。标题选项从实时设置刷新，MP 继续使用房间、联机 HUD 和观战入口。练习结果验证由普通版及仓库测试负责。"
+            },
+            {
+              "kind": "manual",
+              "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+              "targetHead": "19bcbdeb7e68b5ac7dca4f0c942f5f79d9b2428a",
+              "paths": [
+                "ports/th15-mp/web/cpp/sdl/AudioDevice.cpp",
+                "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp"
+              ],
+              "note": "保留多人浏览器入口和网络调度，复用时钟采样与音频设备错误处理。多人构建已从公共目录读取时钟头。"
             }
           ]
         },
@@ -9944,7 +10043,7 @@
     "th17": {
       "normal": "ports/th17",
       "multiplayer": "ports/th17-mp",
-      "base": "7f964aa036bf642f1a224680bf23a7c0ca4bb2e2",
+      "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
       "history": [
         {
           "kind": "manual",
@@ -10551,6 +10650,18 @@
             "ports/th17-mp/web/tests/story-render-browser.mjs"
           ],
           "note": "单触点取消同步到 MP。保留房间前景、确认音效、回滚快照和异步开局，普通版的练习调速及奖杯弹窗保留在实际使用它们的入口。"
+        },
+        {
+          "kind": "manual",
+          "base": "7f964aa036bf642f1a224680bf23a7c0ca4bb2e2",
+          "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+          "targetHead": "19bcbdeb7e68b5ac7dca4f0c942f5f79d9b2428a",
+          "paths": [
+            "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp",
+            "ports/th17-mp/web/sdl-runtime/directory-keyboard.mjs",
+            "ports/th17-mp/web/sdl-runtime/shell.mjs"
+          ],
+          "note": "浏览器和本地共享的帧入口使用单调时间采样，登记构建头依赖。带修饰键松开实体键时保留放键，继续由房间界面分配聊天按键。保留等待、回滚与观战预算。"
         }
       ],
       "watches": {
@@ -10583,7 +10694,7 @@
             "web/cpp/sdl/TrophyNotice.cpp",
             "web/scripts/build-sdl-application.mjs"
           ],
-          "base": "7f964aa036bf642f1a224680bf23a7c0ca4bb2e2",
+          "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
           "history": [
             {
               "kind": "manual",
@@ -10689,6 +10800,16 @@
                 "ports/th17-mp/web/scripts/build-sdl-application.mjs"
               ],
               "note": "两版已有失焦重置、按键映射、图形上下文检查及 SDL 退出释放。MP 保留异步房间装载和追帧，普通版启动回执、独立调速与练习开关各在其入口。"
+            },
+            {
+              "kind": "manual",
+              "base": "7f964aa036bf642f1a224680bf23a7c0ca4bb2e2",
+              "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+              "targetHead": "19bcbdeb7e68b5ac7dca4f0c942f5f79d9b2428a",
+              "paths": [
+                "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp"
+              ],
+              "note": "两端帧入口忽略重复计时，保留房间待重算和可追帧批次，浏览器源码清单纳入 FrameDeadline.hpp。"
             }
           ]
         },
