@@ -936,6 +936,7 @@ touhou::input::TouchState touch_state(){
     if(session.state.replay){s.context=3;return s;}
     const auto& player=*session.battle->player;const auto& p=player.motion.state;
     s.context=session.battle->dialogue&&session.battle->dialogue->active?2:1;s.instance=int(session.state.stage);s.ready=player.state.life_state==1;
+    s.respawning=player.state.life_state==0;
     s.x=p.position.x;s.y=p.position.y;s.fast=float(p.normal_speed)/128;s.slow=float(p.focus_speed)/128;
     s.min_x=-184;s.max_x=184;s.min_y=32;s.max_y=432;return s;
 }
