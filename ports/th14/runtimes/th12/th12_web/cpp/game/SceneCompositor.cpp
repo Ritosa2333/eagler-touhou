@@ -79,7 +79,7 @@ bool SceneCompositor::update(){
     if constexpr(kPortTitle==14)if(resource)for(auto& vm:copies)if(vm.update(manager)<0)return false;
     return true;
 }
-bool SceneCompositor::draw_animation(AnmRenderer& renderer,u32 layer){
+bool SceneCompositor::draw_animation(AnmRenderer& renderer,u32 layer,const AnmVm* replaced){
     if constexpr(kPortTitle==16){
         // The six camera-changing wrappers are executed by the native oracle.
         if(layer==3){renderer.set_camera(world_camera,true);renderer.pipeline().fog=false;}
@@ -97,7 +97,7 @@ bool SceneCompositor::draw_animation(AnmRenderer& renderer,u32 layer){
         if(layer==24){renderer.upload_camera(full_camera);renderer.pipeline().depthWrite=false;renderer.pipeline().depthCompare=touhou::graphics::Compare::Always;renderer.offset={};}
         if(layer==34)renderer.upload_camera(full_camera);
         if(layer==27||layer==35)renderer.upload_camera(play_camera);
-        const bool result=renderer.draw_layer(manager.layer_first(layer))!=-2;
+        const bool result=renderer.draw_layer(manager.layer_first(layer),replaced)!=-2;
         if(layer==27||layer==35)renderer.upload_camera(full_camera);
         return result;
     }

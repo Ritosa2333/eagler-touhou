@@ -112,6 +112,7 @@ public:
     u32 th16_spell_background=0;
 #endif
 #if PORT_TITLE == 14
+    AnmManager hitbox_presentation;
     u32 th14_dialogue_skip_frames=0,th14_dialogue_fire_frames=0;
     u32 th14_spell_background=0;
     bool th14_spell_result_requested=false;
@@ -492,7 +493,13 @@ public:
 #if PORT_TITLE == 14
     // 44f60d/44f7df retain the effect27/28 template layer (18).
     bool player_effect(Vec3 p,i32 script)override{return animations.create(resources.core.effect,script,8,u32(-1),false,false,&p)!=nullptr;}
-    u32 player_focus()override{auto* vm=animations.create(resources.core.effect,26,8,14,false,false,nullptr,nullptr,nullptr,true);return vm?vm->id:0;}
+    AnmVm* create_focus(AnmManager& target){
+        return target.create(resources.core.effect,26,8,14,false,false,nullptr,nullptr,nullptr,true);
+    }
+    u32 player_focus()override{
+        auto* vm=create_focus(animations);
+        return vm?vm->id:0;
+    }
 #endif
     bool attract_items() override { items.attract_all(); return true; }
     bool cancel_bullets(const Vec3*,float,bool) override;

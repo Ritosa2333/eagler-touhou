@@ -80,9 +80,10 @@ public:
     bool set_th14_scale(float);
     bool rebuild_th14_options(){return rebuild_options();}
 #endif
-    bool initialize();bool update();bool hit();bool die();bool draw(AnmRenderer&,bool local_hitbox=true);
+    bool initialize();bool update();bool hit();bool die();bool draw(AnmRenderer&);
 #if PORT_TITLE == 14
     static inline bool always_hitbox=false;
+    bool draw_hitbox(AnmRenderer&,AnmVm& marker)const;
 #endif
     bool start_stage();
     bool restore_replay_position(const ReplayStageState&);

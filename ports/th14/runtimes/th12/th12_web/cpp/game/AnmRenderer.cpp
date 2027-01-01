@@ -835,6 +835,18 @@ int AnmRenderer::draw_ripple(AnmVm& vm){
 
 }
 
-int AnmRenderer::draw_layer(AnmVm* first){for(auto* vm=first;vm;vm=vm->draw_next){if((vm->flags&0x4000000)||(kPortTitle==14&&(vm->flags2&0x20)))continue;if(vm->before_update==anm_ripple_update&&draw_ripple(*vm)==-2)return -2;if(vm->draw_callback)vm->draw_callback(*vm);if(draw(*vm)==-2)return -2;}return 1;}
+int AnmRenderer::draw_layer(AnmVm* first,const AnmVm* replaced){
+    const auto same_script=[](const AnmVm* a,const AnmVm* b){
+        return a==b||(a&&b&&a->resource==b->resource&&a->script_index==b->script_index);
+    };
+    for(auto* vm=first;vm;vm=vm->draw_next){
+        if((vm->flags&0x4000000)||(kPortTitle==14&&(vm->flags2&0x20)))continue;
+        if(replaced&&same_script(vm,replaced)&&same_script(vm->parent,replaced->parent))continue;
+        if(vm->before_update==anm_ripple_update&&draw_ripple(*vm)==-2)return -2;
+        if(vm->draw_callback)vm->draw_callback(*vm);
+        if(draw(*vm)==-2)return -2;
+    }
+    return 1;
+}
 
 }

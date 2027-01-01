@@ -916,6 +916,12 @@ bool GameBattle::update(const std::function<bool()>& sample_input
         if(error.empty())error=loading_failed?"loading at normal VM boundary":"animation update: "+animations.last_error_text();
         return false;
     }
+    if(stage_active&&PlayerFrame::always_hitbox){
+        hitbox_presentation.rate=animations.rate;
+        if((!hitbox_presentation.active_count()&&!create_focus(hitbox_presentation))||!hitbox_presentation.update(false)){
+            last_error=-1005;error="hitbox animation: "+hitbox_presentation.last_error_text();return false;
+        }
+    }
 #else
     if(!animations.update(false)){last_error=-1005;if(error.empty())error="animation update: "+animations.last_error_text();return false;}
 #endif

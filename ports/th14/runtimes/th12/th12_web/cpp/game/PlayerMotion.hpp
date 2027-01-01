@@ -33,6 +33,10 @@ struct PlayerMotionState {
     float th14_movement_factor=1;
     Vec3 th14_bomb_shift{};
     float th14_scale_factor=1;u32 th14_scale_flags=0;
+    void set_focus_scale(AnmVm& vm)const noexcept{
+        const float scale=th14_scale_flags&0x10?(th14_scale_factor-1.f)*2.f+1.f:1.f;
+        vm.extra_scale={scale,scale};vm.flags|=8;
+    }
     std::array<std::array<i32,2>,33> th14_history{};
 #endif
 #if PORT_TITLE == 16

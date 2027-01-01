@@ -33,7 +33,7 @@ public:
     bool stage_start();
     bool update();
     void reset_cameras(bool restricted=true,u32 width=640,u32 height=480);
-    bool draw_animation(AnmRenderer&,u32 layer);
+    bool draw_animation(AnmRenderer&,u32 layer,const AnmVm* replaced=nullptr);
     bool draw(AnmRenderer&,SceneDrawKind);
 };
 }
