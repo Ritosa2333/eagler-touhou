@@ -103,6 +103,12 @@ export class Th075BaseResources {
   }
 }
 
+export async function readTh075FontLicense(path) {
+  if(path)return readFile(path);
+  try{return await readFile(new URL('../public/assets/fonts/OFL-Unifont.txt',import.meta.url));}
+  catch{return readFile(new URL('../assets/fonts/OFL-Unifont.txt',import.meta.url));}
+}
+
 // Compiled packs contain replacements only, never copies of unmodified retail
 // banks/scripts. CRC/size bind each replacement to its Japanese resource.
 export class Th075ThcrapCompiler {
@@ -189,8 +195,7 @@ export class Th075ThcrapCompiler {
         fontFile='/thcrap/th075/fonts/language'+extension;
         emit('fonts/language'+extension,fontBytes,'font/'+extension.slice(1));
       }
-      let license;if(this.fontLicense)license=await readFile(this.fontLicense);else{try{license=await readFile(new URL('../public/assets/fonts/OFL-Unifont.txt',import.meta.url));}catch{license=await readFile(new URL('../assets/fonts/OFL-Unifont.txt',import.meta.url));}}
-      emit('fonts/LICENSE.txt',license,'text');
+      emit('fonts/LICENSE.txt',await readTh075FontLicense(this.fontLicense),'text');
       emit('localization/options.json',jsonBytes({schema:'th075-localization/2',fontFile,fontSha256,encoding:[...glyphs].map(([ch,code])=>[code,ch.codePointAt(0)]),imageBanks:images.size,textResources:text.size,glyphs:glyphs.size,optionDescriptions,unsupported,source:'thcrap',storyDialogue:'Japanese fallback where the selected patch has no dialogue resource'}),'json');
       return result;
     }finally{await rm(temporary,{recursive:true,force:true});}

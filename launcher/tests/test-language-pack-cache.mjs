@@ -2,7 +2,7 @@ import {test} from 'vitest';
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -23,8 +23,10 @@ try {
   await mkdir(resolve(packPath, ".."), { recursive: true });
   await writeFile(packPath, packBytes);
 
-  const fileInfo = await stat(archive);
-  const fontInfo = await stat(font);
+  const input = async path => {
+    const bytes = await readFile(path);
+    return {name: basename(path), bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex')};
+  };
   const builderFiles = [
     resolve(project, "scripts/prepare-th06-language-pack.mjs"),
     resolve(project, "scripts/subset-font.py"),
@@ -35,7 +37,6 @@ try {
     resolve(project, "server/th075-thcrap-compiler.mjs"),
     resolve(project, "server/th075-menu-text.mjs"),
     resolve(project, "server/th075-chinese-static.mjs"),
-    resolve(project, "scripts/th075-simplify-story.py"),
     resolve(project, "scripts/th075-language-assets.py"),
     resolve(project, "server/thcrap-ascii-contract.mjs"),
     resolve(project, "server/thcrap-string-contract.mjs"),
@@ -43,20 +44,16 @@ try {
     resolve(project, "server/thtk-runner.mjs"),
     resolve(project, "lib/content-definition.mjs"),
   ];
-  const builders = [];
-  for (const path of builderFiles) {
-    const info = await stat(path);
-    builders.push({ name: basename(path), bytes: info.size, mtimeMs: Math.trunc(info.mtimeMs) });
-  }
+  const builders = await Promise.all(builderFiles.map(input));
   const fingerprint = createHash("sha256").update(JSON.stringify({
-    schema: "eagler-touhou/language-pack-cache-input/1",
+    schema: "eagler-touhou/language-pack-cache-input/2",
     game: "th06",
     language: "lang_en",
     storyScripts: [],
     repository: null,
     fontName: "Unifont",
-    archives: [{ name: basename(archive), bytes: fileInfo.size, mtimeMs: Math.trunc(fileInfo.mtimeMs) }],
-    font: { name: basename(font), bytes: fontInfo.size, mtimeMs: Math.trunc(fontInfo.mtimeMs) },
+    archives: [await input(archive)],
+    font: await input(font),
     builders,
   })).digest("hex");
   const digest = createHash("sha256").update(packBytes).digest("hex");
@@ -74,21 +71,31 @@ try {
     bytes: packBytes.length,
   }, null, 2)}\n`);
 
-  const result = spawnSync(process.execPath, [
+  // Omit compiler arguments so a cache miss fails before any network request.
+  const prepare = () => spawnSync(process.execPath, [
     resolve(project, "scripts/prepare-th06-language-pack.mjs"),
     "--game", "th06",
     "--language", "lang_en",
     "--archive", archive,
     "--output", output,
     "--font-file", font,
-    "--thdat", resolve(temporary, "missing-thdat"),
-    "--thmsg", resolve(temporary, "missing-thmsg"),
   ], { encoding: "utf8", windowsHide: true });
+  const stamp = new Date('2025-01-02T03:04:05Z');
+  for (const path of [archive, font]) await utimes(path, stamp, stamp);
+  const result = prepare();
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const payload = JSON.parse(result.stdout.trim());
   assert.equal(payload.cached, true);
   assert.equal(payload.sha256, digest);
   assert.equal(await readFile(packPath, "utf8"), packBytes.toString("utf8"));
+  for (const path of [archive, font]) {
+    const bytes = await readFile(path);
+    await writeFile(path, Buffer.alloc(bytes.length));
+    await utimes(path, stamp, stamp);
+    assert.match(prepare().stderr, /missing --thdat=PATH/, 'same-size input changed with preserved timestamp');
+    await writeFile(path, bytes);
+    assert.equal(JSON.parse(prepare().stdout).cached, true, 'restoring the same bytes reuses the package');
+  }
   console.log("Language pack persistent cache: PASS");
 } finally {
   await rm(temporary, { recursive: true, force: true });
