@@ -38,9 +38,10 @@ struct Pads {
         ${definition(pads, 'Accept')}
     };
     std::array<Seat, 2> seats_{};
-    bool enabled_ = false;
+    bool enabled_ = false, menu_ = false;
     ${definition(pads, 'Enabled')}
     ${definition(pads, 'AcceptJoystick')}
+    ${definition(pads, 'CaptureMenu')}
 };
 Pads& Gamepads() { static Pads pads; return pads; }
 ${definition(pads, 'JoystickAllowed')}
@@ -90,6 +91,12 @@ int main() {
     focused = false;
     assert(!sample() && !sample(0, 1));
     focused = true;
+    assert(!sample(0, 1) && !sample());
+    hold();
+    auto& pads = eagler::input::Gamepads();
+    pads.CaptureMenu(true);
+    assert(!sample() && !sample(0, 0) && !menu[0]);
+    pads.CaptureMenu(false);
     assert(!sample(0, 1) && !sample());
     hold();
     ++gamepad.id;
