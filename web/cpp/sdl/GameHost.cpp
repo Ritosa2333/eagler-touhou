@@ -174,6 +174,15 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
 #else
         constexpr bool routeChat=true;
 #endif
+#ifdef TH10_NATIVE_ROOM
+        // Keep the return shortcut from also confirming through a mapped F9.
+        if(routeChat&&event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&event.key.scancode==SDL_SCANCODE_F9&&
+           app->state.room_restart.managed&&!eagler::overlay::RoomChatCapturesKeyboard()&&
+           eagler::overlay::RequestRoomReturnIfWaiting()){
+            eagler::input::Keyboard().CaptureTextKey(event.key.scancode);
+            continue;
+        }
+#endif
         if(routeChat&&eagler::overlay::HandleRoomChatEvent(event))continue;
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
