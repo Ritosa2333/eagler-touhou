@@ -83,7 +83,7 @@ public:
     bool started=false,finished=false,local_ending=false,local_results=false,playback=false,spectator=false,publish=true,paused=false;
     bool begin(const char*,const char*,u64);
     bool poll(u64);
-    bool capture(u64 now_us,unsigned lead,const Netplay::FrameInput&);
+    bool capture(u64 now_us,bool exact,const Netplay::FrameInput&);
     bool record(u32 number,const Netplay::InputReplay::Frame&,const Frame&);
     void publish_confirmed();
     bool finish_publication(u64 now);

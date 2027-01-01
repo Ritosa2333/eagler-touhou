@@ -66,12 +66,14 @@ bool RoomTh14::poll(u64 now){
     if(finished&&channel.Retiring())return channel.PumpRetirement(now);
     return channel.Pump(gate,inputs,now,captured!=0&&!finished);
 }
-bool RoomTh14::capture(u64 now_us,unsigned lead,const Netplay::FrameInput& local){
+bool RoomTh14::capture(u64 now_us,bool exact,const Netplay::FrameInput& local){
     if(!gate.CanStart()||finished)return true;
     const auto head=std::max(frame,replay_until);
-    if(captured>=head&&(captured==head||captured-head<lead)&&capture_clock.CanCapture(captured,head,lead!=0,now_us)){
+    const bool allowCaptureAhead=setup.prediction&&(exact||replay_until||local.unlimited);
+    const auto lead=exact?Netplay::ConfirmedInputClock::MaxLead:2u;
+    if(capture_clock.CanCapture(captured,head,allowCaptureAhead,now_us,lead)){
         if(!inputs.ScheduleLocalInput(captured,local)||!channel.LocalCaptured(inputs,captured,now_us/1000))return false;
-        capture_clock.Captured(now_us,lead?3:1);
+        capture_clock.Captured(now_us,allowCaptureAhead?3:1);
         ++captured;
     }
     return true;

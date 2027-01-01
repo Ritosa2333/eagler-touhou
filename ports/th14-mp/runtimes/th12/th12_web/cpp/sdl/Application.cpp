@@ -583,8 +583,7 @@ struct Application:StageResourceEffects
         }
         auto& r=*room;
         const bool exact=r.blocked==r.frame||!session.can_predict_room();
-        const unsigned lead=r.setup.prediction?(exact?Netplay::ConfirmedInputClock::MaxLead:2u):0;
-        if(!r.poll(now)||!r.capture(now_us,lead,local)){error=r.channel.ErrorText();return false;}
+        if(!r.poll(now)||!r.capture(now_us,exact,local)){error=r.channel.ErrorText();return false;}
         if(!r.gate.CanStart())return true;
         if(r.finished){
             if(!r.finish_publication(now)){error=r.channel.ErrorText();return false;}
