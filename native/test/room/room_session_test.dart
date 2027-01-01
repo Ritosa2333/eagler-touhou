@@ -223,6 +223,7 @@ Future<void> _playTwoRuns(
           queryParameters: {
             'room': url.queryParameters['room'],
             'member': url.queryParameters['member'],
+            'roomInstance': url.queryParameters['roomInstance'],
             'lobby': launch['client'],
             'intent': 'handoff',
           },
@@ -244,6 +245,27 @@ Future<void> _playTwoRuns(
         await Future<void>.delayed(Duration.zero);
         expect(host.connected, isTrue);
         host.gameReturned(1);
+        // The previous process can still write to its pipe. A stale ready,
+        // disconnect or chat cannot claim the second invocation.
+        final count = host.chat.messages.length;
+        for (final frame in [
+          {'type': 'room-game-ready', 'serial': 1},
+          {'type': 'room-game-disconnected', 'serial': 1},
+          {
+            'type': 'quick-chat',
+            'serial': 1,
+            'room': url.queryParameters['room'],
+            'clientId': host.snapshot!.seats[1]!.id,
+            'seat': 1,
+            'phrase': 'nice',
+          },
+        ]) {
+          NativeRoomPort.receiveFrame(jsonEncode(frame));
+        }
+        host.unbindNativeGame(1, returned: true);
+        expect(host.chat.messages, hasLength(count));
+        expect(host.snapshot!.serial, 2);
+        expect(host.connected, isTrue);
         expect(host.chat.phrase('wait', run), isTrue);
         await _until(
           guest.chat,
@@ -955,6 +977,7 @@ void main() {
         for (final (title, rules) in [
           ('th05', {RoomRule.initialSpares: 4, RoomRule.initialBombs: 1}),
           ('th09', {RoomRule.disableLocalChargePriority: false}),
+          ('th10', {RoomRule.challengeMode: true}),
           ('th15', {RoomRule.chapterThreshold: 2500000}),
         ]) {
           final game = relayGames.singleWhere((game) => game.id == title);
@@ -1023,15 +1046,15 @@ void main() {
             expect(guest.setLoadout(0), isFalse);
             await guest.leave();
           }
-          if (title == 'th09') {
+          if (title == 'th09' || title == 'th10') {
             final interrupted = _DropStart();
             final opponent = connect(
               RoomRequest(game: game, code: session.code, autoSeat: true),
               repository: interrupted,
             );
-            await _until(opponent, () => opponent.localSeat == 1, 'th09 客人入座');
+            await _until(opponent, () => opponent.localSeat == 1, '$title 客人入座');
             await _until(session, () => session.snapshot!.seats[1] != null,
-                'th09 房主收到客人入座');
+                '$title 房主收到客人入座');
             await _playTwoRuns(session, opponent, origin.origin);
             expect(interrupted.dropped, isTrue);
             await opponent.leave();

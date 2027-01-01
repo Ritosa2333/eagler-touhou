@@ -97,6 +97,7 @@ class RoomController extends ChangeNotifier {
   bool _identityRefreshPending = false;
   Map<String, Object>? _handoffChat;
   Timer? _handoffRetryDelay;
+  bool _handoffRetried = false;
 
   late final chat = RoomChat(
     (message) => (localSeat != null || watching) && _send(message),
