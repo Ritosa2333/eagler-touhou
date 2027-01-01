@@ -118,7 +118,7 @@ export class Netplay {
    }
    catch(error){this.close(error.message);}
   };
-  this.socket.onerror=event=>this.close(event.error?.message||'无法连接联机服务器');
+  this.socket.onerror=event=>this.close(event.error?.message||'无法连接联机服务器',event.disconnected===true);
   this.socket.onclose=()=>{if(this.connected)this.close('对手已断开，已返回房间');};
   this.onStatus('正在连接对手并核对兽王园版本…');
   this.timer=setInterval(()=>{try{this.pump();}catch(error){this.close(error.message);}},8);
@@ -491,7 +491,7 @@ export class Netplay {
  }
  complete(){if(this.finished&&this.peerFinished&&!this.completed){
   this.completed=true;void this.finishRecording(!!this.spectatorEnd?.partial).then(()=>this.onResult());}}
- close(reason=''){
+ close(reason='',disconnected=false){
   if(!this.connected)return;
   this.finishRecording(true);
   this.connected=false;this.active=false;clearInterval(this.timer);this.timer=null;
@@ -502,6 +502,6 @@ export class Netplay {
   this.rollback?.close();this.rollback=null;this.driver=null;
   if(this.prepared||this.selectionStarted)this.core._th19_network_end();
   globalThis.__eaglerNetplayLanActive=false;
-  if(reason)this.onClose(reason);
+  if(reason)this.onClose(reason,disconnected);
  }
 }

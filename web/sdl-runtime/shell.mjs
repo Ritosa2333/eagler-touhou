@@ -153,7 +153,11 @@ case 'launch':if(!configured)throw Error('请先配置游戏');if(!launched){
  const serial=launchSerial;
  const onInputWait=m.netplayWaitOnInputLoss===true&&serial>0&&options.netplaySpectator!==true
   ?netplayInputWaiting=>emit('runtime-info',{launchSerial:serial,netplayInputWaiting}):null;
- netplay=new Netplay(core,{frames,onInputWait,onMatch:th09Match=>emit('runtime-info',{th09Match}),onPlayback:spectatorPlayback=>emit('runtime-info',{spectatorPlayback}),onBegin:config=>{if(options.netplayReplayAutoSave!==false)recorder.begin(config);},onConfirmed:bytes=>recorder.frame(bytes),onEnd:details=>recorder.end(details),onStatus:message=>emit('notice',{message}),onClose:message=>{emit('notice',{message});void stop().catch(fatal);},onResult:()=>{emit('notice',{message:'对局结束，已返回房间'});void stop().catch(fatal);}});
+ const onClose=(message,disconnected)=>{
+  emit('notice',disconnected&&onInputWait?{message,netplayDisconnected:true,launchSerial:serial}:{message});
+  void stop().catch(fatal);
+ };
+ netplay=new Netplay(core,{frames,onInputWait,onClose,onMatch:th09Match=>emit('runtime-info',{th09Match}),onPlayback:spectatorPlayback=>emit('runtime-info',{spectatorPlayback}),onBegin:config=>{if(options.netplayReplayAutoSave!==false)recorder.begin(config);},onConfirmed:bytes=>recorder.frame(bytes),onEnd:details=>recorder.end(details),onStatus:message=>emit('notice',{message}),onResult:()=>{emit('notice',{message:'对局结束，已返回房间'});void stop().catch(fatal);}});
  core._th19_loop_pause(1);await netplay.connect(options);
  }else core._th19_loop_start();$('#loading').textContent='';window.__th19Runtime={core,status,save,command,netplay};emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,version:'th19-eagler-adapter-1'});}return {};
 case 'sync':if(!player?.active){await activeRecorder?.snapshot();}await save();return {};
