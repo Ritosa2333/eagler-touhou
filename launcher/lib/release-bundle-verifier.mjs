@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+import { openAsBlob } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { PACKAGE_DESCRIPTOR_SCHEMA, canonicalPackagePayload, validatePackageDescriptor } from "../package/package-descriptor.mjs";
+import { verifyOfflinePackageIndex } from "../package/package-zip.mjs";
 import { validateCompletionReport } from "./completion-report.mjs";
 import { verifyReleaseManifest, verifyReleaseManifestDeclaration } from "./release-manifest.mjs";
 import { verifyRuntimeRelease } from "./runtime-release.mjs";
@@ -70,7 +72,7 @@ export async function verifySitePackages(root, site, files) {
 }
 
 // release.mjs copies each hosted descriptor and its declared files verbatim.
-function verifyPackageArchives(inventory, packages, enabled) {
+async function verifyPackageArchives(root, inventory, packages, enabled) {
   const files = new Map(inventory.map(file => [file.path, file]));
   for (const game of enabled ? FORMAL_PACKAGE_GAMES : []) {
     const hosted = packages.get(game);
@@ -85,7 +87,9 @@ function verifyPackageArchives(inventory, packages, enabled) {
       }
       files.delete(path);
     }
-    if (!files.delete(`offline-zip/${game}.zip`)) throw new Error(`${game}: missing offline ZIP`);
+    const archive = `offline-zip/${game}.zip`;
+    if (!files.delete(archive)) throw new Error(`${game}: missing offline ZIP`);
+    await verifyOfflinePackageIndex(await openAsBlob(resolve(root, archive)), game);
   }
   for (const path of files.keys()) {
     if (path.startsWith("game-package/") || path.startsWith("offline-zip/")) throw new Error(`Unexpected release archive: ${path}`);
@@ -127,7 +131,7 @@ export async function verifyReleaseBundle(root) {
     const files = await verifySiteFiles(target, directory, manifest.files);
     const site = validateSiteManifest(JSON.parse(await readFile(resolve(target, directory, "site-manifest.json"), "utf8")));
     const packages = await verifySitePackages(resolve(target, directory), site, files);
-    if (directory === "hosted-site") verifyPackageArchives(manifest.files, packages, packageArchives);
+    if (directory === "hosted-site") await verifyPackageArchives(target, manifest.files, packages, packageArchives);
     if (JSON.stringify(Object.keys(site.games)) !== JSON.stringify(games)) {
       throw new Error(`${directory}: Site Manifest does not cover the formal release`);
     }

@@ -103,3 +103,28 @@ test("an independent archive cannot change its game, omit a file or replace decl
   }));
   rejection(verify("th06"), /undeclared file th075\/runtime\.html/);
 });
+
+test("offline verification handles empty members and checks stored payload CRC", async context => {
+  const { archive, verify } = await fixture(context);
+  const descriptor = offlineDescriptor("th06");
+  descriptor.files.empty = {
+    source: "empty.dat", target: "/empty.dat", revision: "empty",
+    bytes: 0, sha256: createHash("sha256").digest("hex"),
+  };
+  descriptor.base.files.push("empty");
+  for (const level of [9, 0]) {
+    const zip = Buffer.from(zipSync({
+      "package.json": strToU8(JSON.stringify(descriptor)),
+      "runtime.html": payload, "empty.dat": new Uint8Array(),
+    }, { level }));
+    await writeFile(archive, zip);
+    assert.equal(success(verify("th06")).files, 2);
+    if (level === 0) {
+      const offset = zip.indexOf(payload);
+      assert.ok(offset >= 0);
+      zip[offset] ^= 1;
+      await writeFile(archive, zip);
+      rejection(verify("th06"), /runtime.html: ZIP CRC32 mismatch/);
+    }
+  }
+});

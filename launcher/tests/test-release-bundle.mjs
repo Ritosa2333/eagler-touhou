@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { zipSync } from "fflate";
 import { COMPLETION_FIELDS, COMPLETION_REPORT_SCHEMA } from "../lib/completion-report.mjs";
 import { canonicalPackagePayload } from "../package/package-descriptor.mjs";
 import { offlineDescriptor, payload } from "./support/offline-package.mjs";
@@ -76,7 +77,8 @@ for (const game of FORMAL_PACKAGE_GAMES) {
   await mkdir(join(root, "game-package", game, "games", game), {recursive: true});
   await writeFile(join(root, "game-package", game, "package.json"), descriptor);
   await writeFile(join(root, "game-package", game, source), payload);
-  await writeFile(join(root, "offline-zip", `${game}.zip`), game);
+  await writeFile(join(root, "offline-zip", `${game}.zip`),
+    zipSync({"package.json": descriptor, [source]: payload}, {level: game === "th06" ? 9 : 0}));
   for (const mode of ["hosted", "external"]) {
     await writeFile(join(root, mode + "-site", packages[game].descriptor), JSON.stringify(descriptors[game]));
   }
@@ -126,6 +128,11 @@ assert.match(result.releaseId, /^sha256-[a-f0-9]{64}$/);
 assert.deepEqual(result.games, games);
 assert.equal(result.completion.RELEASED, "no");
 await assert.rejects(packAndVerify(false), /Unexpected release archive/);
+const zip = join(root, "offline-zip", "th06.zip");
+const original = await readFile(zip);
+await writeFile(zip, await readFile(join(root, "offline-zip", "th15.zip")));
+await assert.rejects(packAndVerify(), /th06: package game mismatch: th15/);
+await writeFile(zip, original);
 assert.equal((await packAndVerify()).releaseId, result.releaseId);
 const extra = join(root, "offline-zip", "th128.zip");
 await writeFile(extra, "unlisted import-only archive");
