@@ -6,7 +6,7 @@ import {validateReleaseCatalog} from "../../release-catalog.mjs";
 import type {GameVersion} from "../../src/contracts/package-read-models.mts";
 import {PACKAGE_DESCRIPTOR_SCHEMA} from '../../package/package-descriptor.mjs';
 import {pc98RequiredBlockFiles} from '../../package/pc98-block-selection.mjs';
-import {fetchPublishedPackage, installPublishedPackage, repairInstalledPackage} from '../../package/package-launcher.mjs';
+import {fetchPublishedPackage, installPublishedPackage, repairInstalledPackage, verifyRequiredPackageFiles} from '../../package/package-launcher.mjs';
 import {fetchPackageFile, installPackageFromAcquisition, installParsedPackageZip, type PackageInstallTotalsListener} from '../../package/package-installer.mjs';
 import {parsePackageZip} from '../../package/package-zip.mjs';
 import {readCurrentPackageGeneration, readPackageObject, packageObjectMatches, reuseVerifiedPackageObjects,garbageCollectPackageStore} from '../../package/package-store.mjs';
@@ -118,6 +118,14 @@ const isPC98 = (game: GameId) => game === 'th01' || game === 'th02' || game === 
 const isNativePC98 = (game: GameId): game is 'th02'|'th03' => game === 'th02' || game === 'th03';
 const incompatiblePC98 = (game: GameId, descriptor: PackageDescriptor) => isNativePC98(game) &&
   (descriptor.runtimeRequirement?.dataLayout !== PRODUCT_GAMES[game].dataLayout || !!descriptor.components?.['pc98-manifest']);
+function incompatiblePC98Package(game: GameId, descriptor: PackageDescriptor, hosted?: SiteGameData) {
+  if (!isPC98(game)) return false;
+  const requirement = descriptor.runtimeRequirement;
+  const data = requirement && descriptor.files[requirement.dataFile];
+  return requirement?.protocol !== HOST_PROTOCOL || requirement.target !== game || incompatiblePC98(game, descriptor) ||
+    (hosted?.layout && requirement.dataLayout !== hosted.layout) ||
+    (hosted?.sha256 && data?.sha256 !== hosted.sha256) || (hosted?.bytes && data?.bytes !== hosted.bytes);
+}
 function incompatibleLayout(descriptor: PackageDescriptor, required?: string) {
   const actual = descriptor.runtimeRequirement?.dataLayout;
   if (!required || !actual || actual === required) return false;
@@ -175,13 +183,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     if (gameVersion !== 'original') return deps.installPublished(game, {...options, gameVersion});
     const hosted = metadata.getSnapshot().siteManifest?.games[game as GameId]?.gameData;
     return deps.installPublished(game, {...options, gameVersion, validatePublication: descriptor => {
-      const requirement = descriptor.runtimeRequirement;
-      const data = requirement && descriptor.files[requirement.dataFile];
-      if (isPC98(game as GameId) && (requirement?.protocol !== HOST_PROTOCOL || requirement.target !== game ||
-          incompatiblePC98(game as GameId, descriptor) ||
-          (hosted?.layout && requirement?.dataLayout !== hosted.layout) ||
-          (hosted?.sha256 && data?.sha256 !== hosted.sha256) ||
-          (hosted?.bytes && data?.bytes !== hosted.bytes))) {
+      if (incompatiblePC98Package(game as GameId, descriptor, hosted)) {
         throw new GameDataAcquisitionError('游戏资源与运行版本不匹配');
       }
       if (incompatibleLayout(descriptor, hosted?.layout)) {
@@ -190,6 +192,15 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       options.validatePublication?.(descriptor);
     }});
   };
+
+  async function canRestartWith(generation: InstalledPackageGeneration, signal: AbortSignal) {
+    const {game, descriptor} = generation;
+    if (descriptorGameVersion(descriptor) === 'original') {
+      const hosted = metadata.getSnapshot().siteManifest?.games[game]?.gameData;
+      if (incompatiblePC98Package(game, descriptor, hosted) || incompatibleLayout(descriptor, hosted?.layout)) return false;
+    }
+    return verifyRequiredPackageFiles(generation, signal);
+  }
 
   const getPackageFetch = (game: GameId, request?: Pick<AcquisitionRequest, 'packageFetch'>) =>
     request?.packageFetch ?? network?.packageFetch(game) ?? fetchImpl;
@@ -933,7 +944,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       .finally(() => {if (background.get(game) === task) background.delete(game);});
     background.set(game, task); return task;
   }
-  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,
+  return Object.freeze({acquire, canRestartWith, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,
     getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
     async stopOriginalMusic(game:GameId) {
       const owner=originalMusic.get(game);if (!owner) return;

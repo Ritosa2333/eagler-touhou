@@ -21,6 +21,7 @@ beforeAll(async () => {
     export * as store from './package/package-store.mjs';
     export {installPackageFromAcquisition} from './package/package-installer.mjs';
     export {repairInstalledPackage, installPublishedPackage} from './package/package-launcher.mjs';
+    export {createRoomPreparation} from './app/services/room-preparation.ts';
     export {createPackageAcquisition} from './app/services/package-acquisition.ts';
     export {sha256Hex} from './package/package-integrity.mjs';
   `}, outfile, bundle: true, format: 'esm', platform: 'node', packages: 'external',
@@ -102,11 +103,50 @@ test('split DATA is verified on install and repair without requesting the whole 
   assert.deepEqual(published.requests, Array.from({length: 3}, () =>
     ['/th06.package.json', '/objects/data-0.bin', '/objects/data-1.bin']).flat());
 });
-function acquisition(published) {
+function acquisition(published, siteManifest = null) {
   return api.createPackageAcquisition({baseUrl, translate: key => key,
-    metadata: {getSnapshot: () => ({siteManifest: null, releaseCatalog: published.catalog}), initialize: async () => {}},
+    metadata: {getSnapshot: () => ({siteManifest, releaseCatalog: published.catalog}), initialize: async () => {}},
     fetchImpl: published.fetchImpl});
 }
+for (const state of ['wrong layout', 'damaged DATA', 'damaged music', 'late replacement', 'compatible replacement', 'second replacement']) {
+  test('cold restart verifies the current package without installing: ' + state, async () => {
+    let current = await install();
+    const published = publication(), layout = current.generation.descriptor.runtimeRequirement.dataLayout;
+    if (state === 'damaged DATA') await damage(current, 'data');
+    if (state === 'damaged music') await damage(current, 'music');
+    const gameData = {layout: state === 'wrong layout' ? 'other-layout' : layout};
+    const host = {shared: {runtimeManifest: 'runtime-manifest.json'},
+      games: {th06: {multiplayerRuntime: 'runtime/th06/mp.html', gameData}}};
+    const local = acquisition(published, host);
+    const service = api.createRoomPreparation({baseUrl, translate: key => key,
+      acquisition: {...local, async canRestartWith(generation, signal) {
+        const valid = await local.canRestartWith(generation, signal);
+        if (state === 'second replacement' && generation.descriptor.revision === 'replacement') {
+          const newer = descriptor('newer');
+          newer.runtimeRequirement.dataLayout = 'other-layout';
+          current = await install(newer);
+        }
+        return valid;
+      }},
+      activeWorker: async () => null, requestInstallation: assert.fail,
+      dependencies: {prepareRuntime: async () => {
+        if (state.endsWith('replacement')) {
+          const next = descriptor('replacement');
+          if (state === 'late replacement') next.runtimeRequirement.dataLayout = 'other-layout';
+          current = await install(next);
+        }
+        return {generation: dataHash};
+      }}});
+    const check = service.prepare({product: 'th06mp', signal: new AbortController().signal, isCurrent: () => true,
+      checkingRestart: true, agreedGeneration: dataHash}, () => {});
+    if (state === 'damaged music' || state === 'compatible replacement')
+      assert.equal((await check).agreement.runtimeGeneration, dataHash);
+    else await assert.rejects(check, /room.resourcesUnavailable/);
+    assert.deepEqual(published.requests, []);
+    assert.equal((await api.store.readCurrentPackageGeneration('th06')).generation.id, current.generation.id);
+  });
+}
+
 test('DATA-import policy rejects remote repair before requesting publication or payload',async()=>{
   const installed=await install();await damage(installed,'data');
   const published=publication();

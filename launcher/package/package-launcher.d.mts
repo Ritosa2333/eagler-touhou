@@ -71,6 +71,8 @@ export function publishedPackageStatus(game: string, catalog: unknown): Promise<
   updateAvailable: boolean;
 }>;
 
+export function verifyRequiredPackageFiles(generation: InstalledPackageGeneration, signal?: AbortSignal): Promise<boolean>;
+
 export function repairInstalledPackage(installed: CurrentPackageGeneration, options: {
   allowRemoteFile?(id: string, file: import('../src/contracts/package-read-models.mjs').PackageFileDeclaration): boolean;
   getPublication: () => Promise<{catalog: unknown; catalogUrl: string}>;
