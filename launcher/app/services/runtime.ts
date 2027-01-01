@@ -21,7 +21,7 @@ import type {SiteManifest} from '../../src/contracts/site-manifest.mts';
  * owned by separate services; this module owns only the Runtime lifecycle.
  * No private score-slot/storage policy is introduced here: save means Runtime sync.
  */
-import { HOST_PROTOCOL, PRODUCT_GAMES, isGameId, type GameId } from '../../src/contracts/product-catalog.mts';
+import { HOST_PROTOCOL, PRODUCT_GAMES, isGameId, multiplayerProductIdForGame, type GameId } from '../../src/contracts/product-catalog.mts';
 import {
   RUNTIME_EPOCH_QUERY_PARAMETER, RUNTIME_PROTOCOL_COMMAND_BEHAVIOR,
   parseRuntimeInboundMessage, isRuntimeResponseMessage, runtimeMatch,
@@ -29,6 +29,7 @@ import {
   type RuntimeEventMessage, type RuntimeEventPayloads, type RuntimeConfigureOptions,
 } from '../../src/contracts/runtime-protocol.mts';
 import type { InstalledPackageGeneration } from '../../src/contracts/package-read-models.mts';
+import {saveDirectoryLanguage, type SaveLanguage} from '../../src/launcher/replay-storage-policy.mts';
 import {sha256Hex} from '../../src/launcher/sha256.mts';
 import {runtimeOggFileIds} from './game-music-selection';
 import { createRuntimeSessionOwner, type RuntimeSessionToken } from '../../src/launcher/runtime-session.mts';
@@ -194,6 +195,8 @@ export interface RuntimeSnapshot {
   readonly fileOperationBusy: boolean;
   /** Current token's authored plan role; presentation only, never an RPC bypass. */
   readonly fileOnly: boolean;
+  /** Language-specific mount selected by this document's file URL or acknowledged configure. */
+  readonly saveLanguage?: SaveLanguage;
   readonly temporarySave?: boolean;
   readonly legacySaveRisk?: boolean;
   readonly game: GameId | null;
@@ -306,7 +309,7 @@ export class RuntimeSessionSupersededError extends Error {
 export class RuntimeOperationError extends Error { errno?: number }
 class LocalOggBytesError extends Error {}
 const initialSnapshot = (): RuntimeSnapshot => Object.freeze({
-  phase: 'idle', fileOperationBusy: false, fileOnly: false, temporarySave: false, legacySaveRisk: false,
+  phase: 'idle', fileOperationBusy: false, fileOnly: false, saveLanguage: undefined, temporarySave: false, legacySaveRisk: false,
   game: null, epoch: null, generationId: null, codeGeneration: null, source: null,
   ready: false, launched: false, nativeTouch: false, firstFrame: false, firstFrameTimedOut: false, spectator: false, error: null, saveError: null,
   saveUnavailable: false, closeError: null,
@@ -1173,6 +1176,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const assertTicket = () => { if (disposed || ticket !== operation) throw new RuntimeSessionSupersededError(); };
     const assertOperation = () => { assertTicket(); assertSoloWriter(); };
     const product = PRODUCT_GAMES[plan.game];
+    const saveProduct = plan.runtimeVariant === 'multiplayer' ? multiplayerProductIdForGame(plan.game) ?? plan.game : plan.game;
     let oggIds = localOggIds(plan);
     const excluded: string[] = [];
     const saveKey = host.navigator ? runtimeSaveKey(plan.game, plan.runtimeVariant) : null;
@@ -1331,14 +1335,13 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
               url.searchParams.set('temporarySave', '1');
             }
           }
-          // TH10 selects its file directory from the URL before configure.
-          // A file-only frame never receives a configure command.
-          if (plan.game === 'th10' && plan.fileOnly)
-            url.searchParams.set('language', plan.configure.language === 'lang_zh-hans' ? 'lang_zh-hans' : 'ja');
+          // File-only documents select their save directory at navigation and never receive configure.
+          const saveLanguage = plan.fileOnly ? saveDirectoryLanguage(saveProduct, plan.configure.language ?? 'ja') : undefined;
+          if (saveLanguage) url.searchParams.set('language', saveLanguage);
           if (plan.game === 'hsob' && plan.fileOnly) url.searchParams.set('fileOnly', '1');
           if (String(plan.game) === 'th128') url.searchParams.set('managedPackage', '1');
           url.searchParams.set(RUNTIME_EPOCH_QUERY_PARAMETER, String(token.id));
-          update({ source: url.href, codeGeneration, temporarySave: temporarySave === true });
+          update({ source: url.href, codeGeneration, saveLanguage, temporarySave: temporarySave === true });
           const ready = waitFor('ready', token, options.timeouts?.ready ?? 120_000);
           void ready.catch(() => {});
           replaceFrameLocation(url.href, token);
@@ -1460,7 +1463,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         for (const child of Object.values(value)) freeze(child); Object.freeze(value);
       }};
       freeze(controls); launcherControlContext = controls;
-      update({ phase: 'prepared', progress: null, music: plan.configure.music, musicWarning }); return snapshot;
+      update({ phase: 'prepared', progress: null, music: plan.configure.music, musicWarning,
+        saveLanguage: saveDirectoryLanguage(saveProduct, wire.language ?? 'ja') });
+      return snapshot;
     } catch (error) {
       assertTicket();
       reset('error', errorText(error)); throw error;

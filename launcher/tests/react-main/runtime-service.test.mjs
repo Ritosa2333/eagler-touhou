@@ -841,6 +841,37 @@ test('runtime: offline local package resolves the owning worker program before e
   assert.equal(f.service.getSnapshot().ready, true);
 });
 
+test('runtime: file-only maps a non-Chinese translation to the Japanese save directory at ready', async () => {
+  const f = fixture(), plan = {...managedPlan('th16'), fileOnly: true};
+  plan.configure.language = 'lang_en';
+  const preparing = f.service.prepare(plan);
+  await flush();
+  const url = new URL(f.navigations.at(-1));
+  f.event('ready');
+  const ready = f.service.getSnapshot();
+  await preparing;
+  assert.deepEqual(url.searchParams.getAll('language'), ['ja']);
+  assert.equal(ready.saveLanguage, 'ja');
+  assert.equal(f.outbound.some(message => message.command === 'configure'), false);
+  const closing = f.service.close(); await flush(); f.ack('sync');
+  assert.equal(await closing, true);
+  assert.equal(f.service.getSnapshot().saveLanguage, undefined);
+});
+
+for (const [language, directory] of [['lang_zh-hans', 'lang_zh-hans'], ['lang_en', 'ja']])
+  test('runtime: save directory follows the final ' + language + ' configure after native ready', async () => {
+    const f = fixture(), initial = managedPlan('th20');
+    initial.configure.language = directory === 'ja' ? 'lang_zh-hans' : 'ja';
+    const preparing = f.service.prepareWithReady(initial, async () => ({
+      ...initial, configure: {...initial.configure, language},
+    }));
+    await flush();
+    f.event('ready'); await flush();
+    assert.equal(f.service.getSnapshot().saveLanguage, undefined);
+    assert.equal(f.ack('configure').language, language);
+    assert.equal((await preparing).saveLanguage, directory);
+  });
+
 test('runtime: file-only readiness skips configure/resources and cannot launch gameplay', async () => {
   // Main ensureRuntime(false) is a filesystem carrier, not startGame's
   // configure/language/music pipeline. No native game claim is made here.
@@ -849,6 +880,8 @@ test('runtime: file-only readiness skips configure/resources and cannot launch g
   assert.equal(f.service.getSnapshot().fileOnly, true, 'file-only role is derived at synchronous token allocation');
   await flush(); f.event('ready'); await prepared;
   assert.equal(f.service.getSnapshot().fileOnly, true);
+  assert.equal(new URL(f.navigations.at(-1)).searchParams.has('language'), false);
+  assert.equal(f.service.getSnapshot().saveLanguage, undefined);
   assert.equal(f.service.getSnapshot().phase, 'prepared'); assert.equal(f.outbound.some(item => item.command === 'configure'), false);
   await assert.rejects(f.service.launch(), /Prepare the Runtime before launch/);
   const read = f.service.withFileSession('th06', async access => {

@@ -638,17 +638,18 @@ test('main 507–532 and descriptor policy: an explicitly empty non-OGG resource
   assert.ok(r.writes.includes('/game/empty.cfg'));
 });
 
-for (const productId of ['th10','th10mp']) for (const language of ['ja','lang_zh-hans'])
+for (const productId of ['th10','th10mp','th16','th20']) for (const language of ['ja','lang_zh-hans'])
   test(productId + ' file-only frame opens the ' + language + ' directory without starting gameplay', async () => {
     const state = settingsFixture({productId, language, languages:[{id:'ja',pack:null},{id:'lang_zh-hans',pack:{url:'must-not-fetch.zip',bytes:3,sha256:hash}}]});
     const installed = generation();
-    installed.game = installed.descriptor.game = installed.descriptor.runtimeRequirement.target = 'th10';
+    installed.game = installed.descriptor.game = installed.descriptor.runtimeRequirement.target = state.snapshot.gameId;
     const acquisition = {acquire:async()=>({kind:'managed',generation:installed}), getMetadata:()=>({siteManifest:null})};
     const plan = await api.prepareFilePlan(gameInput({acquisition}, state, {productId}));
     const r = runtimeFixture();
     await r.service.prepare(plan);
     const url = new URL(r.navigations.at(-1));
     assert.deepEqual(url.searchParams.getAll('language'), [language]);
+    assert.equal(r.service.getSnapshot().saveLanguage, language);
     assert.equal(plan.runtimeVariant, productId === 'th10mp' ? 'multiplayer' : 'normal');
     assert.equal(r.service.getSnapshot().fileOnly, true);
     assert.equal(r.outbound.some(message => ['configure','launch','write'].includes(message.command)), false);
