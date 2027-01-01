@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {Pc98RollbackCore} from '../../common/families/pc98/rollback-client.mjs';
+import {timelineOptions,NATIVE_ROLLBACK_SLOTS} from '../../ports/th03/web/native-rollback.mjs';
 import {createNativeMatch} from '../../ports/th03/web/native-match.mjs';
 import {createVersusPause} from '../../ports/th03/web/native-versus-pause.mjs';
 import {createRollbackMatch} from '../../ports/th03/web/native-match-rollback.mjs';
@@ -138,6 +141,76 @@ test('wait for remote input without consuming new local key pulses',()=>{
  channel.onmessage({data:JSON.stringify({type:'native-input',frame:0,input:0})});
  assert.equal(match.frame,1);
  time+=10001;match.tick();assert.match(error.message,/超时/);assert.equal(match.running,false);
+});
+const roomCore=await WebAssembly.compile(await readFile(new URL('../../common/families/pc98/rollback-core.wasm',import.meta.url)));
+function roomMatch({rollback,battle=false,authorized=true}){
+ const channel={send(){}},errors=[],confirmed=[],checks=[],tasks=[],charge=[0,0,-1,0];
+ let time=0;
+ const engine={HEAPU8:new Uint8Array(0),_th03_classic_scene:()=>battle?9:3,_th03_classic_paused:()=>0,
+  _th03_classic_surrender_allowed:()=>+battle,_th03_classic_assist_pair(){},_th03_classic_step_pair:()=>0,
+  _th03_classic_capture:()=>1,_th03_classic_restore:()=>1,_th03_classic_boundary:()=>0,_th03_classic_speculative(){},
+  _th03_semantic_replay_samples:()=>0,_th03_classic_charge_enable(){},_th03_classic_charge_set(){},
+  _th03_classic_charge_get:(_,field)=>charge[field],_th03_classic_defer_audio(){},
+  _th03_classic_audio_commands:()=>0,_th03_classic_audio_command_count:()=>0};
+ const match=(rollback?createRollbackMatch:createNativeMatch)({seat:0,channel,engine,sample:()=>0,
+  core:new Pc98RollbackCore(roomCore,timelineOptions(0)),now:()=>time,schedule:fn=>tasks.push(fn),
+  confirmedAudio:{push(){},flush(){},stop(){}},onError:error=>errors.push(error.message),
+  observeInput:authorized?(stalled,at)=>checks.push([stalled,at]):undefined,
+  onConfirmedInput:(frame,pair)=>{assert.equal(frame,confirmed.length);confirmed.push(pair);}});
+ const send=msg=>channel.onmessage({data:JSON.stringify(msg)});
+ return {match,channel,errors,confirmed,checks,
+  tick(at){time=at;match.tick();while(tasks.length)tasks.shift()();},
+  input(frame,input=0){send({type:rollback?'native-rollback-input':'native-input',frame,input});},
+  charge(frame){send({type:'native-charge',frame,sample:charge});}};
+}
+for(const rollback of [false,true]){
+ const mode=rollback?'rollback':'lockstep';
+ test(mode+' keeps the queued selection alive only with a launcher wait binding',()=>{
+  const r=roomMatch({rollback});
+  r.tick(0);r.tick(45001);
+  assert.equal(r.match.running,true);assert.deepEqual(r.checks.at(-1),[true,45001]);
+  r.input(1);r.tick(60001);assert.equal(r.match.frame,0);
+  assert.ok(r.checks.every(([stalled])=>stalled),'future input cannot release the missing first frame');
+  r.input(0,1);r.tick(60002);assert.deepEqual(r.confirmed,[[0,1],[0,0]]);
+  assert.ok(r.checks.some(([stalled,at])=>!stalled&&at===60001));
+  r.tick(180000);assert.equal(r.match.running,true);assert.deepEqual(r.errors,[]);
+  r.match.stop();assert.equal(r.checks.at(-1)[0],false);
+  const legacy=roomMatch({rollback,authorized:false});
+  legacy.tick(0);legacy.tick(45001);
+  assert.equal(legacy.match.running,false);assert.match(legacy.errors[0],/超时/);
+ });
+ test(mode+' still surfaces a closed channel and invalid input while waiting',()=>{
+  for(const close of [true,false]){
+   const r=roomMatch({rollback});r.tick(0);r.tick(60000);
+   if(close)r.channel.onclose();else r.input(-1);
+   assert.equal(r.errors.length,1);assert.match(r.errors[0],close?/已断开/:/Invalid/);
+   assert.equal(r.checks.at(-1)[0],false);r.match.stop();
+  }
+ });
+}
+for(const hole of ['input','charge'])test('battle waits only after prediction runs out for a missing '+hole,()=>{
+ const r=roomMatch({rollback:true,battle:true});
+ for(let f=0;f<NATIVE_ROLLBACK_SLOTS;f++){
+  if(f>1||hole!=='input')r.input(f);
+  if(f||hole!=='charge')r.charge(f);
+  r.tick(f*1000);
+ }
+ assert.equal(r.match.frame,NATIVE_ROLLBACK_SLOTS);assert.equal(r.match.confirmed,0);
+ assert.ok(r.checks.every(([stalled])=>!stalled),'available prediction must not count as waiting');
+ const blocked=r.checks.length;
+ r.tick(16000);
+ if(hole==='input'){
+  r.input(1,1);r.tick(32000);
+  assert.equal(r.match.rollbacks,1,'correct the later prediction without filling the first gap');
+ }
+ r.input(NATIVE_ROLLBACK_SLOTS);r.charge(NATIVE_ROLLBACK_SLOTS);r.tick(80000);
+ assert.deepEqual(r.checks[blocked],[true,16000]);assert.deepEqual(r.checks.at(-1),[true,80000]);
+ assert.ok(r.checks.slice(blocked).every(([stalled])=>stalled));
+ if(hole==='input')r.input(0,1);else r.charge(0);
+ r.tick(80001);r.tick(80002);
+ assert.equal(r.match.confirmed,NATIVE_ROLLBACK_SLOTS+1);assert.deepEqual(r.confirmed[0],[0,hole==='input'?1:0]);
+ assert.deepEqual(r.checks.at(-1),[false,80002]);assert.deepEqual(r.errors,[]);
+ r.match.stop();
 });
 test('only the pausing player controls the menu and can surrender',()=>{
  const pending=[[],[]],channels=[{},{}], calls=[[],[]], engines=[0,1].map(seat=>({
