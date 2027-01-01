@@ -5,17 +5,19 @@ import test from 'node:test';
 import {launchBrowser} from '../../../tools/browser/launch.mjs';
 import {compileRenderer} from './compile.mjs';
 
-for (const port of ['th08', 'th08-mp', 'th09', 'th10', 'th10-mp', 'th13', 'th13-mp']) {
+for (const port of ['th06', 'th07', 'th08', 'th08-mp', 'th09', 'th10', 'th10-mp', 'th13', 'th13-mp', 'th16', 'th19']) {
   test(port + ' SDL window swap', async t => {
     const root = resolve(import.meta.dirname, '../../../ports', port);
     const {loader, wasm} = compileRenderer(root, {swapFailure: true});
     const browser = await launchBrowser();
     t.after(() => browser.close());
     // TH08 loading and TH10 interpolated draws both read the immediate result.
-    const modes = port.startsWith('th08') || port.startsWith('th10') ? [false, true] : [false];
-    for (const immediate of modes) for (const loss of [false, true]) {
+    const callback = port === 'th06' || port === 'th07';
+    const modes = port.startsWith('th08') || port.startsWith('th10') ? [false, true] : [callback || port === 'th16'];
+    for (const immediate of modes) for (const loss of callback ? [false] : [false, true]) {
       const operation = immediate ? 'immediate' : 'deferred';
-      await t.test(operation + (loss ? ' lost WebGL context' : ' SDL swap failure'), async sub => {
+      const name = callback ? 'failed launch, room return and retry' : operation + (loss ? ' lost WebGL context' : ' SDL swap failure');
+      await t.test(name, async sub => {
         const page = await browser.newPage();
         sub.after(() => page.close());
         await page.route('**/*', route => {
@@ -39,11 +41,23 @@ for (const port of ['th08', 'th08-mp', 'th09', 'th10', 'th10-mp', 'th13', 'th13-
           }});
           if (!core.fixture_create(version, 640, 480, 21)) throw Error('SDL fixture initialization failed');
           try {
+            if (core.fixture_request) {
+              let first = 0;
+              globalThis.EaglerTouhouFirstFrame = () => ++first;
+              const frame = () => [core.fixture_present(), first];
+              const launch = () => {
+                const ready = core.fixture_request();
+                core.fixture_fail_swap();
+                return [ready, frame()];
+              };
+              return {preview: frame(), cancelled: launch(), returned: core.fixture_return(),
+                title: frame(), retry: launch(), live: frame(), repeated: frame()};
+            }
             const gl = canvas.getContext('webgl2');
             const result = [];
             function record(ok) {
               const count = new Uint32Array(core.memory.buffer, core.sdl_stats(), 6)[5];
-              const bytes = new Uint8Array(core.memory.buffer, core.sdl_error());
+              const bytes = new Uint8Array(core.memory.buffer, (core.fixture_error ?? core.sdl_error)());
               result.push([ok, count, new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(0)))]);
             }
             function submit(fail = false) {
@@ -65,13 +79,25 @@ for (const port of ['th08', 'th08-mp', 'th09', 'th10', 'th10-mp', 'th13', 'th13-
             }
             submit(true);
             record(core.sdl_commit()); // No new request, preserve the failure.
+            if (version === 19 && !loss) {
+              submit(); // A successful retry retires this swap error.
+              gl.getExtension('WEBGL_lose_context').loseContext();
+              submit();
+            }
             return result;
           } finally {
             core.fixture_destroy();
           }
         }, {version: Number(port.slice(2, 4)), loss, immediate});
+        if (callback) {
+          assert.deepEqual(rows, {preview: [1, 1], cancelled: [0, [0, 1]], returned: 0,
+            title: [1, 1], retry: [0, [0, 1]], live: [1, 2], repeated: [1, 2]});
+          return;
+        }
         const failure = [0, 2, loss ? 'WebGL context lost' : 'Injected SDL swap failure'];
-        assert.deepEqual(rows, [[0, 0, ''], [1, 1, ''], [1, 2, ''], failure, failure]);
+        const expected = [[0, 0, ''], [1, 1, ''], [1, 2, ''], failure, failure];
+        if (port === 'th19' && !loss) expected.push([1, 3, ''], [0, 3, 'WebGL context lost']);
+        assert.deepEqual(rows, expected);
       });
     }
   });
