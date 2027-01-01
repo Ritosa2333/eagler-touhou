@@ -394,6 +394,24 @@ for (const locale of ['zh-CN', 'en']) test(`Original ${locale} preparation rende
   for (const launchStage of ['preparing', 'path']) {await m.update({context: {...defaultContext, launchStage}}); compare(f, {panel: {kind: 'personal'}, context: {...defaultContext, launchStage}});}
 });
 
+test('A new room code can be shared after relay confirmation, including during reconnect', async () => {
+  const f = await fixture({product: 'th16mp'}).enter();
+  const {intents} = await mountRoom(f);
+  const copy = n('#mpCopyRoomCode');
+  assert.equal(copy.hidden, true);
+  await act(() => f.socket.open());
+  await click('#mpCopyRoomCode');
+  assert.deepEqual(intents, []);
+  assert.equal(copy.hidden, true);
+  await f.receive();
+  assert.equal(copy.hidden, false);
+  await click('#mpCopyRoomCode');
+  await act(() => f.socket.close(1006));
+  assert.equal(copy.hidden, false);
+  await click('#mpCopyRoomCode');
+  assert.deepEqual(intents, [['copy', '1234'], ['copy', '1234']]);
+});
+
 test('Room header and panel triggers reach required host edges with original code and peer identity', async () => {
   const f = await fixture().live({seats: null}); await f.receive({seats: [{clientId: f.id, name: 'A', loadout: 0}, {clientId: 'peer12345', name: 'B', loadout: 2}]});
   const {m, intents} = await mountRoom(f);
