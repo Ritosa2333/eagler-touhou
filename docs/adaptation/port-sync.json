@@ -1425,7 +1425,7 @@
     "th10": {
       "normal": "ports/th10",
       "multiplayer": "ports/th10-mp",
-      "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+      "base": "366db67bc9cba98eda2f1b5148479f5253251312",
       "history": [
         {
           "kind": "manual",
@@ -1950,6 +1950,24 @@
             "ports/th10-mp/web/sdl-runtime/startup-branding.mjs"
           ],
           "note": "本地画面使用同一 60 Hz 截止时间。多人对战继续由 NetworkFrameSchedule 安排同步和重试。单一自机的 Android 前缓冲依赖普通版触控目标，MP 以各席已确认状态绘制并保留观战。两版共用根目录用例。"
+        },
+        {
+          "kind": "manual",
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "source": "366db67bc9cba98eda2f1b5148479f5253251312",
+          "targetHead": "a0ec1c64f9c21bac6dfa5270eafc89557af2022a",
+          "paths": [
+            "ports/th10-mp/desktop/Main.cpp",
+            "ports/th10-mp/portable/package-eagler.mjs",
+            "ports/th10-mp/portable/sdl/Renderer.cpp",
+            "ports/th10-mp/portable/sdl/Renderer.hpp",
+            "ports/th10-mp/web/cpp/platform/Application.cpp",
+            "ports/th10-mp/web/cpp/platform/FrameTiming.hpp",
+            "ports/th10-mp/web/cpp/sdl/ApplicationHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/GraphicsHost.cpp",
+            "ports/th10-mp/web/sdl-runtime/shell.mjs"
+          ],
+          "note": "两侧沿用已有的 WebGL 丢失处理和帧计时。即时绘制以真实交换为准，延迟呈现仍按提交次数确认。保留多人房间投票、观战、F9 等待菜单和插值记录，普通启动回执不接管联机交接。"
         }
       ],
       "origin": {
@@ -2096,7 +2114,7 @@
             "desktop/Host.hpp",
             "web/cpp/sdl/GameHost.cpp"
           ],
-          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "base": "366db67bc9cba98eda2f1b5148479f5253251312",
           "history": [
             {
               "kind": "manual",
@@ -2131,6 +2149,16 @@
                 "ports/th10-mp/web/cpp/sdl/GameHost.cpp"
               ],
               "note": "保留两版共用的 SDL 全屏切换和窗口同步。MP 通过房间交接报告状态，普通版首帧通知由本地启动器接收。"
+            },
+            {
+              "kind": "manual",
+              "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "source": "366db67bc9cba98eda2f1b5148479f5253251312",
+              "targetHead": "a0ec1c64f9c21bac6dfa5270eafc89557af2022a",
+              "paths": [
+                "ports/th10-mp/desktop/Main.cpp"
+              ],
+              "note": "桌面全屏等待复用共享同步错误处理。多人版继续按原选项应用垂直同步，窗口关闭由房间交还处理。"
             }
           ]
         },
@@ -2141,7 +2169,7 @@
             "portable/sdl/Renderer.cpp",
             "web/cpp/sdl/GameHost.cpp"
           ],
-          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "base": "366db67bc9cba98eda2f1b5148479f5253251312",
           "history": [
             {
               "kind": "manual",
@@ -2176,6 +2204,17 @@
                 "ports/th10-mp/web/cpp/sdl/GameHost.cpp"
               ],
               "note": "两版沿用启动器触控配置和原生设备回中。单自机 Android 前缓冲留在普通版，联机按席位和同步帧绘制。"
+            },
+            {
+              "kind": "manual",
+              "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+              "source": "366db67bc9cba98eda2f1b5148479f5253251312",
+              "targetHead": "a0ec1c64f9c21bac6dfa5270eafc89557af2022a",
+              "paths": [
+                "ports/th10-mp/desktop/Main.cpp",
+                "ports/th10-mp/portable/sdl/Renderer.cpp"
+              ],
+              "note": "保留两版特有的屏幕绘制与触控覆盖层。窗口等待和即时提交传回实际结果。多人版仅在成功呈现时提交观测数据。"
             }
           ]
         }
