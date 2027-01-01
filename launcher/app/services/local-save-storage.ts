@@ -1,12 +1,13 @@
 import {readThsssFiles} from './thsss-storage';
-import {replayStorageLocation} from '../../src/launcher/replay-storage-policy.mts';
+import {replayStorageLocation, saveDirectoryLanguage, type SaveLanguage} from '../../src/launcher/replay-storage-policy.mts';
 import type {Th09ReplayMatch} from '../../../common/formats/th09-replay.mjs';
 import type {ProductId} from '../../src/contracts/product-catalog.mts';
 import {gameIdForProduct, isMultiplayerProductId, PRODUCT_GAMES} from '../../src/contracts/product-catalog.mts';
 import type {RuntimeService} from './runtime';
 import {idbfsBytes, openIdbfsDatabase, type IdBfsEntry} from './idbfs';
 
-export type LocalSaveReader=(product:ProductId,names:readonly string[])=>Promise<File[]>;
+export {saveDirectoryLanguage, type SaveLanguage};
+export type LocalSaveReader=(product:ProductId,names:readonly string[],language?:SaveLanguage)=>Promise<File[]>;
 export interface LocalManagedFile {path:string;size:number;bytes?:Uint8Array;replayMatch?:Th09ReplayMatch}
 export type LocalFileSelection = string | ((path: string, size: number) => boolean);
 const th10CloudScoreName = (language: string) => language === 'lang_zh-hans' ? 'scoreth10c.dat' : 'scoreth10.dat';
@@ -147,7 +148,8 @@ export async function collectLocalSaveFiles({product,names,language,indexedDB,ru
 }) {
   validLocalSaveNames(names);
   const current=runtime?.getSnapshot(),variant=isMultiplayerProductId(product)?'multiplayer':'normal';
-  if(!runtime||!current?.ready||current.game!==gameIdForProduct(product)||current.runtimeVariant!==variant)return readLocalSaveFiles(product,names,language,indexedDB);
+  if(!runtime||!current?.ready||current.game!==gameIdForProduct(product)||current.runtimeVariant!==variant||
+    current.saveLanguage!==saveDirectoryLanguage(product,language))return readLocalSaveFiles(product,names,language,indexedDB);
   return runtime.withFileSession(gameIdForProduct(product),async access=>{
     await access.sync();const files:{name:string;bytes:Uint8Array;modifiedAt?:number}[]=[];let total=0;
     for(const {name, path} of localSaveTargets(product, names, language)) {

@@ -2463,6 +2463,8 @@
   "cloudSave_versionConflict": "セーブの競合",
   "cloudSave_pendingHere": "端末の同期待ち",
   "cloudSave_syncConflict": "端末とクラウドの進行状況が異なります。クラウドセーブ設定で使うデータを選べます。",
+  "cloudSave_checkLanguage": "自動アップロードを一時停止しました。日本語版と簡体字中国語版のセーブは端末に残ります。ゲームの言語を確認し、クラウドセーブで使うデータを選んでください。",
+  "cloudSave_reviewLanguage": "表示中の端末のセーブは「{language}」用です。もう一方を確認するには、いったんキャンセルし、ゲームの言語を切り替えてから選んでください。",
   "cloudSave_syncPending": "現在同期できません。進行状況は端末に保存されます。",
   "cloudSave_otherAccountPending": "このブラウザーに別のアカウントで使ったセーブがあります。プレイは続けられます。確認後に現在のクラウドの更新に使います。",
   "cloudSave_syncUnavailable": "自動同期を利用できません。ゲーム設定から手動でアップロードできます。",

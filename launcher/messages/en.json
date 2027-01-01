@@ -2463,6 +2463,8 @@
   "cloudSave_versionConflict": "Save conflict",
   "cloudSave_pendingHere": "Local sync pending",
   "cloudSave_syncConflict": "The local and cloud saves have different progress. Choose a version in Cloud saves.",
+  "cloudSave_checkLanguage": "Automatic upload paused. Your Japanese and Simplified Chinese saves stay on this device. Check the game language and choose a version in Cloud saves.",
+  "cloudSave_reviewLanguage": "The local save shown is for {language}. To check the other save, cancel and change the game language before choosing.",
   "cloudSave_syncPending": "Cloud sync is unavailable. Progress is saved on this device.",
   "cloudSave_otherAccountPending": "This browser holds a save used by another account. You can keep playing. Confirm before using it to update this account’s cloud save.",
   "cloudSave_syncUnavailable": "Automatic sync is unavailable. You can upload saves manually in game settings.",

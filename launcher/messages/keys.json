@@ -10132,6 +10132,16 @@
     "id": "cloudSave_syncConflict",
     "params": []
   },
+  "cloudSave.checkLanguage": {
+    "id": "cloudSave_checkLanguage",
+    "params": []
+  },
+  "cloudSave.reviewLanguage": {
+    "id": "cloudSave_reviewLanguage",
+    "params": [
+      "language"
+    ]
+  },
   "cloudSave.syncPending": {
     "id": "cloudSave_syncPending",
     "params": []

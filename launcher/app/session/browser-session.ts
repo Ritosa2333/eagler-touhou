@@ -3,7 +3,7 @@ import {runtimeMatch} from '../../src/contracts/runtime-protocol.mts';
 import type {LauncherWindow} from '../../src/launcher/app-types.mts';
 import {COMPETITIONS} from '../../../common/contracts/competition.mjs';
 import {competitionApi} from '../models/competitive-games';
-import {collectLocalSaveFiles, localSaveTargets, readLocalSaveFiles, readLocalManagedFiles, th10LegacyScore} from '../services/local-save-storage';
+import {collectLocalSaveFiles, localSaveTargets, readLocalSaveFiles, readLocalManagedFiles, saveDirectoryLanguage, th10LegacyScore, type LocalSaveReader} from '../services/local-save-storage';
 import {accountsEnabled} from '../release-features';
 import type {CloudSaveSync} from '../services/cloud-save-sync';
 import {createRelayEntryRouting} from '../../src/launcher/relay-entry-routing.mts';
@@ -549,7 +549,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     const owner = requiredRuntime(), before = owner.getSnapshot();
     if (before.temporarySave && before.launched && options.retireRunning)
       throw new RuntimeSaveBusyError(t('room.saveInUse'));
-    if (before.ready && before.game === game && before.runtimeVariant === variant && !(options.retireRunning && before.launched)) return;
+    const fileSettings = capturedSettings(product);
+    if (before.ready && before.game === game && before.runtimeVariant === variant && !(options.retireRunning && before.launched)) {
+      if (before.saveLanguage === saveDirectoryLanguage(product, fileSettings.language)) return;
+      if (before.launched) throw new RuntimeSessionSupersededError();
+    }
     if (before.epoch !== null && !await owner.close({decide: closeDecision})) throw new RuntimeSessionSupersededError();
     assertCurrent();
     const controller = new AbortController();
@@ -561,7 +565,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     };
     const requireIdle = () => {if (owner.getSnapshot().epoch !== null) throw new RuntimeSessionSupersededError();};
     try {
-      const plan = await prepareFilePlan({productId: product, settings: capturedSettings(product), acquisition, baseUrl, translate: t,
+      const plan = await prepareFilePlan({productId: product, settings: fileSettings, acquisition, baseUrl, translate: t,
         signal: linked.signal, onAcquisitionActivity: active => {
           if (active) {requireIdle(); fileDownload = {controller, ownsPresentation}; if (ownsPresentation()) transfer.setCancellation(t('package.cancelDownload'));}
           else if (fileDownload?.controller === controller) {fileDownload = null; if (ownsCurrentEpoch() && ownsPresentation()) transfer.setCancellation(blockingDownload?.label ?? null);}
@@ -1723,7 +1727,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
             void cloudSyncReady.then(() => {
               const current = owner.getSnapshot();
               if (!disposed && !signal.aborted && current.launched && current.epoch === epoch)
-                cloudSync?.started(product);
+                cloudSync?.started(product, current.saveLanguage);
             });
           },
         });
@@ -2110,9 +2114,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     return initializationPromise;
   }
   const saveLanguage = (product: ProductId) =>
-    (product === 'th10' || product === 'th10mp') && activeSettings?.context.productId === product
+    activeSettings?.context.productId === product && (snapshot.playerOpen || singleLaunch?.product === product)
       ? activeSettings.language : capturedSettings(product).language;
-  const readLocalSaves=(product:ProductId,names:readonly string[])=>collectLocalSaveFiles({product,names,language:saveLanguage(product),indexedDB:window.indexedDB,runtime});
+  const cloudSaveLanguage = (product: ProductId) => saveDirectoryLanguage(product, saveLanguage(product));
+  // A background upload may belong to a different directory from the one
+  // currently mounted for file management. Read its committed files directly.
+  const readLocalSaves: LocalSaveReader = (product, names, queuedLanguage) => queuedLanguage
+    ? readLocalSaveFiles(product, names, queuedLanguage, window.indexedDB)
+    : collectLocalSaveFiles({product, names, language: saveLanguage(product), indexedDB: window.indexedDB, runtime});
   async function decideStart(kind: 'other-device' | 'tab-unavailable', signal: AbortSignal) {
     const remote = kind === 'other-device';
     return await decisions.askDecision({
@@ -2128,6 +2137,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if(disposed)return;
     cloudSync=createCloudSaveSync({storage:storage!,read:readLocalSaves,isRunning:()=>!!runtime?.getSnapshot().launched||!!launchPending||!!roomSession?.service.getSnapshot().room,isPlaying:()=>!!runtime?.getSnapshot().launched,notify:key=>feedback.toast(t(key)),
       download: ports.download,
+      saveLanguage: cloudSaveLanguage,
       readForLaunch:(product,names)=>readLocalSaveFiles(product,names,saveLanguage(product),window.indexedDB),
       decideStart,
       playerLock: product => localPlay?.product === product ? localPlay.lease : null,
@@ -2147,10 +2157,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         return runtime.close({discardUnsaved: true});
       },
       async restore(product,snapshot,signal,allowedFiles,preparing=false,beforeWrite){
-        const language = product === 'th10' ? saveLanguage(product) : null;
+        const language = cloudSaveLanguage(product);
         const {readCloudSaveArchive,writeCloudSaveArchive}=await import('../services/cloud-save-restore');
         let archive=await readCloudSaveArchive(snapshot,signal,allowedFiles);
-        if (language !== null) {
+        if (product === 'th10' && language !== undefined) {
           // Verify the original archive before mapping its labels. The writer
           // also removes absent files, so never give it the legacy c path.
           const targets = localSaveTargets(product, allowedFiles, language);
@@ -2164,16 +2174,16 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           allowedFiles = targets.map(({path}) => path);
         }
         await beforeWrite?.();
-        const changedLanguage = () => language !== null && language !== saveLanguage(product);
+        const changedLanguage = () => language !== cloudSaveLanguage(product);
         if (runtime?.getSnapshot().launched || !preparing&&launchPending || signal.aborted || changedLanguage()) throw new RuntimeSessionSupersededError();
         await prepareFiles(product,{signal});
         const owner = requiredRuntime(), epoch = owner.getSnapshot().epoch;
         if (epoch === null) throw new RuntimeSessionSupersededError();
         let writing: Promise<void> | undefined;
         try {
-          if (signal.aborted || changedLanguage()) throw new DOMException('Cancelled','AbortError');
+          if (signal.aborted || changedLanguage() || owner.getSnapshot().saveLanguage !== language) throw new DOMException('Cancelled','AbortError');
           await owner.withFileSession(gameIdForProduct(product), access => {
-            if (changedLanguage()) throw new RuntimeSessionSupersededError();
+            if (changedLanguage() || owner.getSnapshot().saveLanguage !== language) throw new RuntimeSessionSupersededError();
             writing = writeCloudSaveArchive(access, archive, signal, allowedFiles);
             return writing;
           }, {runtimeVariant:'normal', epoch});
@@ -2186,13 +2196,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           if (temporaryFiles.get(product) === epoch) await releasePrepared(product, epoch);
         }
       },
-      async decide(kind,product,signal,comparison,context){
+      async decide(kind,product,signal,comparison,context,reviewLanguage){
         if(signal?.aborted)return 'cancel';
         const table=comparison?(await import('../services/cloud-save-comparison')).saveComparisonCards(comparison,snapshot.locale,t):undefined;
         if(signal?.aborted)return 'cancel';
         const conflict = kind === 'conflict' && (context === 'launch' || comparison?.relation === 'diverged' || comparison?.relation === 'unknown');
         const choice=await decisions.askDecision({variant:'save-comparison',title:t(conflict?'cloudSave.versionConflict':'cloudSave.chooseVersion'),
-          message:kind==='claim'?t('cloudSave.claimLocal'):undefined,
+          message:reviewLanguage ? t('cloudSave.reviewLanguage', {language: t(reviewLanguage === 'ja' ? 'gameLanguage.ja' : 'gameLanguage.zhHans')}) :
+            kind==='claim'?t('cloudSave.claimLocal'):undefined,
           comparison:table,
           confirmText:t(kind==='claim'?'cloudSave.replaceCloud':context==='launch'?'cloudSave.startCloud':'cloudSave.replaceBrowser'),
           ...(kind==='conflict'?{secondaryText:t(context==='launch'?'cloudSave.startBrowserSync':'cloudSave.replaceCloud')}:{}),

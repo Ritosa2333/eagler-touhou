@@ -14,7 +14,7 @@ import {
   CloudSaveRecoveryError, type CloudSaveList, type CloudSaveSnapshot, type SelectedCloudSave,
   completeCloudSaveSession, listCloudSaves, startCloudSaveSession, supportsCloudSaveSync, uploadCloudSave,
 } from './cloud-saves';
-import type { LocalSaveReader } from './local-save-storage';
+import type { LocalSaveReader, SaveLanguage } from './local-save-storage';
 import { compareSaveVersions, localSaveFingerprint, manifestFingerprint, relateSaveVersions, type SaveVersionComparison } from './cloud-save-comparison';
 
 const pausedKey = (owner: string) => prefix + 'paused:' + owner;
@@ -24,14 +24,15 @@ const recordSchema = z.object({
   product: z.custom<ProductId>((value) => typeof value === 'string' && isProductId(value) && !isMultiplayerProductId(value)),
   revision: z.number().int().nonnegative(),
   fingerprint: z.string().max(1024),
+  language: z.enum(['ja', 'lang_zh-hans']).optional(),
   runId: z.string().uuid().nullable(),
   unclaimed: z.boolean().default(false),
   verifiedBase: z.boolean().default(false),
 });
 type RecordState = z.infer<typeof recordSchema>;
 type IdentityStatus = 'member' | 'guest' | 'unknown' | 'expired';
-type ActiveRun = { product: ProductId; owner: string; lease?: ProductLock };
-type LaunchCloudState = { product: ProductId; user: string; revision: number; pending: CloudSaveList['pending'] };
+type ActiveRun = { product: ProductId; owner: string; language?: SaveLanguage; lease?: ProductLock };
+type LaunchCloudState = { product: ProductId; user: string; language?: SaveLanguage; revision: number; pending: CloudSaveList['pending'] };
 type LaunchReview = {
   missingGameScore?: boolean;
   beforeDecision(): Promise<void>;
@@ -41,6 +42,7 @@ type Ports = {
   storage: Storage;
   read: LocalSaveReader;
   download(name: string, bytes: ArrayBuffer, mime: string): void;
+  saveLanguage?(product: ProductId): SaveLanguage | undefined;
   readForLaunch?: LocalSaveReader;
   playerLock?(product: ProductId): Pick<ProductLock, 'assert' | 'signal'> | null;
   restore(
@@ -57,6 +59,7 @@ type Ports = {
     signal?: AbortSignal,
     comparison?: SaveVersionComparison,
     context?: 'launch' | 'manual',
+    reviewLanguage?: SaveLanguage,
   ): Promise<'local' | 'cloud' | 'cancel'>;
   decideStart(kind: 'other-device' | 'tab-unavailable', signal: AbortSignal): Promise<boolean>;
   closeForHandoff(product: ProductId): Promise<boolean>;
@@ -124,11 +127,11 @@ export function createCloudSaveSync(ports: Ports) {
     if (signal.aborted || disposed || (requireEnabled && !enabled) || owner !== user || !lease.assert() || !validAccount())
       throw new DOMException('Cancelled', 'AbortError');
   };
-  const clean = (record: RecordState, revision: number, fingerprint: string, verifiedBase: boolean, lease: ProductLock) => {
+  const clean = (record: RecordState, revision: number, fingerprint: string, verifiedBase: boolean, lease: ProductLock, language?: SaveLanguage) => {
     const current = readRecord(record.product);
-    if (current?.owner === record.owner && current.runId === record.runId) {
+    if (current?.owner === record.owner && current.runId === record.runId && current.language === record.language) {
       writeRecord(
-        { ...record, revision, fingerprint, verifiedBase, runId: null, unclaimed: false },
+        { ...record, language, revision, fingerprint, verifiedBase, runId: null, unclaimed: false },
         lease,
       );
       window.dispatchEvent(new Event('cloud-save-change'));
@@ -189,19 +192,41 @@ export function createCloudSaveSync(ports: Ports) {
       if (needsReview(record.product)) throw new DOMException('Cancelled', 'AbortError');
     };
     verify();
-    const files = [...await ports.read(record.product, product.files)];
+    let language = record.language ?? ports.saveLanguage?.(record.product);
+    let files = await ports.read(record.product, product.files, language);
     verify();
-    const fingerprint = await localSaveFingerprint(files);
+    let fingerprint = await localSaveFingerprint(files);
     verify();
+    // Older journals identify only the product. A preference changed since
+    // play must never decide which of two distinct saves gets uploaded.
+    if (!record.language && language) {
+      const other = language === 'ja' ? 'lang_zh-hans' : 'ja';
+      const alternate = await ports.read(record.product, product.files, other);
+      verify();
+      if (alternate.length) {
+        const otherFingerprint = await localSaveFingerprint(alternate);
+        verify();
+        if (files.length && otherFingerprint !== fingerprint) {
+          flagReview(record.product);
+          warn(record.product, 'cloudSave.checkLanguage');
+          return;
+        }
+        if (!files.length) {
+          language = other;
+          files = alternate;
+          fingerprint = otherFingerprint;
+        }
+      }
+    }
     const latest = data.saves.find(item => item.product === record.product && item.revision === product.revision);
     const cloudFingerprint = latest && manifestFingerprint(latest.files);
     let revision = product.revision;
     if (fingerprint === cloudFingerprint) {
       // Another device saved the same bytes, or the previous upload response was lost.
-      clean(record, revision, fingerprint, true, lease);
+      clean(record, revision, fingerprint, true, lease, language);
     } else if (fingerprint === record.fingerprint) {
       // Leave the common base intact so the next launch can pull a newer cloud save.
-      clean(record, record.revision, fingerprint, record.verifiedBase, lease);
+      clean(record, record.revision, fingerprint, record.verifiedBase, lease, language);
     } else {
       const cloudStillAtBase = !!latest && cloudFingerprint === record.fingerprint;
       if (revision !== record.revision && !cloudStillAtBase) throw new AccountRequestError('SAVE_CONFLICT', 409);
@@ -222,7 +247,7 @@ export function createCloudSaveSync(ports: Ports) {
       rejectedUploads.delete(uploadKey);
       verify();
       revision = saved.revision;
-      clean(record, revision, fingerprint, true, lease);
+      clean(record, revision, fingerprint, true, lease, language);
     }
     await completeMarker(record.product, record.owner, data, revision, signal);
   }
@@ -255,6 +280,7 @@ export function createCloudSaveSync(ports: Ports) {
           if (
             !current ||
             current.runId !== record.runId ||
+            current.language !== record.language ||
             current.owner !== user ||
             current.unclaimed ||
             active || ports.isRunning()
@@ -267,7 +293,7 @@ export function createCloudSaveSync(ports: Ports) {
           check(operationSignal, user, lease);
           await synchronize(current, data, operationSignal, lease);
           check(operationSignal, user, lease);
-          publish(null);
+          if (!needsReview(record.product)) publish(null);
         } catch (error) {
           if (!operationSignal.aborted && !isAbortError(error) && !sessionExpired(error, user)) {
             const key = errorKey(error);
@@ -419,12 +445,18 @@ export function createCloudSaveSync(ports: Ports) {
     }
     if (account.status === 'member' && (owner !== user || !enabled || !validAccount())) return;
     if (needsReview(product) || (previous?.unclaimed && user)) return;
-    const runId = previous?.runId ?? crypto.randomUUID();
-    const revision = previous?.revision ?? 0;
+    if (previous?.runId && run.language && previous.language !== run.language) {
+      flagReview(product);
+      warn(product, 'cloudSave.checkLanguage');
+      return;
+    }
+    const base = previous?.language === run.language ? previous : undefined;
+    const runId = base?.runId ?? crypto.randomUUID();
+    const revision = base?.revision ?? 0;
     // Record locally before play can change files. Flush compares the committed bytes after exit.
     writeRecord({
-      owner: user, product, revision, fingerprint: previous?.fingerprint ?? '',
-      runId, unclaimed: account.status !== 'member', verifiedBase: previous?.verifiedBase ?? false,
+      owner: user, product, language: run.language, revision, fingerprint: base?.fingerprint ?? '',
+      runId, unclaimed: account.status !== 'member', verifiedBase: base?.verifiedBase ?? false,
     }, lease);
     if (!data || !user || data.revision !== revision) return;
     const signal = controller.signal;
@@ -450,7 +482,7 @@ export function createCloudSaveSync(ports: Ports) {
   }
   function baselineFor(product: ProductId, user: string) {
     const previous = readRecord(product);
-    return previous?.owner === user && !previous.unclaimed ? previous : undefined;
+    return previous?.owner === user && !previous.unclaimed && previous.language === ports.saveLanguage?.(product) ? previous : undefined;
   }
 
   async function review(product: ProductId, externalSignal: AbortSignal, context: 'launch' | 'manual', reserved?: ProductLock, launch?: LaunchReview): Promise<'continue' | 'reload' | 'cancel'> {
@@ -458,6 +490,7 @@ export function createCloudSaveSync(ports: Ports) {
     if (!owner || disposed || active || (!preparing && ports.isRunning()) || ports.isPlaying?.() ||
         !supportsCloudSaveSync(product) || !validAccount() || (preparing && !enabled)) return 'continue';
     const user = owner;
+    const language = ports.saveLanguage?.(product);
     const lease = reserved ?? await acquireProductLock(product).catch(() => {
       warn(product, 'cloudSave.syncPending');
       return null;
@@ -466,7 +499,7 @@ export function createCloudSaveSync(ports: Ports) {
     const linked = linkAbortSignals(controller.signal, externalSignal, lease.signal);
     const verify = () => {
       check(linked.signal, user, lease, false);
-      if (active || (!preparing && ports.isRunning()) || ports.isPlaying?.())
+      if (language !== ports.saveLanguage?.(product) || active || (!preparing && ports.isRunning()) || ports.isPlaying?.())
         throw new DOMException('Cancelled', 'AbortError');
     };
     try {
@@ -478,10 +511,10 @@ export function createCloudSaveSync(ports: Ports) {
         const current = data.products.find(item => item.id === product && !item.multiplayer);
         if (!current) return 'continue';
         const rememberMarkers = () => {
-          if (preparing) launchData = {product, user, revision: current.revision, pending: data.pending.filter(item => item.product === product)};
+          if (preparing) launchData = {product, user, language, revision: current.revision, pending: data.pending.filter(item => item.product === product)};
         };
         rememberMarkers();
-        const key = approvedKey(product, user);
+        const key = approvedKey(product, user) + (language ? ':' + language : '');
         const pendingRuns = preparing ? otherRunIds(data, product) : [];
         const approved = new Set(ports.storage.getItem(key)?.split('|'));
         const confirmOverwrite = pendingRuns.some(id => !approved.has(id));
@@ -515,7 +548,8 @@ export function createCloudSaveSync(ports: Ports) {
         const fingerprint = await localSaveFingerprint(files);
         verify();
         const previous = readRecord(product);
-        const base = previous?.owner === user && !previous.unclaimed ? previous : undefined;
+        const base = previous?.owner === user && !previous.unclaimed && previous.language === language ? previous : undefined;
+        const reviewLanguage = previous?.runId && previous.owner === user && previous.language !== language ? language : undefined;
         const relation = relateSaveVersions(fingerprint, latest, current.revision, base);
         const unowned = !!previous && !base;
         const quarantined = needsReview(product);
@@ -525,9 +559,9 @@ export function createCloudSaveSync(ports: Ports) {
         const reviewNewScore = launch?.missingGameScore && relation === 'browser-ahead' && !!latest &&
           !files.some(file => current.requiredFiles.includes(file.name));
         let choice: 'local' | 'cloud' | 'cancel' = 'local';
-        if (confirmOverwrite) {
+        if (confirmOverwrite && !reviewLanguage) {
           choice = !files.length && latest ? 'cloud' : 'local';
-        } else if (!preparing || (relation !== 'same' && relation !== 'cloud-ahead' &&
+        } else if (reviewLanguage || !preparing || (relation !== 'same' && relation !== 'cloud-ahead' &&
           (quarantined || unowned || deleted || reviewNewScore || (!!latest && relation !== 'browser-ahead')))) {
           const decision = new AbortController();
           const comparisonScope = linkAbortSignals(linked.signal, decision.signal);
@@ -536,7 +570,7 @@ export function createCloudSaveSync(ports: Ports) {
             verify();
             await launch?.beforeDecision();
             verify();
-            choice = await ports.decide(latest ? 'conflict' : 'claim', product, linked.signal, comparison, context);
+            choice = await ports.decide(latest ? 'conflict' : 'claim', product, linked.signal, comparison, context, reviewLanguage);
           } finally {
             // A closed comparison cannot authorize preview, even if review
             // goes on to refresh the revision or offer a different version.
@@ -545,7 +579,7 @@ export function createCloudSaveSync(ports: Ports) {
           }
           verify();
           if (choice === 'cancel') {
-            if (preparing) flagReview(product);
+            if (preparing || reviewLanguage) flagReview(product);
             return preparing ? 'continue' : 'cancel';
           }
           const checked = await refresh();
@@ -611,7 +645,7 @@ export function createCloudSaveSync(ports: Ports) {
           baseline = manifestFingerprint(saved.files);
         }
         writeRecord({
-          owner: user, product, revision, fingerprint: baseline, unclaimed: false, verifiedBase: true,
+          owner: user, product, language, revision, fingerprint: baseline, unclaimed: false, verifiedBase: true,
           runId: preparing && !restoring && fingerprint !== baseline ? base?.runId ?? null : null,
         }, lease);
         ports.storage.removeItem(reviewKey(product));
@@ -694,15 +728,15 @@ export function createCloudSaveSync(ports: Ports) {
       flagReview(product);
     },
     beforeStart,
-    started(product: ProductId) {
+    started(product: ProductId, mountedLanguage?: SaveLanguage) {
       if (disposed || active || !supportsCloudSaveSync(product)) return;
       validAccount();
       const account = currentAccount();
       const lease = launchLease?.product === product ? launchLease.lease : undefined;
       if (lease) launchLease = null;
-      const run: ActiveRun = {product, owner: account.owner, lease};
+      const run: ActiveRun = {product, owner: account.owner, language: mountedLanguage ?? ports.saveLanguage?.(product), lease};
       active = run;
-      const data = launchData?.product === product && launchData.user === account.owner ? launchData : null;
+      const data = launchData?.product === product && launchData.user === account.owner && launchData.language === run.language ? launchData : null;
       launchData = null;
       void trackRun(run, account, data).catch(error => {
         if (active === run && !isAbortError(error)) warn(product, errorKey(error));

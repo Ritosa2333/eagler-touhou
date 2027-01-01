@@ -2463,6 +2463,8 @@
   "cloudSave_versionConflict": "存档冲突",
   "cloudSave_pendingHere": "本机待同步",
   "cloudSave_syncConflict": "本机和云端各有不同进度。可在云存档中选择要使用的版本。",
+  "cloudSave_checkLanguage": "已暂停自动上传。日文版和简体中文版的存档都保留在本机，请核对游戏语言后在云存档中选择版本。",
+  "cloudSave_reviewLanguage": "当前显示的是「{language}」的本机存档。要核对另一份，请先取消，切换游戏语言后再选择。",
   "cloudSave_syncPending": "暂时无法同步，本机进度照常保存。",
   "cloudSave_otherAccountPending": "此浏览器保存着另一个账号使用过的存档。游戏可以继续，确认后才会用于更新当前账号云端。",
   "cloudSave_syncUnavailable": "自动同步暂不可用，可在游戏设置中手动上传存档。",
