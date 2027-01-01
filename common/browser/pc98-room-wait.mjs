@@ -5,17 +5,19 @@ const launches = new WeakMap();
 export function bindRoomWait(options, {game, netplayWaitOnInputLoss, launchSerial}, emit) {
     launches.delete(options);
     if (netplayWaitOnInputLoss !== true || !Number.isSafeInteger(launchSerial) || launchSerial < 1 ||
-        !/^th0[1-4]$/.test(game) || options.netplaySpectator || options.multiplayerPreflight || options.replayViewer) return;
+        typeof game !== 'string' || !game || options.netplaySpectator || options.multiplayerPreflight || options.replayViewer) return;
     const {netplayUrl, netplayPlayer:seat, netplayPlayerCount:players} = options;
-    if (!Number.isInteger(seat) || seat < 0 || seat >= players ||
-        !(players === 2 || players === 3 && game !== 'th03')) return;
-    const url = new URL(netplayUrl), query = url.searchParams;
+    // Each game validates its own modes and roster before taking the grant.
+    if (!Number.isInteger(seat) || seat < 0 || seat >= players || ![2,3].includes(players)) return;
+    let url;
+    try { url = new URL(netplayUrl); } catch { return; }
+    const query = url.searchParams;
     const room = query.get('room'), run = query.get('run'), prefix = game + 'mp-';
     if (!['ws:', 'wss:'].includes(url.protocol) || !room?.startsWith(prefix) ||
         !/^\d{4,8}$/.test(room.slice(prefix.length)) || !/^[1-9]\d*$/.test(run) || !Number.isSafeInteger(Number(run)) ||
         !query.get('roomInstance')?.trim() || !query.get('member')?.trim() || query.get('player') !== String(seat) ||
         query.has('spectator') || query.has('lobby') ||
-        query.has('pc98Native') && (game === 'th04' || query.get('pc98Native') !== '1')) return;
+        query.has('pc98Native') && query.get('pc98Native') !== '1') return;
     launches.set(options, {netplayUrl, seat, players, mixed:query.has('pc98Native'),
         notify:netplayInputWaiting => emit({event:'runtime-info', launchSerial, netplayInputWaiting})});
 }

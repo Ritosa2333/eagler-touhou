@@ -47,7 +47,7 @@ test('preview, viewer and stale PC-98 launch callbacks cannot acquire the wait c
         Object.assign(o, patch);
         assert.equal(takeRoomWait(o), undefined);
     }
-    for (const [before, after] of [['run=3','run=0'],['player=0','player=1'],['member=m','member='],
+    for (const [before, after] of [['wss:',''],['run=3','run=0'],['player=0','player=1'],['member=m','member='],
         ['roomInstance=r','roomInstance='],['run=3','run=3&spectator=id'],['run=3','run=3&lobby=id']]) {
         const o = options();
         o.netplayUrl = o.netplayUrl.replace(before, after);
