@@ -4539,6 +4539,26 @@
             "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.hpp"
           ],
           "note": "多人版同步普通版的近裁剪面背景绘制优化，保留可见图元的绘制顺序。"
+        },
+        {
+          "kind": "manual",
+          "base": "bf73702ef4d1d3cc5b57c854be7b31f623020097",
+          "source": "37b2303c1ada9b6c4a7a9e0f00db57cf220aeace",
+          "targetHead": "c226998a5cf7f996d0ccbbb3b54af1ba601bfcae",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmRenderer.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmRenderer.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameBattle.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameBattle.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameSession.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/PlayerFrame.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/PlayerFrame.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/PlayerMotion.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/PlayerMotion.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/SceneCompositor.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/SceneCompositor.hpp"
+          ],
+          "note": "同步原生判定点常显修复，玩家仅显示自己的判定点，观战和录像显示所有在场自机。"
         }
       ]
     },
