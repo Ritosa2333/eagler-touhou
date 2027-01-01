@@ -1,3 +1,5 @@
+class PeerDisconnected extends Error {}
+
 // A two-player transport on the monorepo Relay signaling protocol. Reliable
 // ordered SCTP keeps the existing TH19 frame stream intact on RTC and TURN.
 export class PeerSocket {
@@ -35,17 +37,17 @@ export class PeerSocket {
   this.channel=channel;channel.binaryType='arraybuffer';
   channel.onopen=()=>{this.signalMessage({type:'rtc-ready'});this.open();};
   channel.onmessage=event=>{if(this.readyState===1)this.onmessage?.(event);else{if(this.pending.length>=256)return this.fail(Error('RTC 启动消息过多'));this.pending.push(event);}};
-  const unavailable=message=>{
-   if(this.closed||this.readyState===2||this.route!=='rtc')return;
-   const lost=()=>this.fail(Error(message));
-   if(this.readyState!==1||this.signal.readyState!==WebSocket.OPEN)return lost();
-   // SCTP can close before the relay forwards a normal departure. Suspend
-   // input while waiting for the same bounded grace period as native RTC.
-   this.readyState=2;
-   this.timeout=setTimeout(lost,1000);
-  };
-  channel.onclose=()=>unavailable('对手的数据通道已关闭');
-  channel.onerror=()=>unavailable('对局数据通道错误');
+  channel.onclose=()=>this.channelUnavailable();
+  channel.onerror=()=>this.channelUnavailable(Error('对局数据通道错误'));
+ }
+ channelUnavailable(error=new PeerDisconnected('对手的数据通道已关闭')){
+  if(this.closed||this.readyState===2||this.route!=='rtc')return;
+  const lost=()=>this.fail(error);
+  if(this.readyState!==1||this.signal.readyState!==WebSocket.OPEN)return lost();
+  // SCTP can close before the relay forwards a normal departure. Suspend
+  // input while waiting for the same bounded grace period as native RTC.
+  this.readyState=2;
+  this.timeout=setTimeout(lost,1000);
  }
  async control(message){
   if(this.closed)return;
@@ -67,7 +69,7 @@ export class PeerSocket {
    if(message.candidate){if(this.pc.remoteDescription)await this.pc.addIceCandidate(message.candidate);else{if(this.candidates.length>=128)throw Error('ICE 候选过多');this.candidates.push(message.candidate);}}
   }else if(message.type==='route')this.select(message.mode||message.route);
   else if(message.type==='error')throw Error(message.error||'房间连接失败');
-  else if(message.type==='peer-disconnected')throw Error('对手已退出对局');
+  else if(message.type==='peer-disconnected')throw new PeerDisconnected('对手已退出对局');
  }
  select(route){
   if(!['rtc','relay'].includes(route))return;
@@ -110,7 +112,13 @@ export class PeerSocket {
   this.onmessage?.({data:JSON.stringify({type:'route',mode:this.route})});
   for(const event of this.pending.splice(0))this.onmessage?.(event);
  }
- send(bytes){if(this.readyState!==1)throw Error('对局通道未就绪');if(this.bufferedAmount>256*1024)throw Error('对局通道拥塞');(this.route==='rtc'?this.channel:this.relay).send(bytes);}
+ send(bytes){
+  if(this.readyState!==1)throw Error('对局通道未就绪');
+  // A ping or input can run after SCTP starts closing but before onclose.
+  if(this.route==='rtc'&&this.channel.readyState!=='open')return this.channelUnavailable();
+  if(this.bufferedAmount>256*1024)throw Error('对局通道拥塞');
+  (this.route==='rtc'?this.channel:this.relay).send(bytes);
+ }
  sendSpectator(payload){
   if(this.side!==0||this.closed)return;
   const bytes=new Uint8Array(payload.length+1);bytes[0]=0xe8;bytes.set(payload,1);
@@ -118,7 +126,7 @@ export class PeerSocket {
   else if(this.relay?.readyState===0){if(this.spectatorPending.length>=256)throw Error('旁观上传未就绪');this.spectatorPending.push(bytes);}
   else throw Error('旁观上传连接已断开');
  }
- fail(error){if(this.closed)return;this.error=error;this.onerror?.({error});this.close();}
+ fail(error){if(this.closed)return;this.error=error;this.onerror?.({error,disconnected:error instanceof PeerDisconnected});this.close();}
  close(notify=true){
   if(this.closed)return;
   this.closed=true;

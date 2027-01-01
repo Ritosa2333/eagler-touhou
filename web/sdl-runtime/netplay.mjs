@@ -39,7 +39,8 @@ export function th19RoomBuild(program, url) {
 }
 
 export class Netplay {
- constructor(core,{frames,onStatus=()=>{},onClose=()=>{},onResult=()=>{},onBegin=()=>{},onConfirmed=()=>{},onEnd=()=>{},onPlayback=()=>{},onMatch=()=>{}}={}){
+ constructor(core,{frames,onStatus=()=>{},onClose=()=>{},onResult=()=>{},onBegin=()=>{},onConfirmed=()=>{},onEnd=()=>{},onPlayback=()=>{},onMatch=()=>{},onInputWait=null}={}){
+  this.onInputWait=onInputWait;this.inputWaiting=false;this.inputStall=null;
   this.frames=frames;this.onMatch=onMatch;this.matchReported=false;this.core=core;this.onStatus=onStatus;this.onClose=onClose;this.onResult=onResult;
   this.onBegin=onBegin;this.onConfirmed=onConfirmed;this.onEnd=onEnd;this.confirmedFrames=0;this.replayFlush=Promise.resolve();
   this.onPlayback=onPlayback;this.spectatorRevision=0;
@@ -117,7 +118,7 @@ export class Netplay {
    }
    catch(error){this.close(error.message);}
   };
-  this.socket.onerror=event=>this.close(event.error?.message||'无法连接联机服务器');
+  this.socket.onerror=event=>this.close(event.error?.message||'无法连接联机服务器',event.disconnected===true);
   this.socket.onclose=()=>{if(this.connected)this.close('对手已断开，已返回房间');};
   this.onStatus('正在连接对手并核对兽王园版本…');
   this.timer=setInterval(()=>{try{this.pump();}catch(error){this.close(error.message);}},8);
@@ -202,10 +203,20 @@ export class Netplay {
   this.onBegin(this.config);this.publish(th19StreamBegin(this.config));
   this.onStatus(`对局开始 | 人间 vs 人间 | 输入延迟 ${this.delay} 帧 | 回滚${this.rollbackEnabled?'开启':'关闭'}`);
  }
+ observeInputWait(now,blocked){
+  if(!this.onInputWait)return;
+  // Only progress through contiguous remote input relieves a stall. Pings and
+  // later rows can still arrive while the required frame is missing.
+  const confirmed=this.rollback?.confirmed??this.frame;
+  if(!blocked||!this.active||this.finished)this.inputStall=null;
+  else if(this.inputStall?.confirmed!==confirmed)this.inputStall={confirmed,since:now};
+  const waiting=!!this.inputStall&&now-this.inputStall.since>=15000;
+  if(waiting!==this.inputWaiting){this.inputWaiting=waiting;this.onInputWait(waiting);}
+ }
  pump(){
   if(!this.connected)return;
   const now=performance.now();
-  if(now-this.lastReceived>(this.active?30000:180000))throw Error('等待对手超时，已返回房间');
+  if(!(this.active&&!this.finished&&this.onInputWait)&&now-this.lastReceived>(this.active?30000:180000))throw Error('等待对手超时，已返回房间');
   if(this.socket.readyState!==WebSocket.OPEN||!this.routeReady)return;
   if(!this.active&&!this.selectionStarted&&now-this.lastHello>500)this.sendHello();
   if(now-this.lastPing>2000){const bytes=packet(6,14);new DataView(bytes.buffer).setFloat64(6,now,true);this.send(bytes);this.lastPing=now;}
@@ -260,6 +271,7 @@ export class Netplay {
    }
    if(result===2){this.finished=true;this.send(packet(5));this.complete();break;}
   }
+  this.observeInputWait(now,!steps&&this.budget>=1&&this.local.has(this.frame)&&!this.remote.has(this.frame));
   if(steps){const cost=(performance.now()-workStart)/steps;this.stepCostMs=this.stepCostMs?this.stepCostMs*.8+cost*.2:cost;}
   globalThis.__th19NetplayPerformance={queuedFrames:this.nextInputFrame-this.frame,stepCostMs:this.stepCostMs,rttMs:latestRtt,baselineRttMs:this.baselineRttMs??latestRtt,maxInputLead};
  }
@@ -343,7 +355,7 @@ export class Netplay {
   // states that could not yet be presented, blocking the next input/render turn.
   if(this.budget<1)return;
   const start=performance.now();r.reconcile();
-  let advanced=0,presented=0;
+  let advanced=0,presented=0,blocked=false;
   while(this.budget>=1&&!this.finished){
    if(!r.local.has(r.frame))break;
    // Catch-up ticks retain original simulation/ANM updates but only the
@@ -352,12 +364,13 @@ export class Netplay {
    const safe=this.core._th19_rollback_can_predict((r.local.get(r.frame)?.keys||0)|(r.remote.get(r.frame)?.keys||0));
    const canFollow=r.local.has(next)&&(next<r.remoteEnd||(safe&&next-r.confirmed<r.window));
    this.rollbackPresent=this.budget<2||!canFollow;
-   if(!r.advance(r.local.get(r.frame))){this.budget=Math.min(this.budget,1);break;}
+   if(!r.advance(r.local.get(r.frame))){blocked=true;this.budget=Math.min(this.budget,1);break;}
    --this.budget;++advanced;if(this.rollbackPresent)++presented;
    if(this.rollbackPresent&&performance.now()-start>=8)break;
   }
 
   this.frame=r.frame;
+  this.observeInputWait(now,!advanced&&blocked);
   globalThis.__eaglerNetplayLanFrame=r.frame;globalThis.__eaglerNetplayLanConfirmed=r.confirmed;
   globalThis.__eaglerNetplayLanRollback=r.rollbacks;globalThis.__eaglerNetplayLanResimulated=r.resimulated;
   globalThis.__th19NetplayPerformance={rollback:true,predictedFrames:r.frame-r.confirmed,
@@ -478,16 +491,17 @@ export class Netplay {
  }
  complete(){if(this.finished&&this.peerFinished&&!this.completed){
   this.completed=true;void this.finishRecording(!!this.spectatorEnd?.partial).then(()=>this.onResult());}}
- close(reason=''){
+ close(reason='',disconnected=false){
   if(!this.connected)return;
   this.finishRecording(true);
   this.connected=false;this.active=false;clearInterval(this.timer);this.timer=null;
+  this.observeInputWait(0,false);
   if(this.socket instanceof PeerSocket)this.socket.close(!reason);
   else this.socket?.close();
   this.clear();
   this.rollback?.close();this.rollback=null;this.driver=null;
   if(this.prepared||this.selectionStarted)this.core._th19_network_end();
   globalThis.__eaglerNetplayLanActive=false;
-  if(reason)this.onClose(reason);
+  if(reason)this.onClose(reason,disconnected);
  }
 }

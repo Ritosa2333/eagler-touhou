@@ -95,6 +95,8 @@ std::string host_path(const char *name) {
     const std::string_view key = name;
     if (key == "/th19.dat")
         return paths.archive;
+    if (key == "/unifont.otf")
+        return paths.content + "/unifont.otf";
     if (key == "/msgothic.ttc" || key == "/msgothic.ttf") {
         return paths.content + "/fonts" + name;
     }
@@ -191,9 +193,12 @@ int run(int argc, char **argv, FrameSource *source) {
                 unfocused = event.type == SDL_EVENT_WINDOW_FOCUS_LOST;
                 pause();
             }
-            if (eagler::input::CancelsPointerInput(event))
+            const bool cancel = eagler::input::CancelsPointerInput(event);
+            if (cancel)
                 cancel_input();
             eagler::input::Gamepads().Handle(event);
+            if (source && (cancel || (!background && !unfocused)) && source->handleEvent(event))
+                continue;
             if (background || unfocused)
                 continue;
             auto &keyboard = eagler::input::Keyboard();
