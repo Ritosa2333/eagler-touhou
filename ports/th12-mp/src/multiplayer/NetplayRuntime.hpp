@@ -123,8 +123,8 @@ public:
     const double* PacingStatistics()const{return pacing_statistics_.data();}
     const std::uint32_t* CalibrationStatus(){return calibration_.Status();}
     auto& Transport(){return transport_;}
-#ifdef TH12_NATIVE_ROOM
     bool WaitingForConfirmedInput()const{return launcher_player_&&!retired_&&channel_.WaitingForConfirmedInput();}
+#ifdef TH12_NATIVE_ROOM
     bool SpectatorUploadPending()const{return publish_tail_.Pending()||transport_.HasPendingSpectatorReplay();}
 #endif
     void ShareSpectatorReplay(const std::vector<std::uint8_t>& bytes){
@@ -157,8 +157,8 @@ private:
     Netplay::ConfirmedInputClock capture_clock_;
     std::uint64_t capture_now_us_=0;
     bool capture_ui_=false;
-#ifdef TH12_NATIVE_ROOM
     bool launcher_player_=false;
+#ifdef TH12_NATIVE_ROOM
     Netplay::NativeStagePeerTransport transport_{Netplay::TransportConfig::Profile};
 #else
     Netplay::BrowserPeerTransport transport_{Netplay::TransportConfig::Profile};

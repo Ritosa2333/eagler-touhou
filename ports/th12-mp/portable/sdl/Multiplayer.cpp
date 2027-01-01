@@ -8,7 +8,7 @@
 #include "game/StageFlow.hpp"
 #include "multiplayer/Session.hpp"
 #include "wasm/Api.hpp"
-#ifdef TH12_NATIVE_ROOM
+#if defined(TH12_NATIVE_ROOM) || defined(EAGLER_WEB_ROOM_HUD)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #ifdef __EMSCRIPTEN__
@@ -65,7 +65,7 @@ void Game::multiplayer_room(){
 void Game::multiplayer_frame(const PadSample& pad,u32 ticks,double now){
     using namespace th12::multiplayer;
     u32 ui=map_buttons(pad)|pad.keyboard|pad.pressed;
-#ifdef TH12_NATIVE_ROOM
+#if defined(TH12_NATIVE_ROOM) || defined(EAGLER_WEB_ROOM_HUD)
     // Resolve controller assignments before handing input to chat, then
     // suppress pointer motion and menu keys on the network capture.
     if(ticks){
@@ -128,6 +128,9 @@ void Game::multiplayer_frame(const PadSample& pad,u32 ticks,double now){
         if(th12::frame!=before_frame||th12::stageNumber!=before_stage||
            th12::multiplayer::session.restores()!=before_restores)captured=false;
     }
+#ifdef EAGLER_WEB_ROOM_HUD
+    eagler::overlay::SetWaitingForPeer(th12::multiplayer::session.network.WaitingForConfirmedInput());
+#endif
     // Extra presentation callbacks reuse the captured world. Scene::render
     // updates the live FPS text independently, including a stalled world's 0.
 
