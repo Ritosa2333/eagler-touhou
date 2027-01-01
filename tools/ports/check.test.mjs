@@ -193,6 +193,45 @@ test('dependency pins and local edits invalidate evidence while clean checkout s
   assert.throws(()=>dependencyRevision(path,pin,{revision:'b'.repeat(40)}),/differs/);
 });
 
+test('a stopped shared run distinguishes the failing check from later games', () => {
+  const env = {...process.env, NODE_TEST_CONTEXT:undefined, EAGLER_PORT_CHECK_VARIANT:undefined,
+    EAGLER_PORT_CHECK_GAMES:'["th06","th12"]', CXX:resolve(repoRoot,'missing-test-compiler')};
+  const run = spawnSync(process.execPath, ['tools/ports/check.mjs', '--shared-workspace'],
+    {cwd:repoRoot, env, encoding:'utf8', windowsHide:true, timeout:30000});
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stderr, /Failed: held-touch-continuity-th06-both/);
+  assert.match(run.stderr, /Not run: held-touch-continuity-th12-normal/);
+  assert.doesNotMatch(run.stdout, /held-touch-continuity-th12-normal/);
+});
+
+test('a failed selection replaces the previous source report without starting another mode', t => {
+  const output = mkdtempSync(resolve(tmpdir(), 'port-status-'));
+  t.after(() => rmSync(output, {recursive:true, force:true}));
+  const file = resolve(output, 'report.json');
+  const previous = {schema:STATUS_SCHEMA, runId:'old', status:'passed', passed:true,
+    targets:[{game:'th12', variant:'normal'}]};
+  writeFileSync(file, JSON.stringify(previous));
+  let last = previous.runId;
+  for (const [args, reason] of [
+    [['--game=missing', '--variant=multiplayer'], /Unknown game/],
+    [['--game=th06', '--game=missing'], /Duplicate option/],
+    [['--variant=normal', '--variant=invalid'], /Duplicate option/],
+    [['--game='], /requires/],
+    [['--all', '--game=missing'], /--all/],
+  ]) {
+    const run = spawnSync(process.execPath, ['tools/ports/check.mjs', '--output=' + output, ...args],
+      {cwd:repoRoot, encoding:'utf8', windowsHide:true, timeout:15000});
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    const report = JSON.parse(readFileSync(file, 'utf8'));
+    assert.notEqual(report.runId, last);
+    assert.equal(report.status, 'failed');
+    assert.equal(report.passed, false);
+    assert.match(report.failure, reason);
+    assert.deepEqual(report.targets, []);
+    last = report.runId;
+  }
+});
+
 test('a report contains only the game and mode actually selected for this run', () => {
   const [normal, multiplayer] = targets({game:'th08'});
   const inputs = {id:'source-inputs', level:'source-inputs', status:'passed'};

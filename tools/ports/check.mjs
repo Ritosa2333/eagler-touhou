@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {resolve, relative, delimiter} from 'node:path';
 import {spawnSync, execFileSync} from 'node:child_process';
 import {checkRuns, workspaceRuns} from './shared-checks.mjs';
@@ -7,9 +7,13 @@ import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {targets, root, inspectInputs, sourceDependencies, sourceIdentity, slash} from './inputs.mjs';
 import {checkRuntimeSource, pc98Games, runtimeSources} from './runtime-contracts.mjs';
 import {nodeChecks} from './required-tests.mjs';
+import {runtimeTargetKey} from './runtime-targets.mjs';
+import {assertCliArguments} from '../testing/cli-options.mjs';
+import {runWithReport} from '../testing/cli-report.mjs';
 import {STATUS_SCHEMA, validateStatusReport} from './status.mjs';
 
 const ownSources = ['tools/ports/check.mjs','tools/ports/inputs.mjs','tools/ports/runtime-sources.mjs','tools/ports/runtime-contracts.mjs',
+  'tools/testing/cli-options.mjs','tools/testing/cli-report.mjs','tools/ports/runtime-targets.mjs',
   'launcher/scripts/test-selected.mjs','tools/ports/status.mjs','tools/ports/shared-checks.json','tools/build/runtime-inputs.mjs',
   'tools/ports/runtime-builds.json','tools/ports/workspace.json','launcher/src/contracts/runtime-protocol.mts',
   'common/contracts/product-catalog.mjs'].map(name => resolve(root, name));
@@ -98,19 +102,10 @@ export function validatePortLayout(directory, inputFiles) {
   return [...new Set(issues)];
 }
 
-function parseArgs(args) {
-  const options = {variant:'both', output:resolve(root,'artifacts/validation/ports')};
-  for (const arg of args) {
-    if (arg === '--all') continue;
-    const match = arg.match(/^--(game|variant|output)=(.+)$/);
-    if (!match) throw new Error(`Unknown argument: ${arg}`);
-    options[match[1]] = match[1] === 'output' ? resolve(match[2]) : match[2];
-  }
-  return options;
-}
+const option = (args, name) => args.find(arg => arg.startsWith('--' + name + '='))?.slice(name.length + 3);
 
 async function main(args) {
-  if (args.includes('--help')) {
+  if (args.length === 1 && args[0] === '--help') {
     console.log('node tools/ports/check.mjs --shared-workspace');
     console.log('node tools/ports/check.mjs [--game=th08] [--variant=normal|multiplayer|both] [--output=DIR]');
     return;
@@ -118,36 +113,55 @@ async function main(args) {
   if (args.length === 1 && args[0] === '--shared-workspace') {
     const runs = workspaceRuns();
     if (!runs.length) throw new Error('No shared workspace tests selected');
-    for (const {gate, label, env} of runs) {
+    for (const [index, {gate, label, env}] of runs.entries()) {
       console.log(label);
-      const command = sharedCheckInvocation(gate);
-      execFileSync(command.executable, command.args, {
-        cwd:resolve(root, 'launcher'), stdio:'inherit', env:{...process.env, ...env}, windowsHide:true,
-      });
+      try {
+        const command = sharedCheckInvocation(gate);
+        execFileSync(command.executable, command.args, {
+          cwd:resolve(root, 'launcher'), stdio:'inherit', env:{...process.env, ...env}, windowsHide:true,
+        });
+      } catch (error) {
+        console.error('Failed: ' + label);
+        for (const pending of runs.slice(index + 1)) console.error('Not run: ' + pending.label);
+        throw error;
+      }
     }
     return;
   }
-  const options = parseArgs(args);
-  const selected = targets(options);
-  mkdirSync(options.output, {recursive:true});
+  const output = resolve(option(args, 'output') || resolve(root, 'artifacts/validation/ports'));
+  const report = await runWithReport({output, schema:STATUS_SCHEMA}, (result, save) =>
+    checkSources(args, output, result, save));
+  if (report.failure) console.error(report.failure);
+  if (!report.passed) process.exitCode = 1;
+}
+
+async function checkSources(args, output, report, save) {
+  report.targets = [];
+  assertCliArguments(args, {values:['game', 'variant', 'output'], flags:['all']});
+  const game = option(args, 'game');
+  if (game && args.includes('--all')) throw new Error('Choose either --all or --game');
+  const selected = targets({game, variant:option(args, 'variant')});
+  if (!selected.length) throw new Error('No source targets selected');
+  report.identityAlgorithm = 'sha256/canonical-source-text';
+  report.requiredTargets = selected.map(runtimeTargetKey);
+  await save();
   const preparation=spawnSync(process.execPath,[resolve(root,'launcher/scripts/build-launcher.mjs'),'--force'],
     {cwd:resolve(root,'launcher'),encoding:'utf8',windowsHide:true,maxBuffer:16*1024*1024,timeout:180000});
-  writeFileSync(resolve(options.output,'launcher-build.log'),`${preparation.stdout ?? ''}${preparation.stderr ?? ''}${preparation.error?.message ?? ''}`);
+  writeFileSync(resolve(output,'launcher-build.log'),`${preparation.stdout ?? ''}${preparation.stderr ?? ''}${preparation.error?.message ?? ''}`);
   const launcherFailed = preparation.error || preparation.status !== 0;
   const shared = new Map(selected.map(target => [target, []]));
   for (const run of checkRuns(selected)) {
     const result = launcherFailed && run.gate.scope === 'launcher'
       ? {status:'failed', complete:false, error:'Not run because the launcher build failed; see launcher-build.log'}
-      : commandCheck(run, options.output);
+      : commandCheck(run, output);
     for (const target of run.targets) shared.get(target).push({...run.gate, ...result});
   }
-  const records = [];
   for (const target of selected) {
     const label = `${target.game}-${target.variant}`;
     try {
       const input = inspectInputs(target);
       const dependencies = await sourceDependencies(target);
-      writeFileSync(resolve(options.output, `${label}-inputs.json`), JSON.stringify(input,null,2)+'\n');
+      writeFileSync(resolve(output, `${label}-inputs.json`), JSON.stringify(input,null,2)+'\n');
       const issues = validatePortLayout(target.directory, input.inputFiles);
       const owner = resolve(root,target.directory);
       const nativeFiles = input.translationUnits.map(name => resolve(owner,name));
@@ -161,25 +175,24 @@ async function main(args) {
       const identity = sourceIdentity(files,{game:target.game,variant:target.variant,
         features:target.definition.features,selection:input.selection,dependencies,
         compilerFlags:input.compilerFlags.map(flag=>flag.replaceAll('\\','/').replaceAll(slash(root),'<repo>'))});
-      records.push({game:target.game, variant:target.variant, directory:target.directory,
+      report.targets.push({game:target.game, variant:target.variant, directory:target.directory,
         sourceDigest:identity, sourceSelection:input.selection, dependencies, translationUnits:input.translationUnits.length,
         features:target.definition.features, command:input.command, gates});
       const failed = gates.filter(gate=>gate.status==='failed');
       console.log(`${target.game}/${target.variant}: ${failed.length ? 'FAIL':'PASS'} (${gates.length-failed.length}/${gates.length} checks)`);
       for (const gate of failed) console.log(`  ${gate.id}: ${gate.error.split('\n')[0]}`);
     } catch (error) {
-      records.push({game:target.game,variant:target.variant,directory:target.directory,sourceDigest:null,
+      report.targets.push({game:target.game,variant:target.variant,directory:target.directory,sourceDigest:null,
         gates:[{id:'source-inputs',status:'failed',level:'source-inputs',complete:true,error:error.message},
           ...shared.get(target)]});
       console.log(`${target.game}/${target.variant}: FAIL (${error.message.split('\n')[0]})`);
     }
+    await save();
   }
-  const report = {schema:STATUS_SCHEMA, identityAlgorithm:'sha256/canonical-source-text', targets:records};
-  writeFileSync(resolve(options.output,'report.json'),JSON.stringify(report,null,2)+'\n');
   if (launcherFailed) throw new Error('Launcher module build failed; see launcher-build.log');
   const validation = validateStatusReport(report, {expectedTargets:selected});
-  for (const issue of validation) console.error(issue);
-  if (validation.length || records.some(record=>record.gates.some(gate=>gate.status==='failed'))) process.exitCode=1;
+  if (validation.length) throw new Error(validation.join('\n'));
+  report.passed = report.targets.every(target => target.gates.every(gate => gate.status === 'passed'));
 }
 
 if (resolve(process.argv[1] ?? '') === resolve(import.meta.filename)) {
