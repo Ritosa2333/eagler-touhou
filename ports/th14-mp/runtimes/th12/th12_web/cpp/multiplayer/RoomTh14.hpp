@@ -54,6 +54,15 @@ public:
     Netplay::SessionGate gate;
     Netplay::RollbackCore inputs;
     Netplay::ConfirmedInputClock capture_clock;
+    struct ActionLatch {
+        u32 previous=0,pending=0;
+        u32 sample(u32 buttons){
+            constexpr u32 confirmBombPause=0x103u;
+            pending|=buttons&~previous&confirmBombPause;
+            previous=buttons;
+            return buttons|pending;
+        }
+    } keys,touch;
     Netplay::SessionChannel channel{transport};
     Netplay::InputReplay replay;
     Netplay::SpectatorStagePublisher publisher;

@@ -73,6 +73,7 @@ bool RoomTh14::capture(u64 now_us,bool exact,const Netplay::FrameInput& local){
     const auto lead=exact?Netplay::ConfirmedInputClock::MaxLead:2u;
     if(capture_clock.CanCapture(captured,head,allowCaptureAhead,now_us,lead)){
         if(!inputs.ScheduleLocalInput(captured,local)||!channel.LocalCaptured(inputs,captured,now_us/1000))return false;
+        keys.pending=touch.pending=0;
         capture_clock.Captured(now_us,allowCaptureAhead?3:1);
         ++captured;
     }

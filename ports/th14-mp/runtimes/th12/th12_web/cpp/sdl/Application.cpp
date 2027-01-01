@@ -2788,7 +2788,14 @@ touhou::input::TouchState touch_state(){
     s.min_x=-184;s.max_x=184;s.min_y=32;s.max_y=432;return s;
 }
 #if PORT_TITLE == 14
-void clear_inputs(){th11_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.clear();previous_scans.fill(0);gestures.reset();if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;}
+void clear_inputs(){
+    th11_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.clear();
+    previous_scans.fill(0);gestures.reset();
+#if defined(TH14_MULTIPLAYER)
+    if(app.room){app.room->keys={};app.room->touch={};}
+#endif
+    if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
+}
 #else
 void clear_inputs(){th11_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;}
 #endif
@@ -2803,6 +2810,9 @@ void touch_event(unsigned type,int id,float x,float y){
 }
 void cancel_touch(){
     gestures.cancel_transient();
+#if defined(TH14_MULTIPLAYER)
+    if(app.room)app.room->touch={};
+#endif
     if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
 }
 bool sample_and_tick_once(){
@@ -2856,10 +2866,17 @@ bool sample_and_tick_once(){
     if(app.session.title){auto& title=*app.session.title;for(u32 i=0;i<256;++i)title.key_edges[i]=scans[i]&~previous_scans[i];title.number_keys=0;for(u32 i=0;i<9;++i)if(keys[49+i])title.number_keys|=1u<<i;}
     previous_scans=scans;
     const auto sample=gestures.sample(touch_state(),SDL_GetTicks(),keys[16],keys[37]||keys[38]||keys[39]||keys[40]);
-    for(u32 n=0;n<256;++n)keys[n]=keys[n]||sample.keys[n];
     if(auto* b=app.session.battle.get()){b->player_input.movement.touch_mode=sample.motion;b->player_input.movement.touch_x=sample.x;b->player_input.movement.touch_y=sample.y;}
     if(mappedPad>=0&&app.session.title)app.session.title->controller_buttons=0;
-    const u32 raw=(mappedPad<0?sample_controller():0)|keyboard_keys(keys);
+    u32 buttons=(mappedPad<0?sample_controller():0)|keyboard_keys(keys);
+    u32 touch=keyboard_keys(sample.keys);
+#if defined(TH14_MULTIPLAYER)
+    if(app.room&&app.room->gate.CanStart()&&!app.room->finished){
+        buttons=app.room->keys.sample(buttons);
+        touch=app.room->touch.sample(touch);
+    }
+#endif
+    const u32 raw=buttons|touch;
     const u32 held=(raw&~0x80100u)|((raw&0x80000)?256:0);
 #if defined(TH14_MULTIPLAYER)
     if(app.room&&app.core_loading_done&&

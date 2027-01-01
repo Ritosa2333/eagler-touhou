@@ -92,11 +92,31 @@ async function makeClient(seat){
   const read=(ptr,n)=>ptr?Array.from(new Uint32Array(Module.HEAPU8.buffer,ptr,n)):null;
   const stores=new Map();
   const movement=[];
-  const slowRefreshMs=65,slowStartFrame=65,slowEndFrame=350;
+  const slowRefreshMs=65,slowStartFrame=65,slowEndFrame=380;
   const inputStartFrame=115,pressPeriodFrames=22,heldFrames=9;
-  let previous,lastRefresh=-Infinity,stalled=false;
+  let previous,lastRefresh=-Infinity,stalled=false,pauseTap;
+  globalThis.watchForPauseTap=()=>{
+   const tick=Module.onGameFrame;
+   let lastFrame;
+   Module.onGameFrame=function(...args){
+    tick.apply(this,args);
+    const status=read(core.th14_room_rollback(),6);
+    if(!status||pauseTap)return;
+    const f=status[0];
+    if(f>=inputStartFrame+10*pressPeriodFrames&&f===lastFrame&&f-status[1]===status[5]){
+     pauseTap={frame:f};
+     const press=type=>window.dispatchEvent(new KeyboardEvent(type,{code:'Escape',key:'Escape',bubbles:true,cancelable:true}));
+     press('keydown');
+     setTimeout(()=>{
+      press('keyup');
+      pauseTap.released=core.th14_room_frame();
+     },6);
+    }
+    lastFrame=f;
+   };
+  };
   globalThis.traceRoom=()=>({frames:[...stores.values()],rollback:read(core.th14_room_rollback(),6),route:globalThis.__eaglerPeerTransport?.route,
-   ...(slowPeer&&seat===0?{movement,stalled}:{}),
+   ...(slowPeer&&seat===0?{movement,stalled,pauseTap}:{}),
    packets:delayedPackets,error:document.querySelector('#error')?.textContent||''});
   globalThis.watchAt=(target)=>{
    const ptr=core.th14_room_live_status(),row=read(ptr,8);
@@ -138,6 +158,8 @@ async function makeClient(seat){
       core.th11_key(0xc8,+((Math.floor(f/83)%3)===1));
       core.th11_key(0xd0,+((Math.floor(f/83)%3)===2));
       core.th11_key(0x2a,+((f+seat*3)%23<10));
+      if(pauseTap&&f>=pauseTap.frame+40&&stores.get(status[1])?.[2]===2)pauseTap.resume??=f;
+      if(pauseTap?.resume)core.th11_key(0x01,+(f<pauseTap.resume+3));
       core.th11_key(0x2d,+(f>=430&&(f+seat*15)%299===0)); // X
       core.th11_key(0x1d,+(f>1040&&(f+seat*6)%89<18)); // Ctrl
      }
@@ -152,6 +174,7 @@ async function makeClient(seat){
  await page.goto(base);
  await page.waitForFunction(()=>events.some(e=>e.event==='ready'),null,{timeout:45000});
  const frame=page.frames()[1];
+ if(slowPeer&&seat===0)await frame.evaluate(()=>watchForPauseTap());
  return {page,frame,cmd:(c,f={})=>page.evaluate(([c,f])=>command(c,f),[c,f])};
 }
 const runId='th14mp-local-'+randomBytes(5).toString('hex');
@@ -207,11 +230,14 @@ try{
  }
  if(mode)assert.ok(lastTraces.every(t=>t.rollback[2]===0),'manual delay never speculates');
  if(slowPeer){
-  const {movement,stalled}=lastTraces[0];
+  const {movement,stalled,pauseTap,frames}=lastTraces[0];
   assert.ok(stalled,'host reached the prediction limit');
   assert.ok(movement.length>=10,'sampled distinct single-step presses and releases');
   for(const {frame,direction,actual} of movement)
    assert.equal(actual,direction,'host responds on its next step at frame '+frame);
+  assert.ok(pauseTap?.released!=null,'tapped Escape while waiting for the guest');
+  assert.ok(pauseTap.resume,'short Escape press paused the game');
+  assert.ok(frames.some(row=>row[0]>pauseTap.resume&&row[2]===1),'resumed the game');
  }
  assert.ok(lastTraces.every(t=>t.route==='rtc'),'every seat uses WebRTC');
  let viewers;
