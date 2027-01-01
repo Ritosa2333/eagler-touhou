@@ -63,11 +63,25 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
   }
 }
 
+// Check the compiler report itself. The packaging recipe also supplies
+// inputs to inspectInputs and can otherwise hide an object-cache omission.
+const sharedHeaders = {
+  'th13/normal': ['browser/browser-gamepad-input.hpp'],
+  'th13/multiplayer': ['browser/browser-gamepad-input.hpp', 'include/eagler/gameplay/CooperativeRules.hpp',
+    'include/eagler/replay/Workspace.hpp'],
+  'th16/normal': ['include/eagler/audio/SdlPlayback.hpp', 'include/eagler/input/DialogueGesture.hpp',
+    'include/eagler/wasm/Export.hpp'],
+  'th17/multiplayer': ['include/eagler/replay/ReplaySelection.hpp', 'include/eagler/replay/SdlRecording.hpp'],
+};
+
 for (const target of sources) {
   test(`sparse checkout covers build inputs for ${runtimeTargetKey(target)}`, () => {
     const paths = selectedPaths(target.game, target.variant);
     const {inputFiles, inputs} = inspectInputs(target);
     assert.ok(inputFiles.length);
+    for (const header of sharedHeaders[target.game + '/' + target.variant] ?? []) {
+      assert.ok(inputs?.['../../common/' + header], header);
+    }
     const missing = inputFiles.map(file => slash(relative(root, file)))
       .filter(file => !paths.some(directory => file.startsWith(directory + '/')));
     assert.deepEqual(missing, []);
