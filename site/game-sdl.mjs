@@ -71,7 +71,18 @@ function key(code,down,source='host'){
 }
 function clearKeyboard(){const codes=new Set(keys.values());keys.clear();input.clear();for(const code of codes)core?._th12_host_key(code,0);core?._th12_host_clear(0);}
 const pendingPracticePointers=new Map();
-function cancelTouch(){core?._eagler_room_hud_cancel_touch?.();pendingPracticePointers.clear();touch.cancel();core?._th12_host_controls(0,0,0,0);core?._th12_host_clear(1);}
+function cancelTouch(id){
+  if(id!==undefined){
+    // The prompt can consume input that started in the game. Release the id in both layers.
+    core?._eagler_room_hud_touch?.(3,id,0,0);
+    core?._th12_host_pointer(3,id,0,0,0);
+    pendingPracticePointers.delete(id);
+    touch.release(id,true);
+    return;
+  }
+  core?._eagler_room_hud_cancel_touch?.();
+  pendingPracticePointers.clear();touch.cancel();core?._th12_host_controls(0,0,0,0);core?._th12_host_clear(1);
+}
 function stringAt(pointer){return core.UTF8ToString(pointer);}
 
 function beforeFrame(){
