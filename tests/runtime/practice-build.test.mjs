@@ -38,6 +38,11 @@ test('th12 multiplayer keeps the room HUD without enabling practice', () => {
   assert.ok(!compilerFlags.includes('-DTH12_ENABLE_THPRAC=1'));
   assert.ok(!translationUnits.includes('src/wasm/PracticeUi.cpp'));
   assert.ok(translationUnits.some(file => file.endsWith('/WebRoomHud.cpp')));
+  for (const files of [translationUnits, Object.keys(inputs)]) {
+    assert.ok(files.some(file => file.endsWith('/core/netplay/InputReplay.cpp')));
+    assert.ok(!files.some(file => file.endsWith('/core/netplay/NetplayInput.cpp')));
+    assert.ok(!files.some(file => file.endsWith('/transport/websocket/WebSocketTransport.cpp')));
+  }
   assert.ok(translationUnits.some(file => file.endsWith('/imgui.cpp')));
   assert.ok(Object.keys(inputs).some(name => name.endsWith('/imgui/imgui_user.inl')));
 });

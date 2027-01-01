@@ -16,7 +16,9 @@ export function sdlBuildInputs(root,common=resolve(process.env.EAGLER_COMMON_ROO
   const files=[...webRoomHudBuild(common,root).inputs,...walk(resolve(root,'portable/sdl')),...walk(resolve(root,'src')),
     ...walk(resolve(common,'browser'),/\.(?:mjs|js)$/),...walk(resolve(common,'contracts'),/\.(?:mjs|js)$/),
     ...walk(resolve(common,'include')),...walk(resolve(common,'src')),...walk(resolve(common,'third_party/imgui')),
-    ...walk(resolve(common,'core/netplay')),...walk(resolve(common,'platform/web/netplay')),
+    // The SDL host links input_replay and session_channel. netplay_input is a separate CMake target.
+    ...walk(resolve(common,'core/netplay')).filter(file=>file!==resolve(common,'core/netplay/NetplayInput.cpp')),
+    ...walk(resolve(common,'platform/web/netplay')),
     resolve(common,'platform/JournalMemory.hpp'),resolve(common,'CMakeLists.txt'),
     resolve(root,'CMakeLists.txt'),resolve(root,'third_party/stb_vorbis/stb_vorbis.h'),
     ...['build-sdl.mjs','sdl-build-inputs.mjs','toolchain.mjs'].map(name=>resolve(root,'scripts',name)),
