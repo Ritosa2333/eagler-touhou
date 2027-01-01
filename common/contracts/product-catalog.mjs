@@ -791,6 +791,7 @@ export const PRODUCT_GAMES = Object.freeze({
             inputTiming: Object.freeze({ fixedPrediction: true, rollbackLimit: 12, sendPredictionLimit: 12, measuredStartup: true, manualDelayLimit: 9 }),
             playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS, difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH13_MULTIPLAYER_LOADOUTS, peerTransportGlobal: "__th13PeerTransport",
+            waitOnInputLoss: true,
             nativeTag: "th13mp",
             spectator: true, titleRoomEntry: false,
         }),

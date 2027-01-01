@@ -913,7 +913,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: number;
                 shot: number;
             }[];
-            peerTransportGlobal: "__th13PeerTransport"; nativeTag: "th13mp";
+            peerTransportGlobal: "__th13PeerTransport"; waitOnInputLoss: true; nativeTag: "th13mp";
             spectator: true;
             titleRoomEntry: false;
         }>;
