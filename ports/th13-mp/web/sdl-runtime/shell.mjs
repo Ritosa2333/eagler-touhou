@@ -945,6 +945,7 @@ const initialized = (async () => {
   if (roomHud) window.__eaglerRoomHud = roomHud;
   window.FS = core.FS;
   core.resetBrowserKeyboard = () => keyboard.clear();
+  core.clearsInputOnBlur = true;
   await initializeMultiplayerReplays();
   core.onReplaySaved = (name, bytes) => {
     try {
