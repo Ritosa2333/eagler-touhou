@@ -4738,7 +4738,7 @@
     "th128": {
       "normal": "ports/th128",
       "multiplayer": "ports/th128-mp",
-      "base": "eab0d8bba6fff0c03580c56af322b48046c6c58a",
+      "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
       "history": [
         {
           "kind": "manual",
@@ -5874,6 +5874,16 @@
             "ports/th128-mp/tools/verify_assets.py"
           ],
           "note": "多人入口直接使用普通版 NativeCore 和共享的 SDL 呈现路径。保留本版 StageSession、联机录像控制、确认音效及房间状态。"
+        },
+        {
+          "kind": "manual",
+          "base": "eab0d8bba6fff0c03580c56af322b48046c6c58a",
+          "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+          "targetHead": "84b4482b1d34a852e4ac621ed701f3dc1d84d922",
+          "paths": [
+            "ports/th128-mp/site/runtime/timing.mjs"
+          ],
+          "note": "结局、暂停与录像保存直接使用普通版 FrameStepper，保留合作世界与观战插值。多人目录继续直接导入普通时钟。"
         }
       ],
       "watches": {
@@ -5956,7 +5966,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "5c78b2d2c86bcbcf9059aa2368bf884db7fc61af",
+      "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
       "history": [
         {
           "kind": "manual",
@@ -8242,6 +8252,26 @@
             "ports/th13-mp/web/tests/sdl/touch-lifecycle.test.mjs"
           ],
           "note": "两版按触点编号取消操作，接入 MSVC 可编译的启动选择。MP 沿用本版 Application、Session、确认音效和房间交接，复用普通版启动参数、内容准备与原生控制。旧 tests/anm/run.sh 对应测试已迁到仓库。"
+        },
+        {
+          "kind": "manual",
+          "base": "5c78b2d2c86bcbcf9059aa2368bf884db7fc61af",
+          "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+          "targetHead": "84b4482b1d34a852e4ac621ed701f3dc1d84d922",
+          "paths": [
+            "ports/th13-mp/desktop/Main.cpp",
+            "ports/th13-mp/portable/build.mjs",
+            "ports/th13-mp/portable/package-eagler.mjs",
+            "ports/th13-mp/portable/sdl/Renderer.cpp",
+            "ports/th13-mp/web/cpp/game/TitleReplayMenu.cpp",
+            "ports/th13-mp/web/cpp/game/TitleReplayMenu.hpp",
+            "ports/th13-mp/web/cpp/game/TitleResultEntry.cpp",
+            "ports/th13-mp/web/cpp/sdl/Application.cpp",
+            "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp",
+            "ports/th13-mp/web/cpp/sdl/BrowserRuntime.cpp",
+            "ports/th13-mp/web/sdl-runtime/shell.mjs"
+          ],
+          "note": "选关和启动播放沿用同一份录像字节，延迟提交和图形失效处理对齐。桌面房间录像仍按外部文件和多人构建标识加载，保留观战与回房交接。"
         }
       ],
       "watches": {
@@ -8326,7 +8356,7 @@
             "web/cpp/sdl/ApplicationState.hpp",
             "tests/anm/anm_manager_test.cpp"
           ],
-          "base": "5c78b2d2c86bcbcf9059aa2368bf884db7fc61af",
+          "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
           "history": [
             {
               "kind": "manual",
@@ -8366,6 +8396,17 @@
                 "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp"
               ],
               "note": "MP 保留 release_run_transition 与房间恢复句柄。复核换面清理、关内淡幕和过场时钟，练习会话头留在普通版。"
+            },
+            {
+              "kind": "manual",
+              "base": "5c78b2d2c86bcbcf9059aa2368bf884db7fc61af",
+              "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+              "targetHead": "84b4482b1d34a852e4ac621ed701f3dc1d84d922",
+              "paths": [
+                "ports/th13-mp/web/cpp/sdl/Application.cpp",
+                "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp"
+              ],
+              "note": "两版按实际交换结果确认画面。多人版保留房间与旁观场景调度，普通页面失效不能触发延迟提交。"
             }
           ]
         },
@@ -8831,7 +8872,7 @@
     "th14": {
       "normal": "ports/th14",
       "multiplayer": "ports/th14-mp",
-      "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+      "base": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
       "history": [
         {
           "kind": "manual",
@@ -9088,6 +9129,18 @@
             "ports/th14-mp/tools/th14-ui-oracle.py"
           ],
           "note": "两版使用相同的 AnmRenderer 声明，测试入口与正式构建已分开。联机保留协作透明度、房间快照和启动器分轨音量。"
+        },
+        {
+          "kind": "manual",
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "source": "a769ae33e3e5205b0d1abde6941537f3cbe22eb7",
+          "targetHead": "84b4482b1d34a852e4ac621ed701f3dc1d84d922",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/portable/sdl/FrameCadence.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/Application.cpp",
+            "ports/th14-mp/tools/th14-build-gles.py"
+          ],
+          "note": "普通步时钟与构建依赖在两侧生效，保留多人房间调度、观战和录像调速的批次预算。"
         }
       ]
     },
