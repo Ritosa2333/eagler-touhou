@@ -1,5 +1,5 @@
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {compilerArguments} from '../../../tools/build/compiler-arguments.mjs';
 import {spawn, spawnSync} from 'node:child_process';
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync,unlinkSync,statSync} from 'node:fs';
@@ -61,7 +61,10 @@ const allHeaders = [
   resolve(workspace, '../../common/include/eagler/presentation/FrameDeadline.hpp'),
   resolve(workspace, '../../common/include/eagler/wasm/Export.hpp'),
 ];
-await printRuntimeInputs({workspace, root, sources: sources.map(p => resolve(root, p)), headers: allHeaders, flags});
+const embedded = embeddedInputs(sources, root, readFileSync, resolve(workspace, '../../common/include'), [
+  'eagler/input/BrowserGamepad.hpp',
+]);
+await printRuntimeInputs({workspace, root, sources, headers: [...allHeaders, ...embedded.files], flags});
 const version = spawnSync(python, [emcc, '--version'], {cwd: root, env, encoding: 'utf8'});
 checkProcess(version);
 const compilerIdentity = {emcc, emccSha256: createHash('sha256').update(readFileSync(emcc)).digest('hex'),
@@ -69,7 +72,7 @@ const compilerIdentity = {emcc, emccSha256: createHash('sha256').update(readFile
 const clangCandidates = [resolve(sdk, 'upstream/bin/clang++'), resolve(sdk, 'install/bin/clang++')];
 compilerIdentity.backends = Object.fromEntries(clangCandidates.filter(existsSync).map(p => [p, createHash('sha256').update(readFileSync(p)).digest('hex')]));
 const sha = x => createHash('sha256').update(x).digest('hex');
-const sourceFiles = [...new Set([...sources.map(p => resolve(root, p)), ...allHeaders,
+const sourceFiles = [...new Set([...sources.map(p => resolve(root, p)), ...allHeaders, ...embedded.files,
   fileURLToPath(import.meta.url), fileURLToPath(new URL('./build-output.mjs', import.meta.url)),
   ...['source-object.mjs', 'runtime-inputs.mjs', 'compiler-arguments.mjs'].map(p =>
     fileURLToPath(new URL('../../../tools/build/' + p, import.meta.url)))])].sort();
@@ -82,7 +85,7 @@ const objects = resolve(out, 'objects');
 if (!printingRuntimeInputs) mkdirSync(objects, {recursive: true});
 async function compile(source) {
   const object = sourceObjectPath(objects, workspace, source);
-  const key = createHash('sha256').update(prefix).update(readFileSync(source)).digest('hex');
+  const key = createHash('sha256').update(prefix).update(embedded.key(source)).update(readFileSync(source)).digest('hex');
   if (existsSync(object) && statSync(object).size > 0 && existsSync(object + '.key') && readFileSync(object + '.key', 'utf8') === key) return object;
   invalidate([object, object + '.key']);
   await run([...flags, '-c', source, '-o', object]);
