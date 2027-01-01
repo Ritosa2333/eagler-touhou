@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { cp, lstat, readFile, readdir, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
-import { PRODUCT_GAMES } from "../../lib/contracts/product-catalog.mjs";
+import { PRODUCT_GAMES, productRequiresImport } from "../../lib/contracts/product-catalog.mjs";
 import { verifyReleaseManifest } from "../../lib/release-manifest.mjs";
 
 export const OPERATOR_PROFILE_SCHEMA = "eagler-touhou/internal-operator-profile/1";
@@ -69,9 +69,14 @@ export function validateOperatorProfile(profile) {
   }
   for (const game of games) {
     const entry = profile.games[game];
-    if (!entry || !Array.isArray(entry.languages) || !entry.languages.length || entry.languages[0] !== "ja" ||
+    const product = PRODUCT_GAMES[game];
+    const local = product.localLanguageOptions?.map(option => option.id);
+    if (!entry || !Array.isArray(entry.languages) || !entry.languages.length ||
+        (local ? !sameList(entry.languages, local) : entry.languages[0] !== "ja") ||
         new Set(entry.languages).size !== entry.languages.length ||
-        !Array.isArray(entry.music) || !entry.music.length || new Set(entry.music).size !== entry.music.length ||
+        !Array.isArray(entry.music) || (productRequiresImport(game) && entry.music.length !== 0) ||
+        (product.musicCapabilities.midi && !entry.music.length) ||
+        new Set(entry.music).size !== entry.music.length ||
         typeof entry.thprac !== "boolean" || !Array.isArray(entry.runtimeVariants) ||
         !entry.runtimeVariants.length || entry.runtimeVariants.some(value => !["normal", "multiplayer"].includes(value))) {
       throw new Error(`invalid internal Operator game profile: ${game}`);
@@ -100,6 +105,14 @@ export function assertHostedSiteMatchesOperatorProfile(manifest, profileInput) {
     const actual = manifest.games?.[game];
     const languages = actual?.languageOptions?.map(entry => entry?.id);
     const music = Object.keys(actual?.music || {});
+    if (!PRODUCT_GAMES[game].musicCapabilities.midi && music.includes("midi")) {
+      const midi = actual.music.midi;
+      if (midi?.supported !== false || !Array.isArray(midi.files) || midi.files.length) {
+        throw new Error(`${game}: Operator music must keep MIDI disabled`);
+      }
+      // Older profiles explicitly list the empty marker used by package-server.
+      if (!expected.music.includes("midi")) music.splice(music.indexOf("midi"), 1);
+    }
     if (!sameList(languages, expected.languages)) {
       throw new Error(`${game}: Operator language profile mismatch; expected ${expected.languages.join(",")}, got ${(languages || []).join(",")}`);
     }
@@ -109,7 +122,11 @@ export function assertHostedSiteMatchesOperatorProfile(manifest, profileInput) {
     if (actual?.features?.thprac !== expected.thprac) {
       throw new Error(`${game}: Operator thprac profile mismatch`);
     }
-    if (!actual?.package?.descriptor) throw new Error(`${game}: Operator Hosted Package descriptor missing`);
+    if (productRequiresImport(game)) {
+      if (actual.package != null || actual.gameData?.source != null || !actual.offlineCompatibility) {
+        throw new Error(`${game}: Operator requires local game data import`);
+      }
+    } else if (!actual?.package?.descriptor) throw new Error(`${game}: Operator Hosted Package descriptor missing`);
     if (expected.runtimeVariants.includes("normal") && typeof actual.runtime !== "string") {
       throw new Error(`${game}: Operator normal Runtime missing`);
     }

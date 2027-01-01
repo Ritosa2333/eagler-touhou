@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
-import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
+import { createImportOnlyGameEntry } from "../lib/publication-host-seed.mjs";
+import { PRODUCT_GAMES, productRequiresImport } from "../lib/contracts/product-catalog.mjs";
 import {
   assertHostedSiteMatchesOperatorProfile,
   copyOperatorPayload,
@@ -43,7 +44,8 @@ const manifest = {
     resourceMode: "hosted",
     gameDataFallback: { url: "https://example.invalid/games" },
   },
-  games: Object.fromEntries(Object.entries(profile.games).map(([game, expected]) => [game, {
+  games: Object.fromEntries(Object.entries(profile.games).map(([game, expected]) => [game, productRequiresImport(game)
+    ? createImportOnlyGameEntry(game, `runtime/${game}/${game}.html`, { thprac: expected.thprac }) : {
     features: { thprac: expected.thprac },
     music: Object.fromEntries(expected.music.map(mode => [mode, { files: [] }])),
     runtime: `runtime/${game}/${game}.html`,
@@ -55,7 +57,25 @@ const manifest = {
   }])),
 };
 
+for (const [game, entry] of Object.entries(manifest.games)) {
+  if (!PRODUCT_GAMES[game].musicCapabilities.midi) entry.music.midi = { files: [], supported: false };
+}
 assert.equal(assertHostedSiteMatchesOperatorProfile(manifest, profile), profile);
+const bundled = structuredClone(manifest);
+bundled.games.th128.package = { descriptor: "th128.package.json" };
+assert.throws(() => assertHostedSiteMatchesOperatorProfile(bundled, profile), /th128: Operator/);
+const missingLocal = structuredClone(manifest);
+delete missingLocal.games.th143.offlineCompatibility;
+assert.throws(() => assertHostedSiteMatchesOperatorProfile(missingLocal, profile), /th143: Operator/);
+for (const game of ["th10", "th11", "th20"]) {
+  const extra = structuredClone(manifest);
+  extra.games[game].music.ogg = { files: ["track.ogg"] };
+  assert.throws(() => assertHostedSiteMatchesOperatorProfile(extra, profile), /Operator music/);
+  const recorded = structuredClone(manifest);
+  recorded.games[game].music.midi.files.push("track.mid");
+  assert.throws(() => assertHostedSiteMatchesOperatorProfile(recorded, profile), /Operator music/);
+}
+
 const optInProfile = structuredClone(profile);
 optInProfile.games.th13 = structuredClone(profile.games.th12);
 assert.throws(() => validateOperatorProfile(optInProfile), /every default build game/);
