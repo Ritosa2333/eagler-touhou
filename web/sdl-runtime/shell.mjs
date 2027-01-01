@@ -186,7 +186,7 @@ function offerMultiplayerReport(message, stack) {
 const displayError = '图形环境失效，请退出后重新开始。';
 let displayErrorReported = false;
 let disconnectedRun = null;
-const fatal = e => {
+const fatal = (e, disconnected = false) => {
   let message = e?.message || String(e);
   // The SDL swap and the browser event can report the same lost context in either order.
   if ((message === displayError || message === 'WebGL context lost') && !display.confirmed()) {
@@ -194,8 +194,8 @@ const fatal = e => {
     displayErrorReported = true;
     message = displayError;
   }
-  disconnectedRun = launched && options.netplayMode === 'lan' && !options.netplaySpectator &&
-    !options.replayViewer && message === 'TH13 gameplay transport disconnected' ? launchSerial : null;
+  disconnectedRun = disconnected && launched && options.netplayMode === 'lan' &&
+    !options.netplaySpectator && !options.replayViewer ? launchSerial : null;
   $('#error').textContent = message;
   try { core?._th13_loop_pause(1); } catch {}
   offerMultiplayerReport(message, e?.stack);
@@ -876,7 +876,11 @@ const initialized = (async () => {
     canvas,
     printErr: console.error,
     onGameFrame(ok, ms, count) {
-      if (!ok) { fatal(Error(err())); return; }
+      if (!ok) {
+        const peer = globalThis.__eaglerPeerTransport;
+        fatal(Error(err()), peer?.disconnected === true && !peer.failed && !peer.closed);
+        return;
+      }
       if (!display.confirmed()) return;
       ticks += count;
       presents++;
