@@ -267,6 +267,7 @@ try{
   const files=(await clients[0].cmd('list')).files;
   const path=files.find(f=>f.path.startsWith('replay/th14mp_'))?.path;assert.ok(path);
   const recording=await clients[0].cmd('read',{path});
+  await Promise.all([...clients,watcher].map(({page})=>page.context().close()));
   const replay=await makeClient(-2);
   await replay.frame.evaluate(target=>{watchTarget=target;},target);
   await replay.cmd('configure',{options:{replayViewer:true,alwaysHitbox:true},language:'ja',music:'none'});
