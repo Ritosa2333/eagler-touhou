@@ -85,8 +85,8 @@ void CheckDelivery()
     assert(fast.ApplyInputPacket(other));
     const auto reply = fast.BuildInputPacket(1, 0, 99, 2);
     assert(local.ApplyInputPacket(reply));
-    sender.ObserveSequence(reply.sequence);
-    sender.ObserveSequence(90);
+    sender.ObservePacket(reply);
+    sender.ObservePacket(fast.BuildInputPacket(1, 0, 90, 2));
 
     send(79);
     assert(link.sent.size() == 2 && link.sent[1].Decode().inputCount == 0);
@@ -97,6 +97,11 @@ void CheckDelivery()
     const auto repair = link.sent[1].Decode();
     assert(repair.sequence == 5 && repair.ackSequence == 99 && repair.inputs[0].buttons == 0x41);
     assert(repair.ackFrame == INVALID_FRAME && link.sent[2].Decode().ackFrame == 0);
+    assert(fast.ApplyInputPacket(link.sent[2].Decode()));
+    const auto ack = fast.BuildInputPacket(1, 0, 100, 6);
+    assert(!ack.inputCount && local.ApplyInputPacket(ack));
+    sender.ObservePacket(ack);
+    sender.ObservePacket(reply); // an older payload cannot restart ACK repair
     assert(slow.ApplyInputPacket(repair) && slow.ConfirmedThrough(1) == 0);
     assert(slow.ApplyInputPacket(first) && slow.ConfirmedThrough(1) == 0);
     send(159);
@@ -265,6 +270,39 @@ void CheckInputWait()
     }
 }
 
+void CheckAckRepair()
+{
+    // P2 acknowledged P1, but every fast ACK from P1 is lost. With no
+    // outstanding local data, P1 must still clear P2's retransmit window.
+    RollbackCore local, remote;
+    CoreConfig cfg;
+    cfg.sessionId = 86;
+    assert(local.Reset(cfg));
+    cfg.localPlayer = 1;
+    assert(remote.Reset(cfg));
+    assert(local.ScheduleLocalInput(0, 13) && remote.ScheduleLocalInput(0, 37));
+    assert(remote.ApplyInputPacket(local.BuildInputPacket(1, 0, 1, 0)));
+    ScheduledInputSender sender;
+    Link link;
+    for (unsigned ms : {0, 79, 80, 120, 160})
+    {
+        now = ms;
+        const auto packet = remote.BuildInputPacket(0, 0, ms + 1, 0);
+        assert(local.ApplyInputPacket(packet));
+        sender.ObservePacket(packet);
+        link.sent.clear();
+        assert(sender.Send(local, link, 0, 0, {}, Clock));
+        assert(link.sent.size() == (ms == 80 ? 2u : 1u));
+        for (const auto &tx : link.sent)
+        {
+            const auto ack = tx.Decode();
+            assert(!ack.inputCount && ack.ackFrame == 0);
+            if (tx.repair) assert(remote.ApplyInputPacket(ack));
+        }
+    }
+    assert(remote.AcknowledgedLocalThrough(0) == 0);
+}
+
 void CheckLostAcknowledgements()
 {
     // P3 receives P1's data but its return ACK is lost. Starting with no
@@ -355,5 +393,6 @@ int main()
     CheckRouteHandoff();
     CheckInputWait();
     CheckLostAcknowledgements();
+    CheckAckRepair();
     std::puts("per-peer ACK, repair, retirement and wait/resume: PASS");
 }

@@ -26,7 +26,19 @@ public:
     }
 
     void ResetRepairs() { repairs_ = {}; }
-    void ObserveSequence(std::uint32_t value) { if (value > received_) received_ = value; }
+    // Only the newest accepted packet from this peer can request or cancel
+    // an ACK repair. A duplicate on the reliable lane may arrive much later.
+    void ObservePacket(const InputPacket &packet)
+    {
+        if (packet.senderPlayer >= MAX_PLAYERS) return;
+        if (packet.sequence > received_) received_ = packet.sequence;
+        auto &peer = repairs_[packet.senderPlayer];
+        if (static_cast<std::int32_t>(packet.sequence - peer.received) > 0)
+        {
+            peer.received = packet.sequence;
+            peer.needsAck = packet.inputCount != 0;
+        }
+    }
     std::uint32_t PacketsSent() const { return sent_; }
 
     bool Send(const RollbackCore &core, PeerTransport &transport, std::uint32_t frame,
@@ -58,9 +70,16 @@ public:
                 return !transport.Failed() && !transport.Disconnected() &&
                        (!transport.IsOpen() || transport.Recovering());
             }
-            if (repairClock && repairs_[peer].ShouldRepair(
-                    packet.firstInputFrame, packet.inputCount != 0, repairClock()))
-                transport.SendRepairTo(peer, wire.data(), wire.size());
+            if (repairClock)
+            {
+                auto &repair = repairs_[peer];
+                // As in SessionChannel, an idle sender may still owe an ACK.
+                // Share the same 80 ms budget with the unacknowledged tail.
+                const bool ackOnly = !packet.inputCount && repair.needsAck && packet.ackFrame != INVALID_FRAME;
+                const auto first = ackOnly ? core.AcknowledgedLocalThrough(peer) + 1 : packet.firstInputFrame;
+                if (repair.budget.ShouldRepair(first, packet.inputCount || ackOnly, repairClock()))
+                    transport.SendRepairTo(peer, wire.data(), wire.size());
+            }
             ++sent_;
         }
         return true;
@@ -106,7 +125,13 @@ private:
         return packet;
     }
 
-    std::array<InputRepairBudget, MAX_PLAYERS> repairs_{};
+    struct Repair
+    {
+        InputRepairBudget budget;
+        std::uint32_t received = 0;
+        bool needsAck = false;
+    };
+    std::array<Repair, MAX_PLAYERS> repairs_{};
     std::uint32_t sequence_ = 1;
     std::uint32_t received_ = 0;
     std::uint32_t sent_ = 0; // Lifetime diagnostic, including earlier sessions.

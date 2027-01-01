@@ -861,6 +861,8 @@ bool Initialize()
 #ifdef __EMSCRIPTEN__
     g_ReliableInputRepair = !g_SpectatorMode &&
         EM_ASM_INT({ return Module.eaglerOptions?.netplayReliableInputRepair ? 1 : 0; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    g_ReliableInputRepair = !g_SpectatorMode;
 #else
     g_ReliableInputRepair = false;
 #endif
@@ -1099,10 +1101,10 @@ bool DrainPackets()
         if (packet.senderPlayer == g_LocalPlayer)
             return false;
         RecordTimeSyncSample(packet);
-        g_InputSender.ObserveSequence(packet.sequence);
         RemoteInputResult result = RemoteInputResult::Duplicate;
         if (!g_Core.ApplyInputPacket(packet, &result))
             return false;
+        g_InputSender.ObservePacket(packet);
         if (result == RemoteInputResult::RollbackRequired)
             ++g_RollbackByPlayer[packet.senderPlayer];
     }

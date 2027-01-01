@@ -1012,10 +1012,13 @@ bool Initialize()
     g_SpectatorMode = SpectatorModeRequested();
     g_LocalPlayer = g_SpectatorMode ? 0 : ReadPlayer();
     g_InputSender.ResetRepairs();
-    g_ReliableInputRepair = false;
 #ifdef __EMSCRIPTEN__
     g_ReliableInputRepair = !g_SpectatorMode &&
         EM_ASM_INT({ return Module.eaglerOptions?.netplayReliableInputRepair ? 1 : 0; }) != 0;
+#elif defined(EAGLER_CALLBACK_HOST)
+    g_ReliableInputRepair = !g_SpectatorMode;
+#else
+    g_ReliableInputRepair = false;
 #endif
     char url[512] = {};
     if (g_LocalPlayer >= g_PlayerCount || !ReadUrl(url, sizeof(url)))
@@ -1084,11 +1087,6 @@ bool Initialize()
     g_CanonicalCostNs = 0;
     g_SnapshotTicks = g_ConfirmedOnlyTicks = 0;
     g_LocalCaptures = 0;
-    g_InputSender.ResetRepairs();
-    g_ReliableInputRepair = false;
-#ifdef __EMSCRIPTEN__
-    g_ReliableInputRepair = EM_ASM_INT({ return Module.eaglerOptions?.netplayReliableInputRepair ? 1 : 0; }) != 0;
-#endif
     g_CapturedTouchX = g_CapturedTouchY = 0.0;
     g_InputCaptureFrame = 0;
     g_NextInputCaptureNs = 0;
@@ -1424,7 +1422,6 @@ bool DrainPackets()
         if (packet.senderPlayer == g_LocalPlayer)
             return false;
         RecordTimeSyncSample(packet);
-        g_InputSender.ObserveSequence(packet.sequence);
         if (g_TouchEquivalentAbsorb)
         {
             for (std::uint8_t i = 0; i < packet.inputCount; ++i)
@@ -1464,6 +1461,7 @@ bool DrainPackets()
         RemoteInputResult result = RemoteInputResult::Duplicate;
         if (!g_Core.ApplyInputPacket(packet, &result))
             return false;
+        g_InputSender.ObservePacket(packet);
         if (result == RemoteInputResult::RollbackRequired)
             ++g_RollbackByPlayer[packet.senderPlayer];
         if (drainBudgetReached)
