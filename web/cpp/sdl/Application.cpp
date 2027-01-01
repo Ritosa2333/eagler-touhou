@@ -1916,12 +1916,14 @@ int run(const Room* launch){
 #ifdef __ANDROID__
     app.graphics.backend.display_timing.SetEnabled(!config.uncapped,config.limit);
     const bool ready=lifecycle.Start();
+    if(ready&&eagler::touch::Configured())SDL_SetHint("EAGLER_ANDROID_CANCEL_POINTER","1");
 #else
     fullscreen.Remember(SDL_GL_GetCurrentWindow());
     const bool ready=true;
 #endif
     const bool ok=ready&&(config.replay.empty()?run_live(samples,launch,host.get()):run_replay(samples));
 #ifdef __ANDROID__
+    SDL_ResetHint("EAGLER_ANDROID_CANCEL_POINTER");
     lifecycle.Stop();
     app.graphics.backend.display_timing.SetEnabled(false);
 #endif
