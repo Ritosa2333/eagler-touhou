@@ -272,15 +272,16 @@ async function withFontAcquisition(run, resourceMode='external', testBuild=false
   const files = PRODUCT_CONTENT.th06.original.files.map(name => new File(['PBG3', new Uint8Array(12)], name));
   const calls = []; let fail = false;
   const responses=new Map(), metadataSnapshot={siteManifest:{shared:{resourceMode},games:{}},releaseCatalog:null};
+  const metadata={getSnapshot:()=>metadataSnapshot,initialize:async()=>{}};
   const acquisition = createPackageAcquisition({baseUrl:'https://launcher.invalid/',translate:key=>key,testBuild,
-    metadata:{getSnapshot:()=>metadataSnapshot,initialize:async()=>{}},
+    metadata,
     fetchImpl:async (url, init) => {
       calls.push({url:String(url), cache:init?.cache});
       if (responses.has(String(url))) return new Response(responses.get(String(url)));
       if(fail)return new Response('',{status:503});
       return new Response(String(url).endsWith('.ttc')?'ttcf fixture':'OTTO fixture');
     }});
-  try {await run({acquisition,files,calls,responses,metadataSnapshot,failFetch:()=>{fail=true;}});}
+  try {await run({metadata,acquisition,files,calls,responses,metadataSnapshot,failFetch:()=>{fail=true;}});}
   finally {acquisition.cancelOriginalImports(); Object.assign(globalThis,previous);}
 }
 
@@ -568,11 +569,44 @@ test('two downloaded songs survive launch handoff while the third download is bl
   });
 });
 
+function localLanguagePack(game) {
+  const path='/thcrap/'+game+'/title.txt';
+  const manifest={schema:'eagler-touhou/thcrap-static-pack/1',game,language:'en',runtimeVersion:'test',files:[{path,bytes:2}]};
+  return new File([zipSync({'manifest.json':new TextEncoder().encode(JSON.stringify(manifest)),[path.slice(1)]:new TextEncoder().encode('OK')})],'en.zip');
+}
+
+for (const game of ['th06','th07']) test(game+' attaches language to its converted tracks but never to a replacement',async()=>{
+  await withFontAcquisition(async({acquisition,metadata,files})=>{
+    const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+    const zip=localLanguagePack(game), data=game==='th06'?files:[th07()];
+    const inputs=[...data,new File(['OggS fixture'],game+'_01.ogg'),zip];
+    const {generation}=await service.importFiles(game,'original',inputs);
+    assert.ok(generation.files[generation.descriptor.components.ogg.files[0]].objectId);
+    assert.equal(generation.descriptor.components.language.entries[0].id,'en');
+
+    // A second tab publishes a new generation with the same revision as
+    // the last track just before the waiting language import resumes.
+    let replacement;
+    metadata.refreshInstalled=async()=>{
+      const state=acquisition.getOriginalMusicTask(game).getSnapshot();
+      if (!state.done || replacement) return;
+      const {id,descriptor,files}=state.generation;
+      replacement=await installPackageFromAcquisition({descriptor,source:'local',desiredFileIds:Object.keys(files),
+        reuseCurrent:true,expectedGenerationId:id,acquire:assert.fail});
+    };
+    await assert.rejects(service.importFiles(game,'original',inputs),/Package changed/);
+    const current=(await acquisition.readCurrent(game)).generation;
+    assert.equal(current.id,replacement.generation.id);
+    assert.equal(current.descriptor.components.language,undefined);
+    const retry=await service.importFiles(game,'original',[zip]);
+    assert.equal(retry.generation.descriptor.components.language.entries[0].id,'en');
+  });
+});
+
 test('a standard local language pack is attached without replacing imported DATA',async()=>{
   await withFontAcquisition(async({acquisition,files,calls})=>{
     const original=await acquisition.importFiles('th06',files);await acquisition.getOriginalMusicTask('th06').done;
-    const manifest={schema:'eagler-touhou/thcrap-static-pack/1',game:'th06',language:'en',runtimeVersion:'test',files:[{path:'/thcrap/th06/title.txt',bytes:2}]};
-    const zip=new File([zipSync({'manifest.json':new TextEncoder().encode(JSON.stringify(manifest)),'thcrap/th06/title.txt':new TextEncoder().encode('OK')})],'en.zip');
+    const zip=localLanguagePack('th06');
     const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
     calls.length=0;await service.importFiles('th06','original',[zip]);
     const updated=(await acquisition.readCurrent('th06')).generation;

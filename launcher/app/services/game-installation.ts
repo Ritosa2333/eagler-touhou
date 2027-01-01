@@ -100,7 +100,13 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
   async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal,
     onProgress?: (value: PreparationProgress) => void, base?: InstalledPackageGeneration) {
     const task=version === 'original' ? acquisition.getOriginalMusicTask(game) : undefined;
-    if (task && !task.getSnapshot().done) await (signal ? waitWithAbort(task.done, signal) : task.done);
+    // Follow this conversion through its final track commit. Reading the
+    // store after the wait could pick up another tab's replacement.
+    const progress = task?.getSnapshot();
+    if (task && progress && !progress.done && (!base || progress.generation?.id === base.id)) {
+      await (signal ? waitWithAbort(task.done, signal) : task.done);
+      base = task.getSnapshot().generation ?? base;
+    }
     const current = base ?? (await acquisition.readCurrent(game,{gameVersion:version})).generation;
     if (!current) throw Error(t('installResources.dataFirst'));
     const wavs = files.filter(file => /\.wav$/i.test(file.name));
@@ -218,7 +224,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
           } finally {await releaseRetailInputs(tracks);}
         }
         const resources = extras.filter(file => /\.(ttc|otf|ttf|ogg|wav)$/i.test(file.name));
-        await acquisition.importFiles(game, [...data, ...resources], {gameVersion: version, signal, archivePassword, onProgress});
+        imported = await acquisition.importFiles(game, [...data, ...resources], {gameVersion: version, signal, archivePassword, onProgress});
         for (const file of resources) extras.splice(extras.indexOf(file), 1);
       } else imported = await acquisition.importFiles(game, data, {gameVersion: version, signal, archivePassword, onProgress});
     }
