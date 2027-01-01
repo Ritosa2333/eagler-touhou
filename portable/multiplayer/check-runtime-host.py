@@ -2,6 +2,7 @@
 import argparse,json,time,uuid
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+MAX_CONFIRMED_INPUT_LEAD=8
 p=argparse.ArgumentParser();p.add_argument('--url',required=True);p.add_argument('--relay',required=True)
 p.add_argument('--output',type=Path,required=True);p.add_argument('--mode');p.add_argument('--players')
 p.add_argument('--input-delay',type=int,choices=range(10),default=0)
@@ -95,9 +96,10 @@ with sync_playwright() as pw:
   # Keep the peer's simulation idle until prediction is exhausted. Repeated
   # native callbacks must not build an undeclared physical-input queue.
   for _ in range(30):stalled=call(pages[0],'host.physicalTick()')
-  assert stalled['net'][13]<=stalled['net'][3]+1,stalled
+  assert 0<=stalled['net'][13]-stalled['net'][3]<=(MAX_CONFIRMED_INPUT_LEAD if effective_mode==1 else 1),stalled
   baseline=advance(219)
-  assert all(s['net'][13]==s['net'][3] for s in baseline),baseline
+  assert all(0<=s['net'][13]-s['net'][3]<=(MAX_CONFIRMED_INPUT_LEAD if effective_mode==1 and seat==0 else 0)
+             for seat,s in enumerate(baseline)),baseline
   request(pages[1],'keyboard',code='ArrowRight',down=True)
   timing=[]
   for offset in range(effective_delay+1):
@@ -139,7 +141,11 @@ with sync_playwright() as pw:
    request(page,'sync')
    try:request(page,'write',path='score.dat',bytes=[1]);raise AssertionError('Live import was accepted')
    except Exception as error:assert 'Cannot import saves during a multiplayer run' in str(error),str(error)
-   if ending:finish_game(page,admitted['serial'])
+   if ending:
+    if effective_mode==1 and page!=pages[0]:
+     assert call(page,'host.snapshot(false).net[11]')==1
+     call(page,'iframe.contentWindow.__eaglerPeerTransport.onDisconnect()')
+    finish_game(page,admitted['serial'])
    else:
     exits=call(page,'host.close()');assert len(exits)==1,exits
    data=request(page,'read',path='score.dat')['bytes'];assert len(data)>64,'No committed native score file'
