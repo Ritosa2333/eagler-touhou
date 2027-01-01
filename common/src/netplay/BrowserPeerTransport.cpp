@@ -2485,6 +2485,8 @@ EM_JS(int, eagler_peer_take_spectator_session, (unsigned *words), {
     HEAPU32[words >>> 2] = parseInt(session.session.slice(8), 16);
     HEAPU32[(words >>> 2) + 1] = parseInt(session.session.slice(0, 8), 16);
     HEAPU32[(words >>> 2) + 2] = session.seed;
+    const target = session.bootstrapTarget;
+    HEAPU32[(words >>> 2) + 3] = Number.isInteger(target) && target > 0 && target < 0xffffffff ? target : 0;
     state.pendingSpectatorSession = null;
     return 1;
 });
@@ -2730,12 +2732,21 @@ void BrowserPeerTransport::BeginSpectatorSession(std::uint64_t sessionId, std::u
 
 bool BrowserPeerTransport::TakeSpectatorSession(std::uint64_t *sessionId, std::uint32_t *seed)
 {
+    return TakeSpectatorSession(sessionId, seed, nullptr);
+}
+
+bool BrowserPeerTransport::TakeSpectatorSession(std::uint64_t *sessionId, std::uint32_t *seed,
+                                                std::uint32_t *bootstrapTarget)
+{
 #ifdef __EMSCRIPTEN__
-    std::uint32_t words[3]{};
+    std::uint32_t words[4]{};
     if (!sessionId || !seed || !eagler_peer_take_spectator_session(words)) return false;
-    *sessionId = words[0] | (std::uint64_t(words[1]) << 32); *seed = words[2]; return true;
+    *sessionId = words[0] | (std::uint64_t(words[1]) << 32);
+    *seed = words[2];
+    if (bootstrapTarget) *bootstrapTarget = words[3];
+    return true;
 #else
-    (void)sessionId; (void)seed; return false;
+    (void)sessionId; (void)seed; (void)bootstrapTarget; return false;
 #endif
 }
 

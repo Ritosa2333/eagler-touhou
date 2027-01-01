@@ -63,6 +63,8 @@ public:
     void BeginSpectatorSession(std::uint64_t sessionId, std::uint32_t seed);
     // A new source session or recovered receiver rebuilds from its Replay entry.
     bool TakeSpectatorSession(std::uint64_t *sessionId, std::uint32_t *seed);
+    // Input-only streams carry the join frontier in the session descriptor.
+    bool TakeSpectatorSession(std::uint64_t *sessionId, std::uint32_t *seed, std::uint32_t *bootstrapTarget);
     bool HasSpectators() const;
     // Optional output only: -1 unavailable/stopped, 0 connecting, 1 open.
     // SendSpectator separately enforces actual socket backpressure.

@@ -8,7 +8,7 @@
 
 using namespace Netplay;
 int main() {
-    for (const auto game : {'6', '7', '8', 'A', 'B', 'C', 'D', 'F', 'G'}) {
+    for (const auto game : {'6', '7', '8', 'A', 'B', 'C', 'D', 'F', 'G', 'I'}) {
         SpectatorStageEvent begin;
         begin.game = game; begin.playerCount = 3; begin.sessionId = 0x123456789abcdef0ull;
         begin.gameplayAbi = 0x10203040; begin.frame = 600; begin.stage = 4; begin.serial = 1;
@@ -801,6 +801,15 @@ int main() {
             [] {return false;}, 400));
         assert(restored == 1 && next == target && playback.Position() == target);
         assert(playback.Following() && !playback.FastForwarding());
+        SpectatorStageView view;
+        SpectatorStageEvent stage;
+        stage.serial = 2; stage.stage = 2; stage.frame = 250;
+        const std::string report = view.State(playback, nullptr, {stage});
+        assert(report.find("\"id\":2,\"kind\":\"stage\",\"frame\":250,\"stage\":2") != std::string::npos);
+        assert(view.Control(playback, SpectatorStageView::Run(playback).c_str(), "seek", stage.frame));
+        assert(playback.Step([&](const auto& root) {next = 0; return root.frame == 0;},
+            [&](const auto& packet, bool) {return packet.frame == next++;}, [] {return false;}, 400));
+        assert(next == 250 && playback.Position() == 250);
     }
     {
         SpectatorStagePublisher publisher;

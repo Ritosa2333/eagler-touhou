@@ -63,6 +63,11 @@ public:
     touhou::input::TouchController touch_controls;
 
 private:
+    bool start_session(u32 render_scale);
+#if TH16_MULTIPLAYER
+    bool rewind_spectator();
+    bool step_spectator(double wall_seconds, u64 now_us);
+#endif
     std::vector<u8> archive_bytes;
     u8 hosted_keys[256] = {};
 #if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)

@@ -18,7 +18,10 @@ public:
             unsigned(cp.sessionId & 0xffffffffu), unsigned(cp.gameplayAbi));
         return text;
     }
-    const char* State(const SpectatorStagePlayback& playback, StageLabel label = nullptr) {
+    // Input-only runs discover stage boundaries during playback. These marks
+    // extend the timeline without creating new restore points in the stream.
+    const char* State(const SpectatorStagePlayback& playback, StageLabel label = nullptr,
+                      const std::vector<SpectatorStageEvent>& localNodes = {}) {
         if (!Usable(playback)) return nullptr;
         const auto run = Run(playback);
         if (run != run_) {run_ = run; revision_ = 0;}
@@ -33,7 +36,7 @@ public:
         Flag("paused", playback.Paused()); Flag("seeking", playback.Seeking());
         Flag("following", playback.Following()); Flag("ended", history.Ended());
         report_ += ",\"nodes\":[";
-        std::size_t count = segments.size();
+        std::size_t count = segments.size() + localNodes.size();
         for (const auto& segment : segments) count += segment.nodes.size();
         // Retained input remains seekable even when an unusually long run has
         // more bookmarks than the UI's bounded report permits.
@@ -43,6 +46,7 @@ public:
             Node(segment.checkpoint, true, skip, comma, label);
             for (const auto& node : segment.nodes) Node(node, false, skip, comma, label);
         }
+        for (const auto& node : localNodes) Node(node, false, skip, comma, label);
         report_ += "]}"; return report_.c_str();
     }
     bool Control(SpectatorStagePlayback& playback, const char* run, const char* action,

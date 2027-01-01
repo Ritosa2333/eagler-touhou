@@ -1,4 +1,5 @@
 #include "Room.hpp"
+#include "netplay/NetplayProtocolConfig.hpp"
 #include <algorithm>
 #include <chrono>
 #include <eagler/netplay/FrameBudget.hpp>
@@ -132,21 +133,57 @@ bool Room::pump(u64 now, bool capture_follows) {
         if (!channel.Pump(gate, core, now, next_capture != 0, defer)) return fail(channel.ErrorText());
         return gate.CanStart() || channel.FlushDeferredInputs(core, now) || fail(channel.ErrorText());
     }
+    return receive_spectator();
+}
+
+bool Room::receive_spectator() {
+    const auto& tape = playback.History();
     u64 room = 0;
     u32 seed = 0;
-    if (transport.TakeSpectatorSession(&room, &seed) && (room != identity.sessionId || seed != start.seed))
-        return fail("Spectator session mismatch");
-    while (backlog.size() < 4096 && transport.Poll(&packet)) {
+    if (transport.TakeSpectatorSession(&room, &seed, &bootstrap_target)) {
+        if (room != identity.sessionId || seed != start.seed || bootstrap_target > tape.FrameLimit())
+            return fail("Spectator session mismatch");
+        if (tape.Segments().empty()) {
+            Netplay::SpectatorStageEvent entry;
+            entry.game = Netplay::ProtocolConfig::MagicGame;
+            entry.playerCount = identity.playerCount;
+            entry.sessionId = room;
+            entry.gameplayAbi = identity.gameplayAbi;
+            entry.frame = 0;
+            entry.stage = start.difficulty == 4 ? 7 : 1;
+            entry.schema = entry.serial = 1;
+            entry.state = {u8(seed), u8(seed >> 8)};
+            if (!playback.Receive(entry)) return fail("Invalid spectator start");
+        }
+    }
+    constexpr unsigned batch = 4096;
+    unsigned count = 0;
+    for (; count < batch && transport.Poll(&packet); ++count) {
         Netplay::SpectatorFramePacket received;
         if (!Netplay::DecodeSpectatorFramePacket(packet.data(), packet.size(), &received) ||
             received.sessionId != identity.sessionId || received.gameplayAbi != identity.gameplayAbi ||
             received.playerCount != identity.playerCount) return fail("Spectator frame mismatch");
-        if (received.frame < next_frame + backlog.size()) continue;
-        if (received.frame != next_frame + backlog.size()) return fail("Spectator input history incomplete");
-        backlog.push_back(received);
+        if (received.frame < tape.Received()) continue;
+        if (!playback.Receive(received)) return fail("Spectator input history incomplete");
     }
-    // 推流结束与最后一个输入包可能在同一轮回调到达。先播完已收帧再判定中断。
-    if (backlog.empty() && transport.Failed()) return fail(transport.LastError().c_str());
+    const bool stopped = count < batch && transport.Failed();
+    if (tape.Segments().empty() || tape.Received() < bootstrap_target)
+        return !stopped || fail(transport.LastError().c_str());
+    if (!playback.Ready() || (stopped && !tape.Ended())) {
+        auto event = tape.Segments().front().checkpoint;
+        event.state.clear();
+        event.frame = tape.Received();
+        if (!playback.Ready()) {
+            event.kind = Netplay::SpectatorEventKind::Bootstrap;
+            if (!playback.Receive(event) || !playback.Control(Netplay::SpectatorStagePlayback::Action::Live))
+                return fail("Invalid spectator history");
+        }
+        if (stopped) {
+            event.kind = Netplay::SpectatorEventKind::End;
+            ++event.serial;
+            if (!playback.Receive(event)) return fail("Invalid spectator end");
+        }
+    }
     return true;
 }
 
@@ -272,9 +309,16 @@ bool Room::send_input(const GameSession& session, u64 now_us) {
 
 bool Room::step(GameSession& session, bool catch_up) {
     if (live_player() && !local_ending) return step_player(session, catch_up);
-    if (configured() && !advance(session)) return false;
-    if (playing() || spectator) session.wall_clock_seconds = next_frame * FrameClock::kStep;
-    return step_session(session, (playing() || spectator) && catch_up) || fail(session.failure.c_str());
+    if (playing()) {
+        const auto* inputs = replay.frame(next_frame);
+        if (!inputs || !play_frame(session, *inputs, next_frame, catch_up)) return false;
+        ++next_frame;
+        return true;
+    }
+    if (local_ending)
+        session.coop_input[session.coop_viewer()].held =
+            session.host_input | session.injected_input | session.globals.pad_input_bits(session.pad_buttons);
+    return step_session(session, false) || fail(session.failure.c_str());
 }
 
 bool Room::step_player(GameSession& session, bool catch_up) {
@@ -315,26 +359,31 @@ bool Room::step_player(GameSession& session, bool catch_up) {
     return simulate(session, false, catch_up) || (present_repair && error.empty());
 }
 
-bool Room::advance(GameSession& session) {
-    if (local_ending) {
-        session.coop_input[session.coop_viewer()].held =
-            session.host_input | session.injected_input | session.globals.pad_input_bits(session.pad_buttons);
-        return true;
-    }
-    const auto* inputs = playing() ? replay.frame(next_frame) : backlog.empty() ? nullptr : &backlog.front().inputs;
-    if (!inputs) return false;
+bool Room::play_frame(GameSession& session, const Netplay::InputReplay::Frame& inputs, u32 frame, bool intermediate) {
     for (int seat = 0; seat < start.count; ++seat)
-        if (!unpack((*inputs)[seat], session.coop_input[seat])) return fail("Invalid room movement");
-    if (spectator) backlog.pop_front();
-    ++next_frame;
-    return true;
+        if (!unpack(inputs[seat], session.coop_input[seat])) return fail("Invalid room movement");
+    if (watching()) {
+        const auto& last = stages.empty() ? playback.History().Segments().front().checkpoint : stages.back();
+        if (session.globals.stage > int(last.stage)) {
+            Netplay::SpectatorStageEvent mark;
+            mark.serial = last.serial + 1;
+            mark.frame = frame;
+            mark.stage = session.globals.stage;
+            stages.push_back(mark);
+        }
+    }
+    session.wall_clock_seconds = (frame + 1) * FrameClock::kStep;
+    return step_session(session, intermediate) || fail(session.failure.c_str());
 }
 
 void Room::after_step(GameSession& session, u64 now) {
     if (local_ending || playing()) return;
     if (!session.ending_live) return;
     local_ending = true;
-    backlog.clear();
+    if (spectator) {
+        next_frame = playback.Position();
+        playback.Clear();
+    }
     if (publish) transport.StopSpectators(true);
     retire_until = now + Netplay::ConfirmedInputWatchdog::DefaultTimeoutMs;
     pump(now);
