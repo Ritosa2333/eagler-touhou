@@ -82,9 +82,9 @@ public final class GameActivity extends SDLActivity {
                     int tool = event.getToolType(index);
                     if ((tool == MotionEvent.TOOL_TYPE_FINGER || tool == MotionEvent.TOOL_TYPE_UNKNOWN)
                             && nativeGetHintBoolean("EAGLER_ANDROID_CANCEL_POINTER", false)) {
-                        // SDL retains the last position of the cancelled finger.
+                        // SDL cancels at the last position and ignores the following up
+                        // for that finger. Let the scale detector see the original event.
                         onNativeTouch(event.getDeviceId(), event.getPointerId(index), MotionEvent.ACTION_CANCEL, 0, 0, 0);
-                        return true;
                     }
                 }
                 return super.onTouch(view, event);
