@@ -48,7 +48,7 @@ public:
     void clear(u32 flags,u32 color,float depth,u32 stencil,const i32* rects=nullptr,u32 count=0);
     void copy(u32 source,const i32* rect,u32 target,const i32* point);
     bool resample(u32,const i32*,u32,const i32*,const float*,u32,u32);
-    void read(u32);void release(u32);void present(u32);void prepare(u32);
+    void read(u32);void release(u32);bool present(u32);void prepare(u32);
     // Inspect an existing GPU record without uploads, readback or state changes.
     // A missing record returns false and leaves out unchanged.
     bool cpu_texture_state(u32 handle,CpuTextureState& out) const noexcept;
