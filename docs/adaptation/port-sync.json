@@ -4,7 +4,7 @@
     "th05": {
       "normal": "ports/th05",
       "multiplayer": "ports/th05-mp",
-      "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+      "base": "d41b275572decace6af26752de6fe04dd5a11217",
       "history": [
         {
           "kind": "manual",
@@ -537,6 +537,19 @@
             "ports/th05-mp/tests/sfx.test.mjs"
           ],
           "note": "两版的练习、道具与关卡探针已迁到根测试，正式构建保持一致。联机保留按局种子、分席救援与协作子弹逻辑，避免普通版探针清理覆盖同步状态。"
+        },
+        {
+          "kind": "manual",
+          "base": "fd9b36d380ffc02ed712e103322ffa11d1c48dfb",
+          "source": "d41b275572decace6af26752de6fe04dd5a11217",
+          "targetHead": "2a0d26bed95406fb368f1a24f01418a3e1711407",
+          "paths": [
+            "ports/th05-mp/portable/Game.cpp",
+            "ports/th05-mp/web/clock.mjs",
+            "ports/th05-mp/web/ordinary-frame.mjs",
+            "ports/th05-mp/web/shell.mjs"
+          ],
+          "note": "普通和多人版都在首个场景可用后发布实例。初始化失败时释放窗口和当前实例，退出不保存未完成配置。普通版时钟的积压丢弃与快进切换不进入多人同步、观战或录像确认路径。"
         }
       ],
       "watches": {
