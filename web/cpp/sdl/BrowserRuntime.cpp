@@ -58,6 +58,11 @@ extern void (*anm_tick_observer)(const AnmVm&, float);
 EM_JS(void, th13_browser_frame, (int ok, double milliseconds, unsigned ticks), {
     Module["onGameFrame"]?.(ok, milliseconds, ticks);
 });
+#ifdef EAGLER_WEB_ROOM_HUD
+EM_JS(int, th13_browser_room_can_wait, (), {
+    return globalThis.__eaglerRoomHud?.canWaitForPeer === true;
+});
+#endif
 // clang-format on
 // clang-format off
 EM_JS(void, th13_browser_work_frame,
@@ -134,6 +139,9 @@ std::unique_ptr<th13::multiplayer::ReplayArchive> mp_replay_loaded;
 bool mp_playback_pending = false;
 bool mp_started = false;
 bool mp_room_preview = false;
+#ifdef EAGLER_WEB_ROOM_HUD
+bool mp_room_handoff_pending = false;
+#endif
 bool mp_spectator_mode = false;
 std::uint32_t mp_spectator_stage = 0;
 std::uint32_t mp_playback_frame = 0;
@@ -478,7 +486,16 @@ bool poll_mp_session(double now_ms, bool expects_input = true) {
     const bool uninterrupted =
         last_mp_input_poll_ms < 0 || now_ms - last_mp_input_poll_ms < double(interrupted_poll_ms);
     last_mp_input_poll_ms = now_ms;
-    return multiplayer::session.Pump(static_cast<std::uint64_t>(now_ms), expects_input && uninterrupted);
+    auto& session = multiplayer::session;
+#ifdef EAGLER_WEB_ROOM_HUD
+    // A player can start before the launcher hands over the room socket.
+    // Once accepted, losing chat must not cancel an active wait.
+    if (mp_room_handoff_pending && expects_input && session.Simulating() && !session.Spectator() &&
+        !mp_playback_pending && eagler::overlay::RoomHudReady().value_or(false) && th13_browser_room_can_wait() &&
+        session.Runtime().EnableRoomWaiting(session.Setup().session_id))
+        mp_room_handoff_pending = false;
+#endif
+    return session.Pump(static_cast<std::uint64_t>(now_ms), expects_input && uninterrupted);
 }
 
 bool mp_restore_history_root(const multiplayer::SessionSetup& setup, unsigned stage,
@@ -891,6 +908,9 @@ bool drive_one_frame(double delta, unsigned source = 0) {
         }
     }
     frame_meter.frame(live_mp ? mp_schedule.take_completed() : executed);
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH13_NATIVE_ROOM)
+    eagler::overlay::SetWaitingForPeer(live_mp && multiplayer::session.Runtime().WaitingForConfirmedInput());
+#endif
 #ifdef EAGLER_WEB_ROOM_HUD
     std::optional<eagler::overlay::MatchStats> stats;
     if (live_mp && app->run) {
@@ -1413,6 +1433,9 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_configure(const unsigned* words, unsigned count
     if (!th13::multiplayer::session.Configure(words, count)) return 0;
     reset_mp_accumulator();
     mp_started = mp_playback_pending = mp_spectator_mode = mp_recording = false;
+#ifdef EAGLER_WEB_ROOM_HUD
+    mp_room_handoff_pending = false;
+#endif
     mp_recorded_through = 0;
     mp_saved_slot = 0;
     mp_saved_name.clear();
@@ -1424,8 +1447,12 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_configure(const unsigned* words, unsigned count
 }
 
 EMSCRIPTEN_KEEPALIVE int th13_mp_connect(const char* relay_url) {
-    if (!relay_url) return 0;
-    return th13::multiplayer::session.Connect(relay_url) ? 1 : 0;
+    auto& session = th13::multiplayer::session;
+    if (!relay_url || !session.Connect(relay_url)) return 0;
+#ifdef EAGLER_WEB_ROOM_HUD
+    th13::sdl::mp_room_handoff_pending = session.Runtime().PrepareRoomWaiting(session.Setup().session_id);
+#endif
+    return 1;
 }
 
 EMSCRIPTEN_KEEPALIVE int th13_mp_spectator_connect(const char* relay_url, const char* id) {
