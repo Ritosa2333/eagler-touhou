@@ -1,6 +1,6 @@
 // Browser-facing Request semantics, independent of the server runtime's defaults.
 import {Request} from 'undici/index.js';
-import {test} from 'vitest';
+import {test, vi} from 'vitest';
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash, webcrypto } from "node:crypto";
@@ -8,6 +8,7 @@ import vm from "node:vm";
 
 test("app shell worker update status", async () => {
 const source = await readFile(new URL("../src/app-shell-sw.js", import.meta.url), "utf8");
+const mirrorSource = await readFile(new URL("../src/site-mirror-sw.js", import.meta.url), "utf8");
 const sha = text => createHash("sha256").update(text).digest("hex");
 class MemoryCache {
   entries = new Map();
@@ -35,7 +36,7 @@ function harness({ stores = new Map(), scope = "https://example.test/", build = 
       async matchAll() { return clientIds.map(id => ({ id, url: new URL(id, scope).href })); },
     },
   };
-  vm.runInNewContext(source.replaceAll("__APP_SHELL_BUILD_ID__", build)
+  vm.runInNewContext(mirrorSource + "\n" + source.replaceAll("__APP_SHELL_BUILD_ID__", build)
     .replace("__APP_SHELL_DEFERRED_PATHS__", JSON.stringify(deferredPaths)), {
     self, caches, URL, Request, Response, Headers, Date, Promise, console,
     crypto: webcrypto, AbortController, setTimeout, clearTimeout, Uint8Array,
@@ -66,6 +67,21 @@ function harness({ stores = new Map(), scope = "https://example.test/", build = 
   const meta = async () => (await request("__app-shell-update-status__")).json();
   return { stores, caches, requests, lifecycle, request, message, meta, forced: () => ({ skipped, claimed }) };
 }
+// A slow but valid background asset must not send installation to a restricted mirror.
+vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+try {
+  const network = JSON.stringify({schema: 'eagler-touhou/site-network/1', mirrors: ['https://mirror.test/']});
+  const slow = harness({files: {'site-network.json': network, 'app.js': 'script'}, fetchImpl: request => {
+    if (request.url.endsWith('/site-network.json')) return new Response(network);
+    if (request.url.startsWith('https://mirror.test/')) return new Response(null, {status: 403});
+    vi.advanceTimersByTime(3400);
+    request.signal.throwIfAborted();
+    return new Response('script');
+  }});
+  await slow.lifecycle('install');
+  assert.equal(await (await slow.request('app.js')).text(), 'script');
+} finally { vi.useRealTimers(); }
+
 const first = harness({ files: { "./": "home" } });
 await first.lifecycle("install"); await first.lifecycle("activate");
 assert.equal((await first.meta()).updated, false);

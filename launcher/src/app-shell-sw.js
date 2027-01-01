@@ -25,7 +25,7 @@ const siteRouting = networkEntry && typeof createSiteMirrorRouting === "function
     const cache = await caches.open(CACHE_NAME);
     let response = await cache.match(networkEntry.cacheUrl);
     if (!response) {
-      response = await fetchVerified(networkEntry, false);
+      response = await fetchVerified(networkEntry, {routed: false});
       await cache.put(networkEntry.cacheUrl, response.clone());
     }
     return response.json();
@@ -59,7 +59,7 @@ function runtimeGroup(url) {
     : path.slice(0, path.lastIndexOf("/") + 1);
 }
 
-async function fetchVerified(entry, routed = true) {
+async function fetchVerified(entry, {routed = true, stallMs} = {}) {
   if (!/^[a-f0-9]{64}$/i.test(entry.revision || "")) {
     throw new Error(`App Shell revision is not SHA-256: ${entry.cacheUrl}`);
   }
@@ -81,7 +81,7 @@ async function fetchVerified(entry, routed = true) {
     if (actual !== entry.revision.toLowerCase()) throw new Error(`App Shell integrity mismatch: ${entry.cacheUrl}`);
     return response;
   };
-  if (routed && siteRouting) return siteRouting.run(entry.cacheUrl, verify, {cache: "reload"});
+  if (routed && siteRouting) return siteRouting.run(entry.cacheUrl, verify, {cache: "reload", stallMs});
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
@@ -141,7 +141,8 @@ async function precacheShell() {
         return;
       }
       const reused = await reusableResponse(entry, previous);
-      const response = reused || await fetchVerified(entry);
+      // Background installation can wait longer than an interactive mirror request.
+      const response = reused || await fetchVerified(entry, {stallMs: FETCH_TIMEOUT_MS});
       await cache.put(entry.cacheUrl, response);
       metadata.install[reused ? "reused" : "fetched"]++;
       if (DEFERRED_PATHS.has(entry.cacheUrl)) metadata.runtimeTrusted[entry.cacheUrl] = entry.revision;
