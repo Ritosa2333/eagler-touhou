@@ -38,6 +38,14 @@ try {
     });
     assert.deepEqual(layout, {hidden: true, ordered: true});
   }
+  // Explicit desktop selection must not survive as a ticket on a phone.
+  await page.click('button[data-view="mixed"]');
+  await page.click('button[data-view="list"]');
+  await page.setViewport({width: 780, height: 1000});
+  await page.waitForSelector('#roomList[data-view="mixed"] .lobby-room-row');
+  assert.equal(await page.$('button[data-view="list"], .room-pass'), null);
+  await page.setViewport({width: 1440, height: 1000});
+  await page.waitForSelector('.room-pass .pass-stub:enabled', {visible: true});
   const stub = '.room-pass [data-entry="join"]:enabled';
   await page.hover(stub);
   assert.equal(await page.$eval(stub, el => getComputedStyle(el.querySelector('span')).textDecorationLine), 'underline');
@@ -150,7 +158,14 @@ try {
   const reduced = await style(row);
   await page.hover(row); await settle();
   assert.equal((await style(row)).railCover, reduced.railCover, 'reduced motion disables horizontal hover movement');
-  await page.setViewport({width: 390, height: 844, isMobile: true, hasTouch: true});
+  for (const [width, height] of [[390, 844], [844, 390], [390, 844]]) {
+    await page.setViewport({width, height, isMobile: true, hasTouch: true});
+    await page.waitForSelector('#roomList[data-view="mixed"] .lobby-room-row');
+    assert.equal(await page.$('button[data-view="list"], .room-pass'), null);
+    await page.click('button[data-view="grouped"]');
+    await page.waitForSelector('#roomList[data-view="grouped"] .lobby-room-row');
+    await page.click('button[data-view="mixed"]');
+  }
   await page.waitForSelector('.lobby-extras-toggle', {visible:true});
   await page.click('.lobby-extras-toggle');
   await page.waitForSelector('.directory-bookmark-handle', {visible:true});

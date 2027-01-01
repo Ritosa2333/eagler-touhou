@@ -5,6 +5,7 @@ import {useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalSt
 import {writeBookPreference} from '../launcher/book-preferences';
 import {orderedDirectoryGames, useDirectoryFavorites} from '../launcher/BookDirectoryGames';
 import {createLibraryProducts, groupMultiplayerWorks} from '../launcher/products';
+import {useWorkspaceLayout} from '../player/workspace-layout';
 import {useCompactNavigation} from '../../navigation/navigation-motion';
 import {useListLayoutMotion} from '../../ui/use-list-layout-motion';
 import {useLocale} from '../../i18n';
@@ -54,9 +55,11 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
     arrivalTimers.current.add(timer);
   }, [liveRoomKeys, snapshot.connection, snapshot.loading]);
   const favorites = useDirectoryFavorites();
-  const compact = useCompactNavigation();
-  const [chosenView, setView] = useState<DirectoryView>();
-  const view = chosenView ?? (compact ? 'mixed' : 'list');
+  const compactNavigation = useCompactNavigation();
+  const {compact: compactRoom} = useWorkspaceLayout('room');
+  const allowList = !compactNavigation && !compactRoom;
+  const [chosenView, setView] = useState<DirectoryView>('list');
+  const view = !allowList && chosenView === 'list' ? 'mixed' : chosenView;
   const [bookmark, setBookmark] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [localFilters, setLocalFilters] = useState<string[]>();
@@ -149,7 +152,7 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
   const membership = <aside className="lobby-membership" id="membership" hidden={!state.mine}><strong id="membershipTitle">{state.mine ? t('lobby.mine', {code: state.mine.code}) : ''}</strong><p id="membershipHint">{t(state.supportsRecovery ? 'lobby.mineHint' : 'lobby.releaseUnsupported')}</p><BookButton variant="action" className="lobby-button" id="releaseMembership" type="button" hidden={!state.mine || !state.supportsRecovery} disabled={!!state.recovering || state.connection !== 'live' || state.leaving || !state.mine?.recoveryToken} onClick={service.releaseMembership}>{t(state.recovering ? 'lobby.releasing' : 'lobby.release')}</BookButton></aside>;
   const roomTools = <LobbyRoomTools disabled={disabled} loading={state.loading} onCreate={() => onOpenForm('create')} onJoin={() => onOpenForm('join')} onRefresh={service.refreshRooms} onReplay={onReplay}/>;
   const roomFilters = <DirectoryRoomFilters rooms={filteredRooms} value={roomFilter} onChange={changeRoomFilter}
-    count={state.visibleRooms.length} view={view} onViewChange={next => {roomMotion.capture(true); setView(next);}}/>;
+    count={state.visibleRooms.length} view={view} allowList={allowList} onViewChange={next => {roomMotion.capture(true); setView(next);}}/>;
   const filtering = hasDirectoryRoomFilters(roomFilter) || !!productFilters?.length || !!surface.viewingProduct || !!query.trim();
   function reset() {
     changeRoomFilter(defaultDirectoryRoomFilters);

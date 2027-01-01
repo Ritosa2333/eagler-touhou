@@ -19,10 +19,11 @@ interface RoomFilterProps {
   onChange(value: DirectoryRoomFiltersValue): void;
   count?: number;
   view?: DirectoryView;
+  allowList?: boolean;
   onViewChange?(view: DirectoryView): void;
 }
 
-export function DirectoryRoomFilters({rooms, value, onChange, count, view, onViewChange}: RoomFilterProps) {
+export function DirectoryRoomFilters({rooms, value, onChange, count, view, allowList, onViewChange}: RoomFilterProps) {
   const {t} = useLocale();
   const title = useRef<HTMLHeadingElement>(null);
   const selected = Object.values(value).reduce((total, options) => total + options.length, 0);
@@ -56,7 +57,7 @@ export function DirectoryRoomFilters({rooms, value, onChange, count, view, onVie
     </Popover>
     {view && <ChoiceGroup type="single" className="directory-views" value={view} aria-label={t('directory.display')}
       onValueChange={next => {
-        if (next === 'grouped' || next === 'mixed' || next === 'list') onViewChange?.(next);
+        if (next === 'grouped' || next === 'mixed' || (allowList && next === 'list')) onViewChange?.(next);
       }}>
       <ChoiceItem value="grouped" data-view="grouped" aria-label={t('directory.grouped')} title={t('directory.grouped')}>
         <Rows2 aria-hidden="true"/><span>{t('directory.grouped')}</span>
@@ -64,9 +65,9 @@ export function DirectoryRoomFilters({rooms, value, onChange, count, view, onVie
       <ChoiceItem value="mixed" data-view="mixed" aria-label={t('directory.mixed')} title={t('directory.mixed')}>
         <List aria-hidden="true"/><span>{t('directory.mixed')}</span>
       </ChoiceItem>
-      <ChoiceItem value="list" data-view="list" aria-label={t('library.list')} title={t('library.list')}>
+      {allowList && <ChoiceItem value="list" data-view="list" aria-label={t('library.list')} title={t('library.list')}>
         <Ticket aria-hidden="true"/><span>{t('library.list')}</span>
-      </ChoiceItem>
+      </ChoiceItem>}
     </ChoiceGroup>}
   </>;
 }
