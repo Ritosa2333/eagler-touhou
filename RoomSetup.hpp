@@ -2,9 +2,29 @@
 
 #include "Versus.hpp"
 #include <eagler/netplay/CooperativeRoomLaunch.hpp>
+#include <eagler/netplay/ConfirmedInputWatchdog.hpp>
 #include <stdexcept>
 
 namespace th19::native {
+// T19N has exactly one opponent. Admission, observers and older relays
+// retain the packet deadline. A managed battle times only blocked progress.
+struct RoomWait {
+    std::uint64_t received = 0;
+    bool managed = false;
+    Netplay::ConfirmedInputWatchdog blocked;
+
+    bool expired(bool battle, std::uint64_t now) const {
+        return !(battle && managed) && now - received > (battle ? 30000u : 180000u);
+    }
+    bool waiting(Word confirmed, bool advanced, std::uint64_t now) {
+        if (!managed || advanced) {
+            blocked.Disarm();
+            return false;
+        }
+        return blocked.Observe(confirmed, now);
+    }
+};
+
 // Validate the launcher request before opening any SDL device or room socket.
 struct RoomSetup {
     using Launch = eagler::netplay::CooperativeRoomLaunch;

@@ -412,22 +412,22 @@ struct Versus::Impl {
             }
         }
     }
-    void step(Input input, bool present) {
+    bool step(Input input, bool present) {
         validate(input);
         if (phase == Phase::Hello) {
             if (helloTicks++ % 30 == 0)
                 sendHello();
-            return;
+            return false;
         }
         if (phase == Phase::Selection) {
             select(input, present);
-            return;
+            return false;
         }
         if (phase != Phase::Battle)
-            return;
+            return false;
         reconcile();
         if (phase == Phase::Complete)
-            return;
+            return false;
         if (next < frame + match.delay + 8) {
             auto p = packet(3, 21);
             put(p, 6, next);
@@ -436,8 +436,10 @@ struct Versus::Impl {
             ++next;
             send(p);
         }
-        if (execute(present))
-            reconcile();
+        if (!execute(present))
+            return false;
+        reconcile();
+        return true;
     }
 };
 
@@ -445,7 +447,7 @@ Versus::Versus(Match match, Word side, Send send, Send publish, Send record)
     : session(std::make_unique<Impl>(std::move(match), side, std::move(send), std::move(publish), std::move(record))) {}
 Versus::~Versus() = default;
 void Versus::receive(const Packet &packet) { session->receive(packet); }
-void Versus::step(Input input, bool present) { session->step(input, present); }
+bool Versus::step(Input input, bool present) { return session->step(input, present); }
 Word Versus::confirmed() const { return session->confirmed; }
 MatchStats Versus::stats() const { return session->stats; }
 Word Versus::repairs() const { return session->repairs; }
