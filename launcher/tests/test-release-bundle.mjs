@@ -71,8 +71,11 @@ for (const mode of ["hosted", "external", "import"]) {
 for (const game of FORMAL_PACKAGE_GAMES) {
   await mkdir(join(root, "hosted-site", "games", game), {recursive: true});
   await writeFile(join(root, "hosted-site", descriptors[game].files.entry.source), payload);
-  await mkdir(join(root, "game-package", game));
-  await writeFile(join(root, "game-package", game, "package.json"), "{}\n");
+  const source = descriptors[game].files.entry.source;
+  const descriptor = Buffer.from(JSON.stringify(descriptors[game]));
+  await mkdir(join(root, "game-package", game, "games", game), {recursive: true});
+  await writeFile(join(root, "game-package", game, "package.json"), descriptor);
+  await writeFile(join(root, "game-package", game, source), payload);
   await writeFile(join(root, "offline-zip", `${game}.zip`), game);
   for (const mode of ["hosted", "external"]) {
     await writeFile(join(root, mode + "-site", packages[game].descriptor), JSON.stringify(descriptors[game]));
@@ -114,19 +117,26 @@ async function seal(directory, deployment, parameters) {
     parameters,
   });
 }
-async function packAndVerify() {
-  await seal(root, {format: "eagler-touhou-release-bundle/2", games}, {games});
+async function packAndVerify(packageArchives) {
+  await seal(root, {format: "eagler-touhou-release-bundle/2", games}, {games, packageArchives});
   return verifyReleaseBundle(root);
 }
 const result = await packAndVerify();
 assert.match(result.releaseId, /^sha256-[a-f0-9]{64}$/);
 assert.deepEqual(result.games, games);
 assert.equal(result.completion.RELEASED, "no");
+await assert.rejects(packAndVerify(false), /Unexpected release archive/);
+assert.equal((await packAndVerify()).releaseId, result.releaseId);
 const extra = join(root, "offline-zip", "th128.zip");
 await writeFile(extra, "unlisted import-only archive");
 await assert.rejects(verifyReleaseBundle(root), /Unexpected release file: offline-zip\/th128\.zip/);
+await assert.rejects(packAndVerify(), /Unexpected release archive: offline-zip\/th128\.zip/);
 await rm(extra);
-assert.equal((await verifyReleaseBundle(root)).releaseId, result.releaseId);
+const copy = join(root, "game-package", "th06", descriptors.th06.files.entry.source);
+await writeFile(copy, "changed");
+await assert.rejects(packAndVerify(), /Package copy mismatch: game-package\/th06\//);
+await writeFile(copy, payload);
+assert.equal((await packAndVerify()).releaseId, result.releaseId);
 // The final inventory must not promote changes made after a site was verified.
 for (const mode of ["hosted", "external", "import"]) {
   const folder = join(root, mode + "-site", "games", "th06");

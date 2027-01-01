@@ -38,6 +38,7 @@ async function verifySiteFiles(root, directory, inventory) {
 // Only sealed deliveries have exactly one published Package per declared pointer.
 export async function verifySitePackages(root, site, files) {
   const pointers = new Map();
+  const packages = new Map();
   for (const [game, entry] of Object.entries(site.games)) {
     if (!entry.package) continue;
     const { descriptor, revision } = entry.package;
@@ -61,9 +62,34 @@ export async function verifySitePackages(root, site, files) {
     if (descriptor.game !== expected.game || descriptor.revision !== expected.revision || revision !== expected.revision) {
       throw new Error(`Site Package mismatch: ${path}`);
     }
+    packages.set(expected.game, { path, descriptor });
     pointers.delete(path);
   }
   if (pointers.size) throw new Error("Missing site Package: " + pointers.keys().next().value);
+  return packages;
+}
+
+// release.mjs copies each hosted descriptor and its declared files verbatim.
+function verifyPackageArchives(inventory, packages, enabled) {
+  const files = new Map(inventory.map(file => [file.path, file]));
+  for (const game of enabled ? FORMAL_PACKAGE_GAMES : []) {
+    const hosted = packages.get(game);
+    if (!hosted) throw new Error(`${game}: missing Hosted Package`);
+    const copies = new Map(Object.values(hosted.descriptor.files).map(file => [file.source, file.source]));
+    copies.set("package.json", hosted.path);
+    for (const [name, source] of copies) {
+      const path = `game-package/${game}/${name}`;
+      const actual = files.get(path), expected = files.get("hosted-site/" + source);
+      if (!actual || !expected || actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256) {
+        throw new Error(`Package copy mismatch: ${path}`);
+      }
+      files.delete(path);
+    }
+    if (!files.delete(`offline-zip/${game}.zip`)) throw new Error(`${game}: missing offline ZIP`);
+  }
+  for (const path of files.keys()) {
+    if (path.startsWith("game-package/") || path.startsWith("offline-zip/")) throw new Error(`Unexpected release archive: ${path}`);
+  }
 }
 
 export async function verifyReleaseBundle(root) {
@@ -100,7 +126,8 @@ export async function verifyReleaseBundle(root) {
   for (const directory of ["hosted-site", "external-site", "import-site"]) {
     const files = await verifySiteFiles(target, directory, manifest.files);
     const site = validateSiteManifest(JSON.parse(await readFile(resolve(target, directory, "site-manifest.json"), "utf8")));
-    await verifySitePackages(resolve(target, directory), site, files);
+    const packages = await verifySitePackages(resolve(target, directory), site, files);
+    if (directory === "hosted-site") verifyPackageArchives(manifest.files, packages, packageArchives);
     if (JSON.stringify(Object.keys(site.games)) !== JSON.stringify(games)) {
       throw new Error(`${directory}: Site Manifest does not cover the formal release`);
     }
@@ -111,9 +138,5 @@ export async function verifyReleaseBundle(root) {
   }
   const report = validateCompletionReport(JSON.parse(await readFile(resolve(target, "verification-report.json"), "utf8")));
   if (report.completion.RELEASED !== "no") throw new Error("local release candidate must not claim publication");
-  for (const game of packageArchives ? FORMAL_PACKAGE_GAMES : []) {
-    await requireFile(resolve(target, "game-package", game, "package.json"), `${game} Package Descriptor`);
-    await requireFile(resolve(target, "offline-zip", `${game}.zip`), `${game} offline ZIP`);
-  }
   return { releaseId: manifest.releaseId, games, completion: report.completion };
 }
