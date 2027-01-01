@@ -32,7 +32,7 @@ import {classifyPlayerMode, playerUsesGameInput, type PlayerMode} from '../model
 import {createGameUpdatePrompt, type GameUpdateContext} from '../models/game-update-prompt';
 import {createTransferModel} from '../models/transfer';
 import {createGameDownloads, gameDownloadProgress, type GameDownload} from '../models/game-downloads';
-import {createGameInstallation} from '../services/game-installation';
+import {createGameInstallation, type GameInstallPlan} from '../services/game-installation';
 import {createGameInstallPreview, isLocalInstallPreview} from '../models/game-install-preview';
 import {createNetworkActivityTracker} from '../../src/launcher/network-activity.mts';
 import {createGameDataImportModel} from '../models/game-data-import';
@@ -2244,8 +2244,15 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     localFiles(product:ProductId,action:'list'|'download'|'import'|'delete',path?:string) {
       if(!files)throw Error('File service is not attached');return files.manage(product,action,path);
     },
-    requestInstallation(job:GameDownload) {recoveryInstallation=null;publish({installationJob:{...job},installationReason:'error' in job?errorText(job.error,t):''});},
-    completeInstallation(job:GameDownload) {
+    requestInstallation(job: GameDownload) {
+      recoveryInstallation = null;
+      const failure = 'error' in job;
+      publish({installationJob: failure ? job : {...job}, installationReason: failure ? errorText(job.error, t) : ''});
+    },
+    completeInstallation(job: GameDownload, plan: GameInstallPlan) {
+      if (snapshot.installationJob === job && 'error' in job && (!job.music || plan.music.ready) &&
+          (job.languages ?? []).every(id => plan.languages.some(entry => entry.id === id && entry.ready)) &&
+          downloads.resolveFailure(job)) publish({installationReason: ''});
       if(recoveryInstallation?.request!==job)return false;
       const completion=recoveryInstallation.complete;recoveryInstallation=null;completion();return true;
     },

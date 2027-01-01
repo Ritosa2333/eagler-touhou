@@ -3265,6 +3265,15 @@ test('actual BrowserLauncher: failed installation explains the server error and 
   await click('.game-install-shortcut');
   assert.match(node('[data-download-failed="hsob"] p').textContent, /503/);
   assert.ok(node('[data-download-failed="hsob"] button').textContent.includes('Retry'));
+  await click('[data-download-failed="hsob"] button:last-child');
+  await selectImport(new NativeFile([], 'empty.zip'));
+  assert.equal(api.getTestSession().downloads.getSnapshot().failed.length, 1);
+  await selectImport(importPackageFile(game));
+  assert.equal(api.getTestSession().downloads.getSnapshot().failed.length, 0);
+  assert.equal(env.document.querySelector('.game-install-dialog .install-resource-error'), null);
+  await click('.game-install-dialog .ui-kit-dialog-close');
+  assert.equal(env.document.querySelector('[data-download-failed="hsob"]'), null);
+  assert.equal(playerOpen(), false);
 });
 
 test('actual BrowserLauncher: importing for an earlier original job preserves the selected visual pack', async () => {

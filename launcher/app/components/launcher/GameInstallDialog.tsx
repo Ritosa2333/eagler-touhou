@@ -142,7 +142,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
       if (signal.aborted) return;
       setPlan(next);
       setLockedFiles(null);setPassword('');
-      if (next.required.every(resource=>resource.ready) && (room || session.completeInstallation(job))) onClose();
+      if (next.required.every(resource=>resource.ready) && (room || session.completeInstallation(job,next))) onClose();
     } catch(error) {if (!signal.aborted && !lifetime?.aborted) {
       if (error instanceof Error && error.name==='RetailArchivePasswordError') {setLockedFiles(files);setError(t(password?'package.archiveWrongPassword':'package.originalPassword'));}
       else {setLockedFiles(null);setError(preparationErrorText(error));}
