@@ -6,6 +6,7 @@
 #include "../game/ReplayEntityState.hpp"
 #include "ApplicationState.hpp"
 #include "TouchState.hpp"
+#include <eagler/input/BrowserFocus.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
 #include <eagler/input/SdlJoystick.hpp>
 
@@ -182,8 +183,7 @@ bool sample_and_tick(float fps = 60.f, unsigned* simulated = nullptr,
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
-            clear_inputs();
-            lost_focus = true;
+            lost_focus = eagler::input::HandleBrowserFocusLoss(clear_inputs);
         } else if (event.type == SDL_EVENT_QUIT) {
             app->quit();
         } else if (event.type == SDL_EVENT_JOYSTICK_ADDED) {
