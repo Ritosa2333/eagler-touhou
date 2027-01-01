@@ -1,12 +1,30 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, resolve } from "node:path";
 import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
 import {
   assertHostedSiteMatchesOperatorProfile,
+  copyOperatorPayload,
+  inventoryOperatorFiles,
   validateOperatorProfile,
 } from "../tools/maintainer/operator-delivery.mjs";
+
+test("Operator templates exclude local drafts and unrelated packages", async ({onTestFinished}) => {
+  const root = await mkdtemp(resolve(tmpdir(), "operator-template-"));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const source = resolve(root, "payload"), output = resolve(root, "candidate");
+  const selected = ["AGENTS.md", "README.md", "services/README.md", "services/configure-deployed-site.mjs",
+    "services/nginx/eagler-touhou-site.conf.example"];
+  for (const name of [...selected, "private.env", "services/nginx/notes.txt", "site/games/th15/package.json"]) {
+    const path = resolve(source, name);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, name);
+  }
+  await copyOperatorPayload(source, output);
+  assert.deepEqual((await inventoryOperatorFiles(output)).map(file => file.path).sort(), selected.sort());
+});
 
 test("operator delivery", async () => {
 const profile = validateOperatorProfile(JSON.parse(await readFile(

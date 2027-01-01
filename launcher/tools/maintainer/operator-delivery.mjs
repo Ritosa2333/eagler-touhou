@@ -1,24 +1,27 @@
 import { createHash } from "node:crypto";
-import { readFile, readdir, writeFile } from "node:fs/promises";
-import { isAbsolute, relative, resolve } from "node:path";
+import { cp, lstat, readFile, readdir, writeFile } from "node:fs/promises";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 
 import { PRODUCT_GAMES } from "../../lib/contracts/product-catalog.mjs";
 import { verifyReleaseManifest } from "../../lib/release-manifest.mjs";
 
 export const OPERATOR_PROFILE_SCHEMA = "eagler-touhou/internal-operator-profile/1";
 export const OPERATOR_MANIFEST_SCHEMA = "eagler-touhou/internal-operator-delivery/1";
-const REQUIRED_OPERATOR_FILES = Object.freeze([
+const OPERATOR_PAYLOAD_FILES = Object.freeze([
   "AGENTS.md",
   "README.md",
+  "services/README.md",
+  "services/configure-deployed-site.mjs",
+  "services/nginx/eagler-touhou-site.conf.example",
+]);
+const REQUIRED_OPERATOR_FILES = Object.freeze([
+  ...OPERATOR_PAYLOAD_FILES,
   "operator-profile.json",
   "verification-report.json",
   "site/site-manifest.json",
   "site/deployment.json",
   "site/release-manifest.json",
   "site/checksums.txt",
-  "services/README.md",
-  "services/configure-deployed-site.mjs",
-  "services/nginx/eagler-touhou-site.conf.example",
   "services/nginx/nginx.final-https.conf.example",
   "services/relay/package.json",
   "services/relay/package-lock.json",
@@ -34,6 +37,17 @@ const REQUIRED_OPERATOR_FILES = Object.freeze([
   "services/verify/verify-public-relay-fallback.mjs",
   "services/verify/verify-public-targeted-relay.mjs",
 ]);
+
+export async function copyOperatorPayload(source, output) {
+  await cp(source, output, { recursive: true, async filter(path) {
+    const name = relative(source, path).split(sep).join("/");
+    const file = OPERATOR_PAYLOAD_FILES.includes(name);
+    if (name && !file && !OPERATOR_PAYLOAD_FILES.some(item => item.startsWith(name + "/"))) return false;
+    const entry = await lstat(path);
+    if (file ? !entry.isFile() : !entry.isDirectory()) throw new Error(`Invalid Operator template entry: ${name}`);
+    return true;
+  } });
+}
 
 export const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 
@@ -185,7 +199,7 @@ export async function verifyOperatorDelivery(root) {
   }
   const siteManifest = JSON.parse(await readFile(resolve(target, "site", "site-manifest.json"), "utf8"));
   assertHostedSiteMatchesOperatorProfile(siteManifest, profile);
-  const siteRelease = await verifyReleaseManifest(resolve(target, "site"));
+  const siteRelease = await verifyReleaseManifest(resolve(target, "site"), { exactFiles: true });
   if (siteRelease.releaseId !== identity.siteReleaseId) throw new Error("Operator Hosted site release identity mismatch");
   const report = JSON.parse(await readFile(resolve(target, "verification-report.json"), "utf8"));
   if (report?.completion?.["BUILD-VERIFIED"] !== "yes" || report.completion?.["STRUCTURE-VERIFIED"] !== "yes") {
