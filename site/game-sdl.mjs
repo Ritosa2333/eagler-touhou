@@ -136,7 +136,8 @@ function syncRuntime(saveReplay=true,incremental=false){
 function practicePointer(message){
   if(!core)return false;
   const type=({down:0,move:1,up:2,cancel:3})[message.type]??3,id=message.id??0;
-  if(roomHud?.active&&core._eagler_room_hud_touch(type,id,message.x/640,message.y/480))return true;
+  // A dropped chat socket can leave the local wait prompt on screen.
+  if(core._eagler_room_hud_touch?.(type,id,message.x/640,message.y/480))return true;
   if(type===0)pendingPracticePointers.delete(id);
   const route=core._th12_host_pointer(type,id,message.x,message.y,Number(message.pointerType==='mouse'));
   if(route===2&&type===0)pendingPracticePointers.set(id,{...message});
