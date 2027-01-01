@@ -18,6 +18,7 @@ add_custom_command(TARGET sibling POST_BUILD
 
 add_executable(sample ../windows-sdl-lifetime-test.cpp)
 target_link_libraries(sample PRIVATE sibling SDL3::SDL3)
+set(EAGLER_NATIVE_RUNTIME_DIRS "$<TARGET_FILE_DIR:wide>")
 eagler_install_native_runtime(sample NO_STANDALONE)
 
 set(package "${CMAKE_CURRENT_BINARY_DIR}/installed")

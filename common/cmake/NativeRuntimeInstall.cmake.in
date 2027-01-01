@@ -119,6 +119,13 @@ endforeach()
 list(APPEND _eagler_dependencies ${_eagler_roots})
 list(REMOVE_DUPLICATES _eagler_dependencies)
 foreach(_eagler_file IN LISTS _eagler_dependencies)
+    # A missing driver may have been resolved from a linked SDK. Check the
+    # final install set before copying any DLLs from another graphics stack.
+    get_filename_component(_eagler_name "${_eagler_file}" NAME)
+    string(TOLOWER "${_eagler_name}" _eagler_name)
+    if(_eagler_name STREQUAL "libgallium_wgl.dll" AND NOT _eagler_file STREQUAL _eagler_gallium)
+        message(FATAL_ERROR "Expected matching driver ${_eagler_gallium}, found ${_eagler_file}")
+    endif()
     _eagler_check_runtime_architecture("${_eagler_file}")
 endforeach()
 file(INSTALL ${_eagler_dependencies} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin" TYPE FILE)
