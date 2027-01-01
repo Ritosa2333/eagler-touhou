@@ -1943,7 +1943,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       send: message => runAbandonSupported && room?.synced === true && send(message),
     }, ports);
     inputWait = binding;
-    return mixed;
+    return mixed || policy()?.launcherInputWait === 'launch';
   }
   async function launch(startSerial?: number, restarting = false) {
     if (!room || !product || roleChange ||

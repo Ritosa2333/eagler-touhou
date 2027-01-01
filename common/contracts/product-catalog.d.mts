@@ -1122,7 +1122,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         support:Readonly<{highRefreshRate:false;sourceRepository:string}>;
         package:Readonly<{dataFileId:"game-data";dataTarget:"/th19.dat";rawDataImport:Readonly<{fileNames:readonly string[]}>;musicSourceDirectories:Readonly<{ogg:"music"}>;musicMounts:Readonly<{ogg:"/music"}>}>;
         replay:Readonly<{prefix:"th19"}>;multiplayerRuntime:"./runtime/th19/multiplayer/th19.html";
-        multiplayer:Readonly<MultiplayerProductConfig>;
+        multiplayer:Readonly<MultiplayerProductConfig & {launcherInputWait:"launch"}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
     th20: Readonly<{
@@ -1253,8 +1253,8 @@ export interface MultiplayerProductConfig {
     pauseMenu?: 'launcher' | 'runtime';
     nativeUdp?: boolean;
     waitOnInputLoss?: boolean;
-    /** The game reports a stall and the launcher owns the team-exit prompt. */
-    launcherInputWait?: boolean;
+    /** The launcher owns the team-exit prompt. "launch" also requires a per-run grant before suspending the timeout. */
+    launcherInputWait?: boolean | "launch";
     nativeProtocols?: Readonly<Record<number, string>>;
     manualRouteConfirmation?: boolean;
     nativeTag?: string;

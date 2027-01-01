@@ -926,6 +926,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         const parent = element.parentNode, next = element.nextSibling;
         if (element.isConnected && parent) {element.remove(); parent.insertBefore(element, next);}
       },
+      deferRoomMenu(run) {
+        const wait = roomSession?.service.getSnapshot().inputWait;
+        return (wait === 'sending' || wait === 'failed') && runtime?.getCurrentRoomRun() === run;
+      },
       onEvent: (message, context) => {const ownsPresentation = (!context.fileOnly || fileRuntimePresentation?.() !== false) &&
         !(message.event === 'first-frame' && runtime?.getSnapshot().roomInputPending);
       if (ownsPresentation) transfer.runtimeEvent(message); if (ownsPresentation && message.event === 'ready') {nativeFailure=null;gameData.finish();}

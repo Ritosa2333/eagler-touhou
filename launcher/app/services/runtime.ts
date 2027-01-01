@@ -279,6 +279,8 @@ export interface RuntimeServiceOptions {
   /** Authenticated source role captured before terminal events reset the snapshot.
    * Callback metadata only; never appended to a Runtime protocol message. */
   onEvent?: (message: RuntimeEventMessage, context: Readonly<{epoch: number; fileOnly: boolean}>) => void;
+  /** A local menu presentation cannot stand in for a pending team-exit receipt. */
+  deferRoomMenu?(run: RuntimeRoomReturnContext): boolean;
   onNetworkChange?: (snapshot: NetworkActivitySnapshot) => void;
   /** Another tab holds the product lock, or this play session started as a copy. */
   temporarySolo?(game: GameId): boolean;
@@ -407,6 +409,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   let roomExitPending: RoomReturnTask | null = null;
   let roomLaunchSerial = 0;
   let roomReturnContext: RuntimeRoomReturnContext | null = null;
+  let presentedRoomMenu: RuntimeRoomReturnContext | null = null;
   let codeUpdate: {epoch:number; check:NonNullable<Awaited<ReturnType<typeof prepareRuntimeLaunch>>['checkForUpdate']>} | null = null;
   const updateNotices = new Set<string>();
   let oggExtensionTail: Promise<void> = Promise.resolve();
@@ -602,7 +605,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     finishProgramTransfers(); sessions.clear(); generations.clear(); releaseLease();
     rejectPending(new RuntimeSessionSupersededError());
     audioMix.retire();
-    runtimeDocument = null; preparedPlan = null; roomMenuConfigure = null; roomReturnPending = roomExitPending = null; roomReturnContext = null; roomLaunchSerial = 0; launchRequested = false;codeUpdate = null;
+    runtimeDocument = null; preparedPlan = null; roomMenuConfigure = null; roomReturnPending = roomExitPending = null; roomReturnContext = presentedRoomMenu = null; roomLaunchSerial = 0; launchRequested = false;codeUpdate = null;
     if (!hasTerminalSaveLoss) preflightEpoch = null;
     if (!hasTerminalSaveLoss) terminalLossEpoch = null;
     snapshot = initialSnapshot(); update({ phase, error, exit, saveError,
@@ -852,6 +855,13 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       }
     }
     else if (message.event === 'room-menu' && snapshot.roomReturnSupported && message.launchSerial === roomLaunchSerial) {
+      // The peer can close the data channel before our own acknowledgement.
+      // Keep the run alive for retries, remembering that this engine has saved
+      // and presented already. A later launch must still return on its own.
+      if (roomReturnContext && options.deferRoomMenu?.(roomReturnContext)) {
+        presentedRoomMenu = roomReturnContext;
+        return;
+      }
       void completeRoomReturn(token).then(() => {
         assertCurrent(token);
         if (message.launchSerial !== roomLaunchSerial) return;
@@ -1520,7 +1530,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const promise = restoreRoomMenu(token).then(() => {
       assertCurrent(token);
       if (!returned || roomReturnContext !== returned || returned.launchSerial !== roomLaunchSerial) return;
-      roomReturnContext = null;
+      roomReturnContext = presentedRoomMenu = null;
       for (const listener of roomReturnListeners) listener(returned);
     }), pending = {epoch: token.id, serial: roomLaunchSerial, promise};
     roomReturnPending = pending;
@@ -1575,6 +1585,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       assertCurrent(token);
       if (serial !== roomLaunchSerial) throw new RuntimeSessionSupersededError();
     };
+    if (run && presentedRoomMenu === run) return completeRoomReturn(token);
     await sync();
     assertLaunch();
     if (!launchRequested) return completeRoomReturn(token);
@@ -1610,6 +1621,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (tagged) roomLaunchSerial++;
     const serial = roomLaunchSerial;
     if (networked && isCompetition(plan.game)) bindReplayOwner(token, roomOptions?.netplayUrl);
+    presentedRoomMenu = null;
     roomReturnContext = tagged && networked && roomOptions?.netplayUrl
       ? Object.freeze({epoch: token.id, launchSerial: serial, netplayUrl: roomOptions.netplayUrl,
         player: Number(roomOptions.netplayPlayer), spectator: roomOptions.netplaySpectator === true}) : null;

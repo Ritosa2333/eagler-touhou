@@ -69,7 +69,9 @@ node scripts/verify-runtime-release.mjs /path/to/unpacked-runtime-release
 
 #### 等待隐藏的参战页
 
-th06、th07、th128 由启动器显示等待提示。th01 至 th03 的原生混合房使用同一提示。房间声明支持 `runAbandon` 后，启动器给混合房玩家的 `launch` 附上 `netplayWaitOnInputLoss: true`。这些程序能预览菜单，退出时仍需保存并关闭原文档。只有声明 `ready.roomReturn` 的程序才接收 `return-room`。
+th06、th07、th128、th19 和 th01 至 th03 的原生混合房由启动器显示等待提示。房间声明支持 `runAbandon` 后，启动器给 th19 和混合房玩家的 `launch` 附上 `netplayWaitOnInputLoss: true`。混合房程序能预览菜单，退出时仍需保存并关闭原文档。只有声明 `ready.roomReturn` 的程序才接收 `return-room`。
+
+th19 只在开战后等待。锁步缺少当前输入，或回滚已不能预测下一步，持续 15 秒才显示提示。心跳和更晚的输入都不能补齐缺帧。选角、旁观和旧房间沿用原超时规则。已确认退出的玩家如果先收到本局的 `room-menu`，启动器保留原局并继续等回执。收到匹配回执后直接复用已显示的菜单，只报告一次回房。
 
 等待期间，从提示条或设置菜单退出都要先说明对全队的影响，默认继续等待。输入恢复时收起尚未确认的对话框。明确确认后，[请求和回执](relay-protocol.md)使用房间实例和房间局号，后者可能与 `launchSerial` 不同。通知丢失时重试同一请求，不能因超时就判定已退出。观众断线期间若所有玩家已回房，核对重连名单中同一房间、同一局的 `abandonedBy`。
 
