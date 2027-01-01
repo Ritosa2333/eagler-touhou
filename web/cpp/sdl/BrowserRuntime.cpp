@@ -1,3 +1,4 @@
+#include <eagler/presentation/FrameDeadline.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
 #include <eagler/input/LauncherKeyboard.hpp>
@@ -252,7 +253,9 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
  using namespace th17::sdl;if(running||!app||!app->initialized)return;running=true;suspended=false;previous_frame=-1;cadence.reset();clear_inputs();window_start=0;window_ticks=0;reset_presentation_clock();app->audio_device.suspend(false);
 #ifdef __EMSCRIPTEN__
  emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
-  if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;const double begin=runtime_milliseconds(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+  if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;
+  const double begin=runtime_milliseconds();
+  const double delta=eagler::presentation::SampleDisplayElapsed(time,previous_frame)/1000.;
   if(suspended){cadence.reset();return EM_TRUE;}if(presentation_start<0)presentation_start=time;const double period=app->practice.enabled&&app->scene()?app->practice.speed.interval(app->progress.practice_record,practice_fast,practice_slow,practice_debug):touhou::sdl::FrameCadence::interval;
   if(period!=previous_period){cadence.reset();previous_period=period;}
   if(app->display)app->display->presentation_fps=presentation_fps;
