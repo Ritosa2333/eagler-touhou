@@ -39,6 +39,34 @@ test('direct touch packs each move once, accepts two-finger focus and releases o
   assert.equal(packTouch(0,h.touch.motion()),0);
 });
 
+test('cancelling a focus finger or panel leaves the movement finger active',()=>{
+  const h=harness('touch-unlimited');
+  h.scene(x=>x>400?2:1);
+  h.point('down',1);h.point('move',1,110);h.point('down',2);
+  assert.equal(h.touch.sample(),64);
+  h.touch.cancel(2);
+  assert.equal(h.touch.sample(),0);
+  assert.equal(h.touch.motion().x,240);
+  h.point('down',3,500);h.touch.cancel(2);
+  assert.deepEqual(h.panel.map(p=>p.type),['down']);
+  h.point('move',1,130);h.touch.cancel(3);
+  assert.deepEqual(h.panel.map(p=>p.type),['down','cancel']);
+  assert.equal(h.touch.motion().x,480);
+  h.touch.cancel(1);
+  assert.equal(h.touch.motion().active,false);
+});
+
+test('an interrupted two-finger menu tap neither confirms nor backs out',()=>{
+  for(const id of [1,2]){
+    const h=harness();
+    h.point('down',1);h.point('down',2);
+    h.touch.cancel(id);h.point('up',3-id);
+    assert.equal(h.touch.sample(),0);
+    h.point('down',3);h.point('up',3);
+    assert.equal(h.touch.sample(),32);
+  }
+});
+
 test('a selection swipe advances once even when moves span separate frames',()=>{
   const h=harness();
   h.point('down',1);h.point('move',1,100,240);

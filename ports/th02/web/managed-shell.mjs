@@ -36,7 +36,7 @@ function live(message){
   switch(message.command){
     case 'keyboard':if(typeof message.code!=='string'||typeof message.down!=='boolean')throw Error('键盘输入无效');input.key(message);break;
     case 'keyboard-clear':input.clearKeyboard();break;
-    case 'touch-cancel':input.cancelTouch();break;
+    case 'touch-cancel':input.cancelTouch(message.id);break;
     case 'touch-controls':{
       api?.unlock?.();input.touch(message);
       // The shared touch button toggles visibility. Native th02 owns its
