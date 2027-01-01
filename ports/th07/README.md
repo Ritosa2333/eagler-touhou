@@ -4,6 +4,8 @@
 
 **适配明细：** [本游戏适配表](./ADAPTATION.md) · [全项目适配总览与分类](../../docs/adaptation/README.md)
 
+移植代码（2026-2027 年，Eagler Touhou 贡献者）沿用[上游](https://github.com/some100/th07/blob/main/LICENSE)的 [CC0-1.0](LICENSE) 公有领域贡献声明。原作程序、素材和第三方代码各自适用原有条款。
+
 ## 构建
 
 CMake Web CI 预设：`web-ci-normal` 或 `web-ci-netplay`。

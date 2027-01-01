@@ -4,6 +4,8 @@ th09 支持网页运行与双人联机对战，普通版和多人版共用同一
 
 **适配明细：** [本游戏适配表](./ADAPTATION.md) | [全项目适配总览与分类](../../docs/adaptation/README.md)
 
+移植代码 © 2026-2027 Eagler Touhou 贡献者，采用 [GPL-3.0-or-later](LICENSE)。原作资源和第三方组件的许可范围见[第三方声明](web/THIRD-PARTY-NOTICES.txt)。
+
 ## 联机蓄力
 
 回滚对局默认启用本地优先蓄力。双方同步已接受的本机蓄力进度，回滚重算、旁观和录像播放复用同一份记录。

@@ -7,4 +7,6 @@
 - [多人版来源与继承关系](../../docs/migration/th17mp-eagler-20261106.json)
 - [原交付验证范围](../../archive/th17-development-20261030/README.md)
 
-游戏、原版素材和字体归 Team Shanghai Alice / ZUN 及各自权利人；启动器许可与第三方归属见 [许可](LICENSE-launcher.txt) 和 [说明](THIRD-PARTY-NOTICES.txt)。普通版位于 [ports/th17](../th17/README.md)，两侧通过[目录历史与三方同步](../../docs/adaptation/port-sync.md)接收通用修复。
+移植代码 © 2026-2027 Eagler Touhou 贡献者，采用 [GPL-3.0-or-later](LICENSE)。原作程序和素材归 Team Shanghai Alice / ZUN，字体归各自权利人。另见[启动器许可](LICENSE-launcher.txt)和[第三方声明](THIRD-PARTY-NOTICES.txt)。
+
+普通版位于 [ports/th17](../th17/README.md)，两侧通过[目录历史与三方同步](../../docs/adaptation/port-sync.md)接收通用修复。

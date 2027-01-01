@@ -53,7 +53,7 @@ Eagler Touhou 是一个**重建**（主要是行为还原）、**移植**、**�
 | 组件 | 许可证或声明 |
 | --- | --- |
 | 启动器 | [GPL-3.0-or-later](launcher/LICENSE) |
-| 各作移植源码 | 以[对应作品目录](ports/)的许可声明为准。 |
+| 各作移植源码 | [按作品查看普通版和多人版许可](ports/README.md)。th03 和 th143 暂未指定。 |
 | 共享 C++ 运行库 | [MIT](common/LICENSE) |
 | 共享协议与契约 | [GPL-3.0-or-later](common/contracts/LICENSE) |
 | 后端服务 | [Relay](services/relay/LICENSE)、[资源路由](services/resource-router/package.json)、[遥测](services/telemetry/LICENSE)、[TURN 配置工具](services/turn/LICENSE) |

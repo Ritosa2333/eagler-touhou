@@ -130,4 +130,4 @@ Touhou Project and the original *Lotus Land Story* belong to ZUN. This project i
 
 Thanks to the authors and contributors of ReC98 and eagler-touhou. The practice interface draws on [thprac](https://github.com/touhouworldcup/thprac). The port uses [ymfm](https://github.com/aaronsgiles/ymfm) for sound synthesis, [Dear ImGui](https://github.com/ocornut/imgui) for the practice menu and [SDL3](https://github.com/libsdl-org/SDL) on Windows.
 
-See [LICENSE](LICENSE) for the project license, [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for third-party credits and terms, and the [license for the shared eagler-touhou headers](third_party/eagler-common/LICENSE).
+Port code © 2026-2027 Eagler Touhou contributors, licensed under [GPLv3](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.txt) and the [license for the shared eagler-touhou headers](third_party/eagler-common/LICENSE).

@@ -9,6 +9,8 @@ Hidden Star in Four Seasons v1.00a 的网页移植：C++17 / SDL3 / GLES 3.0 / E
 - 路线图与里程碑：[docs/plans/roadmap.md](docs/plans/roadmap.md)
 - 代理约束：[AGENTS.md](AGENTS.md)
 
+移植代码 © 2026-2027 Eagler Touhou 贡献者，采用 [GPL-3.0-or-later](LICENSE)。原作程序、素材和第三方代码各自适用原有条款。
+
 ## 目录
 
 | 路径 | 内容 |

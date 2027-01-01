@@ -30,6 +30,8 @@ node ports/th01/tests/launcher-room-browser.mjs
 
 本地验收覆盖主 Launcher 单人安装与呈现、双人建房与加入、座位、预载、游戏检查、准备开局、键盘按下与释放、协议结束后同房再开，以及离开房间。真实 WASM 三人 Relay 对局已推进超过 480 个确认帧。游戏原生暂停菜单退出、移动设备与远程网络另作验收。
 
+移植代码 © 2026-2027 Eagler Touhou 贡献者，采用 [GPL-3.0-or-later](LICENSE)。原作资源、ReC98 代码和第三方组件各自适用原有条款。
+
 封面采用 THBWiki 原版外包装扫描，来源链接与 SHA-256 保存在 `artwork/cover-source.json`。原生逻辑来源包括 ReC98 `debloated` 提交 `28d59d31331e27fcbe61d1b65bd8c0cd618757d8`；构建产物 `NOTICE.html` 保留这一来源和图标许可。
 
 构建器默认使用当前 `ports/th01/web` 的代码；通过 `--assets=<原运行时 web 目录>` 提供游戏资源和预编译核心。`PC98_ASSETS_DIR` 可覆盖开发脚本默认的资源路径。源码基线与资源清单见 [source-import.json](source-import.json)，每次构建的实际输入哈希写入 `content/source.json`。

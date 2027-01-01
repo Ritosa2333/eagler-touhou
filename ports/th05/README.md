@@ -22,6 +22,6 @@ node scripts/prepare-desktop.mjs artifacts/content/th05.data artifacts/native
 
 也可按[原版文件清单](portable/Game.cpp)直接放入数据、音乐驱动和练习贴图，并提供 se/s01.wav 至 s15.wav。运行时从程序所在目录读取，存档写入 save/。Alt+Enter 切换全屏，F12 打开练习器，退格键切换工具面板。平滑与减闪在 Option 的显示页切换。原生版直接播放 PMD 和 WAV，音频实现来自 TH04 移植版，见 [第三方声明](desktop/NOTICE.txt)。
 
-源码来源为 [Goan114/uth05win-vibe](https://github.com/Goan114/uth05win-vibe)，音频与资源分离方案参考 [PR #143](https://github.com/Ritosa2333/eagler-touhou/pull/143)。GPL-3.0，详见 [LICENSE](LICENSE)。原版资源由使用者提供，制备结果与下载缓存写入被忽略的 `artifacts/`。
+源码来源为 [Goan114/uth05win-vibe](https://github.com/Goan114/uth05win-vibe)，音频与资源分离方案参考 [PR #143](https://github.com/Ritosa2333/eagler-touhou/pull/143)。移植代码 © 2026-2027 Eagler Touhou 贡献者，采用 [GPLv3](LICENSE)。原版资源由使用者提供，制备结果与下载缓存写入被忽略的 `artifacts/`。
 
 [原生多人版](../th05-mp/README.md)在 `ports/th05-mp` 独立开发，普通版修复沿目录历史同步。

@@ -13,3 +13,5 @@ node launcher/scripts/assemble-th14-runtime.mjs --template=/path/to/th14-templat
 ```
 
 多人核心需要已激活的 Emscripten SDK。运行包模板、原版数据格式及浏览器验证命令见[适配指南](../../docs/adaptation/th14.md)。
+
+移植代码 © 2026-2027 Eagler Touhou 贡献者，采用 [GPL-3.0-or-later](LICENSE)。原作程序、素材和第三方代码各自适用原有条款。

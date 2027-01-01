@@ -109,5 +109,5 @@ redistribute it freely, subject to the zlib License terms.
 ================================================================================
 6. eagler-touhou (browser input and practice UI headers)
    Source: https://github.com/Ritosa2333/eagler-touhou
-   Copyright (c) 2026 YomotsuHisami
+   Copyright (c) 2026-2027 Ritosa2333
    License: MIT, reproduced in third_party/eagler-common/LICENSE

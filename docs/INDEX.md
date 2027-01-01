@@ -1,6 +1,6 @@
 # 文档总表
 
-共 917 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 937 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -61,6 +61,7 @@
 | 作品入口 | [ports/th13-mp/README.md](../ports/th13-mp/README.md) | 东方神灵庙（th13）多人版移植（th13-mp） |
 | 作品入口 | [ports/th13/README.md](../ports/th13/README.md) | 东方神灵庙（th13）移植 |
 | 作品入口 | [ports/th14-mp/README.md](../ports/th14-mp/README.md) | TH14 多人版 |
+| 作品入口 | [ports/th14/README.md](../ports/th14/README.md) | th14 东方辉针城 |
 | 作品入口 | [ports/th143/README.md](../ports/th143/README.md) | 弾幕アマノジャク（TH143） |
 | 作品入口 | [ports/th15-mp/README.md](../ports/th15-mp/README.md) | 東方紺珠伝 TH15 多人版 |
 | 作品入口 | [ports/th15/README.md](../ports/th15/README.md) | 東方紺珠伝 TH15 |
@@ -768,7 +769,9 @@
 | 许可证与声明 | [launcher/public/vendor/react-easy-crop.LICENSE](../launcher/public/vendor/react-easy-crop.LICENSE) | react easy crop |
 | 许可证与声明 | [launcher/public/vendor/uzip.LICENSE](../launcher/public/vendor/uzip.LICENSE) | uzip |
 | 许可证与声明 | [launcher/public/vendor/webaudio-tinysynth.LICENSE](../launcher/public/vendor/webaudio-tinysynth.LICENSE) | webaudio tinysynth |
+| 许可证与声明 | [ports/th01/LICENSE](../ports/th01/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th01/web/room-ui-assets/LICENSE.txt](../ports/th01/web/room-ui-assets/LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th02/LICENSE](../ports/th02/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th02/native-solo/LICENSE](../ports/th02/native-solo/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th02/native-solo/LICENSE-MIT-ORIGINAL](../ports/th02/native-solo/LICENSE-MIT-ORIGINAL) | LICENSE MIT ORIGINAL |
 | 许可证与声明 | [ports/th02/native-solo/NOTICE](../ports/th02/native-solo/NOTICE) | NOTICE |
@@ -798,6 +801,7 @@
 | 许可证与声明 | [ports/th075/THIRD-PARTY-NOTICES.txt](../ports/th075/THIRD-PARTY-NOTICES.txt) | Original game and assets: Twilight Frontier / Team Shanghai Alice. |
 | 许可证与声明 | [ports/th075/portable/LICENSE.eagler-common](../ports/th075/portable/LICENSE.eagler-common) | LICENSE |
 | 许可证与声明 | [ports/th075/portable/sdl/third_party/miniaudio.LICENSE](../ports/th075/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th08-mp/LICENSE](../ports/th08-mp/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th08-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th08-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th08-mp/web/assets/native/vendor/SpessaSynth.LICENSE](../ports/th08-mp/web/assets/native/vendor/SpessaSynth.LICENSE) | SpessaSynth |
 | 许可证与声明 | [ports/th08-mp/web/assets/native/vendor/stb-vorbis.LICENSE](../ports/th08-mp/web/assets/native/vendor/stb-vorbis.LICENSE) | stb vorbis |
@@ -806,6 +810,7 @@
 | 许可证与声明 | [ports/th08-mp/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th08-mp/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th08-mp/web/reference/eagler-th07/LICENSE](../ports/th08-mp/web/reference/eagler-th07/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th08-mp/web/tools/Node.LICENSE](../ports/th08-mp/web/tools/Node.LICENSE) | Node |
+| 许可证与声明 | [ports/th08/LICENSE](../ports/th08/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th08/portable/sdl/third_party/miniaudio.LICENSE](../ports/th08/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th08/web/assets/native/vendor/SpessaSynth.LICENSE](../ports/th08/web/assets/native/vendor/SpessaSynth.LICENSE) | SpessaSynth |
 | 许可证与声明 | [ports/th08/web/assets/native/vendor/stb-vorbis.LICENSE](../ports/th08/web/assets/native/vendor/stb-vorbis.LICENSE) | stb vorbis |
@@ -814,6 +819,7 @@
 | 许可证与声明 | [ports/th08/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th08/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th08/web/reference/eagler-th07/LICENSE](../ports/th08/web/reference/eagler-th07/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th08/web/tools/Node.LICENSE](../ports/th08/web/tools/Node.LICENSE) | Node |
+| 许可证与声明 | [ports/th09/LICENSE](../ports/th09/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th09/portable/sdl/third_party/miniaudio.LICENSE](../ports/th09/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th09/web/THIRD-PARTY-NOTICES.txt](../ports/th09/web/THIRD-PARTY-NOTICES.txt) | TH09 C++ / SDL3 browser reconstruction |
 | 许可证与声明 | [ports/th09/web/cpp/licenses/th08-reference-MIT.txt](../ports/th09/web/cpp/licenses/th08-reference-MIT.txt) | MIT License |
@@ -829,22 +835,26 @@
 | 许可证与声明 | [ports/th09/web/licenses/ws.txt](../ports/th09/web/licenses/ws.txt) | ws |
 | 许可证与声明 | [ports/th09/web/reference/upstream/thprac/LICENCE](../ports/th09/web/reference/upstream/thprac/LICENCE) | LICENCE |
 | 许可证与声明 | [ports/th09/web/reference/upstream/thtk/COPYING](../ports/th09/web/reference/upstream/thtk/COPYING) | COPYING |
+| 许可证与声明 | [ports/th10-mp/LICENSE](../ports/th10-mp/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th10-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th10-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th10-mp/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th10-mp/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
 | 许可证与声明 | [ports/th10-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th10-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th10-mp/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th10-mp/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th10-mp/web/reference/eagler-th07/LICENSE](../ports/th10-mp/web/reference/eagler-th07/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th10-mp/web/tools/Node.LICENSE](../ports/th10-mp/web/tools/Node.LICENSE) | Node |
+| 许可证与声明 | [ports/th10/LICENSE](../ports/th10/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th10/portable/sdl/third_party/miniaudio.LICENSE](../ports/th10/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th10/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th10/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
 | 许可证与声明 | [ports/th10/web/cpp/game/THPRAC-LICENSE.txt](../ports/th10/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th10/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th10/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th10/web/reference/eagler-th07/LICENSE](../ports/th10/web/reference/eagler-th07/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th10/web/tools/Node.LICENSE](../ports/th10/web/tools/Node.LICENSE) | Node |
+| 许可证与声明 | [ports/th11-mp/LICENSE](../ports/th11-mp/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th11-mp/LICENSE-launcher.txt](../ports/th11-mp/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
 | 许可证与声明 | [ports/th11-mp/THIRD-PARTY-NOTICES.txt](../ports/th11-mp/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
 | 许可证与声明 | [ports/th11-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th11-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th11-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th11-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th11/LICENSE](../ports/th11/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th11/LICENSE-launcher.txt](../ports/th11/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
 | 许可证与声明 | [ports/th11/THIRD-PARTY-NOTICES.txt](../ports/th11/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
 | 许可证与声明 | [ports/th11/portable/sdl/third_party/miniaudio.LICENSE](../ports/th11/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
@@ -865,6 +875,8 @@
 | 许可证与声明 | [ports/th12/portable/sdl/third_party/stb_image.LICENSE](../ports/th12/portable/sdl/third_party/stb_image.LICENSE) | stb_image |
 | 许可证与声明 | [ports/th12/src/practice/THPRAC-LICENSE.txt](../ports/th12/src/practice/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th12/third_party/stb_vorbis/LICENSE](../ports/th12/third_party/stb_vorbis/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th128-mp/LICENSE](../ports/th128-mp/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th128/LICENSE](../ports/th128/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th128/NOTICE.md](../ports/th128/NOTICE.md) | 来源、许可与分发范围 |
 | 许可证与声明 | [ports/th128/docs/research/replay-license.txt](../ports/th128/docs/research/replay-license.txt) | MIT License |
 | 许可证与声明 | [ports/th128/licenses/EAGLER-TOUCH-NOTICE.md](../ports/th128/licenses/EAGLER-TOUCH-NOTICE.md) | Eagler Touhou touch source attribution |
@@ -882,7 +894,9 @@
 | 许可证与声明 | [ports/th13/NOTICE.md](../ports/th13/NOTICE.md) | Source and asset notices |
 | 许可证与声明 | [ports/th13/portable/sdl/third_party/miniaudio.LICENSE](../ports/th13/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th13/web/cpp/game/THPRAC-LICENSE.txt](../ports/th13/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th14-mp/LICENSE](../ports/th14-mp/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th14-mp/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE](../ports/th14-mp/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th14/LICENSE](../ports/th14/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th14/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE](../ports/th14/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th143/web/licenses/freetype-FTL.txt](../ports/th143/web/licenses/freetype-FTL.txt) | The FreeType Project LICENSE |
 | 许可证与声明 | [ports/th143/web/licenses/imgui-MIT.txt](../ports/th143/web/licenses/imgui-MIT.txt) | The MIT License (MIT) |
@@ -895,17 +909,23 @@
 | 许可证与声明 | [ports/th15/portable/browser/LICENSE.eagler-common](../ports/th15/portable/browser/LICENSE.eagler-common) | LICENSE |
 | 许可证与声明 | [ports/th15/portable/sdl/third_party/miniaudio.LICENSE](../ports/th15/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th15/web/cpp/game/THPRAC-LICENSE.txt](../ports/th15/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th16-mp/LICENSE](../ports/th16-mp/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th16-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th16-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th16-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th16-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th16/LICENSE](../ports/th16/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th16/portable/sdl/third_party/miniaudio.LICENSE](../ports/th16/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th16/web/cpp/game/THPRAC-LICENSE.txt](../ports/th16/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th17-mp/LICENSE](../ports/th17-mp/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th17-mp/LICENSE-launcher.txt](../ports/th17-mp/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
 | 许可证与声明 | [ports/th17-mp/THIRD-PARTY-NOTICES.txt](../ports/th17-mp/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
 | 许可证与声明 | [ports/th17-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th17-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th17/LICENSE](../ports/th17/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th17/LICENSE-launcher.txt](../ports/th17/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
 | 许可证与声明 | [ports/th17/THIRD-PARTY-NOTICES.txt](../ports/th17/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
 | 许可证与声明 | [ports/th17/portable/sdl/third_party/miniaudio.LICENSE](../ports/th17/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th19/LICENSE](../ports/th19/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th19/portable/sdl/third_party/miniaudio.LICENSE](../ports/th19/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th20/LICENSE](../ports/th20/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th20/portable/sdl/third_party/miniaudio.LICENSE](../ports/th20/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/thsss/LICENSE](../ports/thsss/LICENSE) | LICENSE |
 | 许可证与声明 | [services/relay/LICENSE](../services/relay/LICENSE) | LICENSE |

@@ -2,7 +2,7 @@
 
 This repository contains the C++ / SDL3 / Emscripten implementation of the th13 port maintained by AgentMystia. The initial publication imports the current development source tree, not the private analysis workspace or its generated outputs.
 
-The portable SDL renderer, build infrastructure conventions, and shared integration interfaces originate from the MIT-licensed eagler-touhou project and its contributors, including YomotsuHisami. Preserve the copyright and license notices when redistributing these sources.
+The portable SDL renderer, build infrastructure conventions, and shared integration interfaces originate from the MIT-licensed components of eagler-touhou, with contributions from Ritosa2333. Preserve the copyright and license notices when redistributing these sources.
 
 Third-party source retains its own license:
 

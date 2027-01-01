@@ -4,6 +4,7 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
+!/LICENSE
 !/README-NETPLAY.md
 !/web/
 !/server.py

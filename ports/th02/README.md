@@ -21,7 +21,9 @@ Eagler DATA 内置简、繁中文剧情，单人、合作和观战在进入游�
 
 ## 源码许可与部署审核
 
-SoEW Native 自有代码按 [GPL-3.0-only](native-solo/LICENSE) 分发，保留上游 [MIT 版权声明](native-solo/LICENSE-MIT-ORIGINAL)。Runtime 随包发布许可证和 [NOTICE](native-solo/NOTICE)。NOTICE 登记编入 WASM 的 th98port 版本和组件；公开部署需要有对应的分发授权，以及与二进制匹配的源码。游戏 DATA、字体和独立音源的权利与代码许可证分开核对。
+移植代码 © 2026-2027 Eagler Touhou 贡献者，采用 [GPL-3.0-only](LICENSE)。
+
+[SoEW Native](native-solo/LICENSE) 同样采用 GPL-3.0-only，保留上游 [MIT 版权声明](native-solo/LICENSE-MIT-ORIGINAL)。Runtime 随包发布许可证和 [NOTICE](native-solo/NOTICE)。NOTICE 登记编入 WASM 的 th98port 版本和组件；公开部署需要有对应的分发授权，以及与二进制匹配的源码。游戏 DATA、字体和独立音源的权利与代码许可证分开核对。
 
 ## 触控与网页设置
 

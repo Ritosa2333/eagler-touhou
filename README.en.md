@@ -53,7 +53,7 @@ When adding a title, fixing a bug, or adding a feature, see the [development and
 | Component | License or notice |
 | --- | --- |
 | Launcher | [GPL-3.0-or-later](launcher/LICENSE) |
-| Game ports | See the license notice in each [game directory](ports/). |
+| Game ports | See [licenses by game and mode](ports/README.md). No project license is specified for th03 or th143. |
 | Shared C++ library | [MIT](common/LICENSE) |
 | Shared protocols and contracts | [GPL-3.0-or-later](common/contracts/LICENSE) |
 | Backend services | [Relay](services/relay/LICENSE), [resource router](services/resource-router/package.json), [telemetry](services/telemetry/LICENSE), [TURN configuration tool](services/turn/LICENSE) |

@@ -10,4 +10,4 @@
 
 [多人规则与接口](docs/MULTIPLAYER.md) · [构建与开发](docs/DEVELOPMENT.md) · [适配表](ADAPTATION.md) · [单人源码](../th05/README.md) · [上游说明](README-UPSTREAM.md)
 
-源码继承 [Goan114/uth05win-vibe](https://github.com/Goan114/uth05win-vibe)，多人规则参考 [PR #143](https://github.com/Ritosa2333/eagler-touhou/pull/143)。GPL-3.0，详见 [LICENSE](LICENSE)。原版资源由使用者提供，构建与验证产物写入 `artifacts/`。
+源码继承 [Goan114/uth05win-vibe](https://github.com/Goan114/uth05win-vibe)，多人规则参考 [PR #143](https://github.com/Ritosa2333/eagler-touhou/pull/143)。移植代码 © 2026-2027 Eagler Touhou 贡献者，采用 [GPLv3](LICENSE)。原版资源由使用者提供，构建与验证产物写入 `artifacts/`。

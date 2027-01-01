@@ -6,6 +6,8 @@ TH19 的 C++ / SDL3 / WebAssembly 实现，提供独立浏览器入口与 Eagler
 
 [开发与构建](docs/DEVELOPMENT.md) | [旁观与扩展录像](docs/REPLAY.md) | [适配检查](ADAPTATION.md)
 
+移植代码 © 2026-2027 Eagler Touhou 贡献者，采用 [GPL-3.0-or-later](LICENSE)。原作程序、素材和第三方代码各自适用原有条款。
+
 ## 运行
 
 普通版和双人对战版均使用原版 **1.10c** 游戏数据。
