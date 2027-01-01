@@ -2,7 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { validateCompletionReport } from "./completion-report.mjs";
-import { verifyReleaseManifest } from "./release-manifest.mjs";
+import { verifyReleaseManifest, verifyReleaseManifestDeclaration } from "./release-manifest.mjs";
 import { verifyRuntimeRelease } from "./runtime-release.mjs";
 import { RESOURCE_MODE_EXTERNAL } from "./contracts/resource-mode.mjs";
 import { validateReleaseCatalog } from "./contracts/release-catalog.mjs";
@@ -15,6 +15,21 @@ async function requireDirectory(path, label) {
 
 async function requireFile(path, label) {
   if (!(await stat(path)).isFile()) throw new Error(`release bundle file missing: ${label}`);
+}
+
+// The outer manifest already verified the bytes. Check them against the site
+// that was sealed before the final release inventory, without hashing it twice.
+async function verifySiteFiles(root, directory, inventory) {
+  const site = await verifyReleaseManifestDeclaration(resolve(root, directory));
+  const files = new Map(inventory.filter(file => file.path.startsWith(directory + "/")).map(file => [file.path, file]));
+  for (const name of ["deployment.json", "release-manifest.json", "checksums.txt"]) files.delete(directory + "/" + name);
+  for (const file of site.files) {
+    const path = directory + "/" + file.path;
+    const actual = files.get(path);
+    if (!actual || actual.bytes !== file.bytes || actual.sha256 !== file.sha256) throw new Error("Site file mismatch: " + path);
+    files.delete(path);
+  }
+  if (files.size) throw new Error("Unexpected site file: " + files.keys().next().value);
 }
 
 export async function verifyReleaseBundle(root) {
@@ -49,6 +64,7 @@ export async function verifyReleaseBundle(root) {
     await requireFile(resolve(externalRoot, entry.descriptor), `${game} external Package Descriptor`);
   }
   for (const directory of ["hosted-site", "external-site", "import-site"]) {
+    await verifySiteFiles(target, directory, manifest.files);
     const site = validateSiteManifest(JSON.parse(await readFile(resolve(target, directory, "site-manifest.json"), "utf8")));
     if (JSON.stringify(Object.keys(site.games)) !== JSON.stringify(games)) {
       throw new Error(`${directory}: Site Manifest does not cover the formal release`);

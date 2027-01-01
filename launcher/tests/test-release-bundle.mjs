@@ -70,10 +70,9 @@ await writeFile(join(root, "external-site", "release-catalog.json"), JSON.string
   resourceMode: "external",
   games: packages,
 }));
-await writeFile(join(root, "external-site", "deployment.json"), JSON.stringify({
-  resourceMode: "external",
-  files: FORMAL_PACKAGE_GAMES.map(game => ({ path: `${game}.package.json` })),
-}));
+for (const mode of ["hosted", "external", "import"]) {
+  await seal(join(root, mode + "-site"), {resourceMode: mode});
+}
 const completion = Object.fromEntries(COMPLETION_FIELDS.map(field => [field, "pending"]));
 completion.IMPLEMENTED = "yes";
 completion["BUILD-VERIFIED"] = "yes";
@@ -81,25 +80,32 @@ completion["STRUCTURE-VERIFIED"] = "yes";
 completion.RELEASED = "no";
 await writeFile(join(root, "verification-report.json"), JSON.stringify({ schema: COMPLETION_REPORT_SCHEMA, steps: [], completion }));
 await writeFile(join(root, "input-manifest.json"), "{}\n");
-async function inventory(directory, files = []) {
+async function inventory(directory, base = directory, files = []) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (directory === base && ["deployment.json", "release-manifest.json", "checksums.txt"].includes(entry.name)) continue;
     const path = join(directory, entry.name);
-    if (entry.isDirectory()) await inventory(path, files);
+    if (entry.isDirectory()) await inventory(path, base, files);
     else {
       const bytes = await readFile(path);
-      files.push({ path: relative(root, path).replaceAll("\\", "/"), bytes: bytes.length,
+      files.push({ path: relative(base, path).replaceAll("\\", "/"), bytes: bytes.length,
         sha256: createHash("sha256").update(bytes).digest("hex") });
     }
   }
   return files;
 }
-await writeFile(join(root, "deployment.json"), JSON.stringify({ format: "eagler-touhou-release-bundle/2", games, files: await inventory(root) }));
-await writeReleaseManifest(root, {
-  profile: "test",
-  sources: { fixture: { revision: "test", sha256: "a".repeat(64) } },
-  parameters: { games },
-});
-const result = await verifyReleaseBundle(root);
+async function seal(directory, deployment, parameters) {
+  await writeFile(join(directory, "deployment.json"), JSON.stringify({...deployment, files: await inventory(directory)}));
+  await writeReleaseManifest(directory, {
+    profile: "test",
+    sources: { fixture: { revision: "test", sha256: "a".repeat(64) } },
+    parameters,
+  });
+}
+async function packAndVerify() {
+  await seal(root, {format: "eagler-touhou-release-bundle/2", games}, {games});
+  return verifyReleaseBundle(root);
+}
+const result = await packAndVerify();
 assert.match(result.releaseId, /^sha256-[a-f0-9]{64}$/);
 assert.deepEqual(result.games, games);
 assert.equal(result.completion.RELEASED, "no");
@@ -108,6 +114,20 @@ await writeFile(extra, "unlisted import-only archive");
 await assert.rejects(verifyReleaseBundle(root), /Unexpected release file: offline-zip\/th128\.zip/);
 await rm(extra);
 assert.equal((await verifyReleaseBundle(root)).releaseId, result.releaseId);
+// The final inventory must not promote changes made after a site was verified.
+for (const mode of ["hosted", "external", "import"]) {
+  const folder = join(root, mode + "-site", "games", "th06");
+  await mkdir(folder, {recursive: true});
+  const path = join(folder, "draft.dat");
+  await writeFile(path, "unlisted");
+  await assert.rejects(packAndVerify(), /Unexpected site file: .*games\/th06\/draft\.dat/);
+  await rm(path);
+}
+const descriptor = join(root, "external-site", "th15.package.json");
+await writeFile(descriptor, "[]\n");
+await assert.rejects(packAndVerify(), /Site file mismatch: external-site\/th15\.package\.json/);
+await writeFile(descriptor, "{}\n");
+assert.equal((await packAndVerify()).releaseId, result.releaseId);
 } finally {
   await rm(root, { recursive: true, force: true });
 }
