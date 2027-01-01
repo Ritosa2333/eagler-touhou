@@ -253,6 +253,15 @@ void CheckInputWait()
         }
         assert(core.SubmitRemoteInput(2, 11, 41) == RemoteInputResult::Accepted);
         assert(!wait.Observe(core, 30000 + arrival, true, 11));
+        // All required inputs are buffered, but the stage driver cannot
+        // capture or step while a replacement has closed the route.
+        assert(!wait.Observe(core, 50000, true, 11, true));
+        assert(!wait.Observe(core, 64999, true, 11, true));
+        assert(!wait.Observe(core, 65000, true, 11)); // reopened before the prompt
+        assert(!wait.Observe(core, 65001, true, 11, true));
+        assert(!wait.Observe(core, 80000, true, 11, true));
+        assert(wait.Observe(core, 80001, true, 11, true));
+        assert(wait.Observe(core, 89999, true, 11, true));
         assert(!wait.Observe(core, 90000, true, 11)); // buffered idle peer
         for (unsigned frame = 11; frame <= 20; ++frame)
         {
