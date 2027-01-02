@@ -238,6 +238,8 @@
         if (message.runtimePack) { await installStaticPack(message.runtimePack); return; }
         const resources = message.runtimeResources ?? [];
         if (!Array.isArray(resources) || resources.length > 256) throw new Error("invalid runtime resources");
+        const roomOptionsOnly = Module.eaglerRoomPreview && message.runtimePack === undefined && !resources.length;
+        if (roomOptionsOnly) return;
         clearRuntime();
         for (const resource of resources) {
           if (typeof resource?.url !== "string" || typeof resource.path !== "string" || !resource.path.startsWith("/thcrap/th07/") || resource.path.includes("\\") || resource.path.includes("..")) throw new Error("invalid runtime resource");
