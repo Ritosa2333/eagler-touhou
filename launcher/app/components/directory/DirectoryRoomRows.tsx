@@ -131,7 +131,6 @@ function RoomRow({
   const statusLabel = t(longWait ? 'lobby.longWait' : `lobby.${state}`);
   const watchers = room.spectators > 0 ? t('th09.spectatorCount', {count: room.spectators}) : undefined;
   const running = room.phase !== 'lobby' && (duel || !!room.startedAt);
-  const showTicketDetails = ticketHeading && (watchers !== undefined || running || waitingSince !== undefined);
   const spectating = directoryRoomSpectatorEntry(room);
   const owned = snapshot.mine?.product === room.product && snapshot.mine.code === room.code;
   // Keep the last known action in place during refresh and background reconnects.
@@ -142,6 +141,10 @@ function RoomRow({
   const action = t(owned ? 'directory.mine' : spectating ? 'multiplayer.spectate' : joining ? 'lobby.join' : 'directory.paused');
   const entry = t(spectating ? 'multiplayer.joinSpectator' : 'lobby.joinRoom');
   const joinAtSeat = !ticketHeading && joining && room.seats.some(seat => !seat);
+  const status = (
+    <span id={ticketHeading ? `${id}-facts` : undefined}
+      className={showState ? 'lobby-room-state' : 'lobby-room-state sr-only'} data-state={state}>{statusLabel}</span>
+  );
   const entryButton = (
     <BookButton variant="unstyled" className={ticketHeading ? "lobby-join pass-stub" : "lobby-join"}
       data-entry={spectating ? 'spectate' : 'join'}
@@ -149,20 +152,24 @@ function RoomRow({
       aria-busy={available && snapshot.loading || undefined}
       disabled={disabled}
       aria-label={`${disabled ? action : entry} ${game.title} #${room.code}`}
-      aria-describedby={`${id}-title ${id}-players ${id}-facts${showTicketDetails ? ` ${id}-details` : ''}`}
+      aria-describedby={`${id}-title ${id}-players ${id}-facts${ticketHeading ? ` ${id}-details` : ''}`}
       title={snapshot.mine ? t('lobby.conflict') : undefined}
       onClick={() => service.joinRoom(room.product, room.code)}
     >
-      {ticketHeading ? <>{joining && <Plus size={17} aria-hidden="true"/>}<span>{action}</span></> : joinAtSeat ? <>
+      {ticketHeading ? <>
+        <span className="pass-action">{joining && <Plus size={17} aria-hidden="true"/>}{action}</span>
+        {status}
+      </> : joinAtSeat ? <>
         <span className="lobby-seat" data-empty="true" aria-hidden="true"><Plus/></span>
         <span className="lobby-seat-name">{action}</span>
       </> : <span className="lobby-entry-caption">{action}</span>}
     </BookButton>
   );
 
-  const music = room.listeningTrack && <span className="lobby-room-music">
+  const track = room.listeningTrack && [room.listeningTrack.name, room.listeningTrack.artist].filter(Boolean).join(' - ');
+  const music = track && <span className="lobby-room-music">
     <Music2 aria-hidden="true"/>
-    <OverflowText autoScroll>{[room.listeningTrack.name, room.listeningTrack.artist].filter(Boolean).join(ticketHeading ? ' | ' : ' - ')}</OverflowText>
+    {ticketHeading ? <span>{track}</span> : <OverflowText autoScroll>{track}</OverflowText>}
   </span>;
   const details = <>
     {watchers && <span className="lobby-room-watchers" role="img" aria-label={watchers} title={watchers}>
@@ -178,11 +185,12 @@ function RoomRow({
       {ticketHeading ? <span role="timer" aria-label={waitLabel}>{waitTime}</span> : waitLabel}
     </span>}
   </>;
+  const code = <span className="lobby-room-code">#{room.code}</span>;
   const info = (
     <h3 id={`${id}-title`}>
       {difficulty && <DifficultyLabel className="lobby-difficulty" name={difficulty}/>}
       {title && <bdi className="lobby-room-name" data-custom={room.roomName ? true : undefined}>{title}</bdi>}
-      <span className="lobby-room-code">#{room.code}</span>
+      {!ticketHeading && code}
       {!!rules.length && <span className={standard ? 'lobby-room-rules sr-only' : 'lobby-room-rules'}>
         {standard ? <span className="lobby-room-rules-standard">{rules[0]}</span> : ticketHeading
           ? rules.map(rule => <span key={rule}>{rule}</span>) : rules.join(' / ')}
@@ -240,12 +248,6 @@ function RoomRow({
       </div>
     </fieldset>
   );
-  const facts = (
-    <div className="lobby-room-facts" id={`${id}-facts`}>
-      <span className={showState ? 'lobby-room-state' : 'lobby-room-state sr-only'} data-state={state}>{statusLabel}</span>
-      {!ticketHeading && <>{details}{music}</>}
-    </div>
-  );
 
   return (
     <li
@@ -259,15 +261,15 @@ function RoomRow({
     >
       {ticketHeading ? <RoomTicket
         heading={ticketHeading}
-        details={showTicketDetails && <span className="pass-details" id={`${id}-details`}>{details}</span>}
-        info={info} players={players} facts={facts} action={entryButton}
+        details={<span className="pass-details" id={`${id}-details`}>{code}{details}</span>}
+        info={info} players={players} action={entryButton}
       /> : <>
         <div className="lobby-room-title">
           {info}
           {!joinAtSeat && entryButton}
         </div>
         {players}
-        {facts}
+        <div className="lobby-room-facts" id={`${id}-facts`}>{status}{details}{music}</div>
       </>}
     </li>
   );

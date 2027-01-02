@@ -13,7 +13,7 @@
   isolation: isolate;
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) clamp(64px, 6cqi, 94px) var(--stub-size);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) var(--stub-size);
   min-height: 82px;
   color: var(--book-ink);
   font: 15px/1.4 var(--book-serif);
@@ -98,15 +98,18 @@
 .pass-work .lobby-room-rules span + span::before {content: ''; height: .86em; border-left: 1px solid currentColor; opacity: .42}
 .pass-work .lobby-room-music {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: flex-start;
   gap: 5px;
-  flex: 1 1 72px;
+  flex: 0 1 auto;
   color: var(--book-soft);
   font: 13px/20px var(--book-serif);
+  text-wrap: pretty;
 }
-.pass-work .lobby-room-music svg {flex: none; width: 14px; height: 14px}
-.room-pass .lobby-party {grid-area: auto; margin: 0; align-self: center; padding-inline: 1%}
-.room-pass .lobby-seats {--avatar: 36px; gap: 6px; margin: 0}
+.pass-work .lobby-room-music svg {flex: none; width: 14px; height: 14px; margin-top: 3px}
+.room-pass .lobby-party {grid-area: auto; margin: 0; align-self: center; padding-inline: var(--inset)}
+.room-pass .lobby-seats {--avatar: 36px; gap: 12px; margin: 0}
+.room-pass .lobby-seats[data-duel] {column-gap: clamp(12px, 1.8cqi, 28px)}
 .room-pass .lobby-seats[data-capacity="3"] {--avatar: 31px}
 .room-pass .lobby-public-player {justify-content: flex-start; gap: 12px}
 .room-pass .lobby-seats[data-capacity="3"] .lobby-public-player {gap: 6px}
@@ -114,15 +117,13 @@
 .room-pass .lobby-public-player[data-empty=true] {color: var(--book-soft)}
 .room-pass .lobby-public-player[data-empty=true] .lobby-seat-name {font-size: 14px; font-weight: 400}
 .room-pass .book-room-score[data-versus] {font-size: 20px; color: var(--book-soft); text-transform: none}
-.room-pass .lobby-room-facts {padding-right: 6px; text-align: center}
-.room-pass .lobby-room-state {color: var(--book-ink); font: 500 14px/19px var(--book-serif); white-space: normal}
-[data-long-wait] .room-pass .lobby-room-state {color: var(--book-accent)}
 .room-pass:has(.pass-stub:enabled:is([data-entry=join], :hover, :focus-visible)) {
   --ticket-stub: var(--book-press);
   --ticket-wave: var(--book-on-press);
 }
 .room-pass .pass-stub {
-  gap: 7px;
+  flex-direction: column;
+  gap: 3px;
   max-width: none;
   height: 100%;
   margin: 0;
@@ -132,36 +133,37 @@
   overflow-wrap: anywhere;
 }
 .room-pass .pass-stub:enabled:is([data-entry=join], :hover, :focus-visible) {color: var(--book-on-press)}
-.room-pass .pass-stub:enabled:hover span {text-decoration: underline; text-underline-offset: .28em}
+.pass-stub .pass-action {display: inline-flex; align-items: center; gap: 7px}
+.pass-stub .lobby-room-state {font: 500 13px/18px var(--book-serif); color: inherit; opacity: .78}
+.room-pass .pass-stub:enabled:hover .pass-action {text-decoration: underline; text-underline-offset: .28em}
 .room-pass .pass-stub:focus-visible {outline: 2px solid currentColor; outline-offset: -6px}
 .room-pass .pass-stub:disabled {color: var(--book-soft)}
 .room-pass .pass-stub svg {flex: none}
 
+@container (min-width: 901px) {
+  .room-pass .lobby-seats[data-duel] .lobby-public-player:first-child {justify-content: flex-end}
+}
 @container (max-width: 1000px) {
-  .room-pass {--stub-size: 88px; grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr) 68px var(--stub-size)}
+  .room-pass {--stub-size: 88px; grid-template-columns: repeat(2, minmax(0, 1fr)) var(--stub-size)}
   .room-pass .pass-work {gap: 3px; padding-block: 7px}
   .pass-work h3 {gap: 3px 8px}
-  .room-pass .lobby-party {padding-inline: 0}
-  .room-pass .lobby-seats {--avatar: 31px; gap: 5px}
-  .room-pass .lobby-public-player {gap: 6px}
-  .room-pass .lobby-seats:is([data-duel], [data-capacity="3"]) .lobby-public-player {flex-direction: column; gap: 3px}
-  .room-pass .lobby-seat-text {text-align: center}
+  .room-pass .lobby-seats {--avatar: 31px; gap: 9px}
+  .room-pass .lobby-public-player {gap: 8px}
   .room-pass .lobby-seat-name {font-size: 14px}
 }
+@container (max-width: 900px) {
+  .room-pass .lobby-seats:is([data-duel], [data-capacity="3"]) .lobby-public-player {flex-direction: column; gap: 3px}
+  .room-pass .lobby-seat-text {text-align: center}
+}
 @container (max-width: 760px) {
-  .room-pass {--stub-size: 72px; grid-template-columns: minmax(0, 1fr) 112px var(--stub-size)}
-  .room-pass .pass-work {grid-column: 1 / 3}
+  .room-pass {--stub-size: 72px; grid-template-columns: minmax(0, 1fr) var(--stub-size)}
   .room-pass .lobby-party {grid-area: 2 / 1; padding: 4px 9px 12px}
   .room-pass .lobby-public-player {flex-direction: column; gap: 4px}
-  .room-pass .lobby-room-facts {grid-area: 2 / 2; padding-bottom: 8px}
-  .room-pass .pass-stub {grid-column: 3; grid-row: 1 / 3; flex-direction: column}
+  .room-pass .pass-stub {grid-column: 2; grid-row: 1 / 3}
+  .pass-stub .pass-action {gap: 3px; flex-wrap: wrap; justify-content: center}
 }
 @container (max-width: 480px) {
-  .room-pass {--stub-size: 66px; grid-template-columns: minmax(0, 1fr) var(--stub-size); grid-template-rows: auto auto auto}
-  .room-pass .pass-work {grid-column: 1}
-  .room-pass .lobby-party {padding-bottom: 5px}
+  .room-pass {--stub-size: 66px}
   .pass-heading {flex-wrap: wrap; gap: 2px 10px}
   .pass-details {column-gap: 6px}
-  .room-pass .lobby-room-facts {grid-area: 3 / 1; padding: 2px 0 9px}
-  .room-pass .pass-stub {grid-column: 2; grid-row: 1 / -1}
 }

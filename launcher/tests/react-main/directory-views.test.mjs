@@ -1054,7 +1054,11 @@ test('TH03 lobby updates the same duel row from VS to live scores and retains sp
   assert.equal(n('[data-key="th03mp-4321"]'),row);
   assert.equal(n('.book-room-score-value',row).textContent,'1 : 2');
   assert.equal(row.querySelector('.book-room-duel-summary'),null);
-  assert.equal(n('.lobby-join',row).textContent,t('en','multiplayer.spectate'));
+  const stub = n('.pass-stub',row);
+  assert.equal(n('.pass-action',stub).textContent,t('en','multiplayer.spectate'));
+  const status = n('.lobby-room-state',stub);
+  assert.equal(status.textContent,t('en','lobby.playing'));
+  assert.ok(stub.getAttribute('aria-describedby').split(' ').includes(status.id));
   await click('[data-key="th03mp-4321"] .lobby-join');
   assert.equal(owners.decodeRoomInvite(new URL(f.navigations[0].url).searchParams.get('j')).s,true);
 });
@@ -1116,15 +1120,17 @@ test('Zero spectators only hides the count, including when the last viewer leave
   }
 });
 
-test('List ticket keeps the audience and clock after the game title, and only the stub enters the room', async () => {
+test('List ticket puts the room code, audience and clock after the game title, and only the stub enters the room', async () => {
   const f = await fixture().live([room({createdAt: Date.now() - 64000, spectators: 7,
     listeningTrack: {name:'Theme', artist:'Composer'}, disableCheatMovement:true, challengeMode:true})]);
   await mountLobby(f);
   assert.equal(n('.pass-heading .directory-work-heading').nextElementSibling, n('.pass-details'));
+  assert.equal(n('.pass-details').firstElementChild, n('.lobby-room-code'));
+  assert.equal(n('.lobby-room-code').nextElementSibling, n('.lobby-room-watchers'));
   assert.ok(n('.room-pass .lobby-room-state[data-state="recruiting"]').classList.contains('sr-only'));
   assert.equal(n('.pass-details .lobby-room-watchers').textContent, '7');
   assert.match(n('.pass-details [role=timer]').textContent, /^1:\d{2}$/);
-  assert.equal(n('.pass-work .lobby-room-music').textContent, 'Theme | Composer');
+  assert.equal(n('.pass-work .lobby-room-music').textContent, 'Theme - Composer');
   assert.equal(all('.pass-work .lobby-room-rules > span').length, 2);
   await click('.room-pass .lobby-seat');
   await click('.room-pass .lobby-room-code');
@@ -1138,7 +1144,7 @@ test('Directory gameplay flags stay with the room heading and regular rooms name
   const f=await fixture({locale:'zh-CN'}).live([room({disableCheatMovement:true,challengeMode:true})]);
   const {m}=await mountLobby(f,{}, {locale:'zh-CN'});
   assert.equal(n('.lobby-room-rules').parentElement,n('.pass-work h3'));
-  assert.equal(n('.lobby-party').nextElementSibling,n('.lobby-room-facts'));
+  assert.equal(n('.lobby-party').nextElementSibling,n('.pass-stub'));
   assert.equal(n('.lobby-difficulty').dataset.difficulty,'normal');
   assert.ok(n('.lobby-room-rules').textContent.includes(t('zh-CN','lobby.noCheat')));
   assert.ok(n('.lobby-room-rules').textContent.includes(t('zh-CN','room.challengeMode')));
@@ -1156,11 +1162,13 @@ test('room names replace the regular label and keep special gameplay rules visib
   assert.equal(standard.querySelector('.lobby-room-rules'),null);
   assert.equal(n('.lobby-room-name[data-custom]', standard).textContent,'初见练习');
   const labels = heading => [...heading.querySelectorAll('.lobby-difficulty, .lobby-room-name, .lobby-room-code')].map(e => e.textContent);
-  assert.deepEqual(labels(standard), ['Normal', '初见练习', '#1234']);
+  assert.deepEqual(labels(standard), ['Normal', '初见练习']);
+  assert.equal(n('[data-key="th06mp-1234"] .pass-heading .lobby-room-code').textContent, '#1234');
   const custom = n('[data-key="th06mp-4321"] h3');
   assert.match(custom.textContent,/挑战/);
   assert.equal(n('.lobby-room-name',custom).textContent,'避弹练习');
-  assert.deepEqual(labels(custom), ['Normal', '避弹练习', '#4321']);
+  assert.deepEqual(labels(custom), ['Normal', '避弹练习']);
+  assert.equal(n('[data-key="th06mp-4321"] .pass-heading .lobby-room-code').textContent, '#4321');
   await f.receive([room({roomName:'字'.repeat(11)})]);
   assert.equal(n('[data-key="th06mp-1234"] .lobby-room-rules').textContent,'常规');
   assert.equal(env.document.querySelector('[data-key="th06mp-1234"] h3 .lobby-room-name'),null);

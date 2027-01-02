@@ -29,6 +29,7 @@ export function createLobbyDirectoryFixture(now = Date.now()) {
     }),
     room('th10mp', '4110', {
       players: 3, ready: 3, phase: 'playing', joinable: false, spectatable: true, spectators: 12, startedAt: now - 185000,
+      listeningTrack: {name: '少女が見た日本の原風景', artist: '上海アリス幻樂団'},
       seats: [player('演示玩家甲', {ready: true}), player('演示玩家乙', {ready: true, controlMode: 'touch'}), player('演示玩家丙', {ready: true, controlMode: 'cheat'})],
     }),
     room('th12mp', '4112', {players: 3, ready: 3, spectators: 3, seats: ['一号玩家', '二号玩家', '三号玩家'].map(name => player(name, {ready: true}))}),

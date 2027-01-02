@@ -21,6 +21,19 @@ try {
   assert.ok(states.some(([state]) => state === 'recruiting'));
   assert.ok(states.some(([, visible]) => visible));
   assert.ok(states.every(([state, visible, longWait]) => visible === (longWait || state !== 'recruiting')));
+  const duel = await page.$eval('.room-pass:has(.book-room-score)', ticket => {
+    const rect = selector => ticket.querySelector(selector).getBoundingClientRect();
+    const score = rect('.book-room-score');
+    const label = rect('.pass-action');
+    const state = rect('.lobby-room-state');
+    return {
+      left: score.left - rect('.lobby-public-player:first-child .lobby-seat-text').right,
+      right: rect('.lobby-public-player:last-child .lobby-avatar').left - score.right,
+      stacked: state.top >= label.bottom && Math.abs(state.left + state.right - label.left - label.right) < 1,
+    };
+  });
+  assert.ok(duel.stacked, 'state is centered below the action');
+  assert.ok(duel.left >= 12 && Math.abs(duel.left - duel.right) < 1, 'score has equal breathing room on both sides');
   for (const width of [1100, 1440]) {
     await page.setViewport({width, height: 1000});
     const layout = await page.$eval('.pass-work', work => {
@@ -32,11 +45,16 @@ try {
       const clock = box('.lobby-room-duration');
       return {
         hidden: getComputedStyle(subtitle).display === 'none',
-        ordered: title.right < watchers.left && watchers.left - title.right <= 13 && watchers.right < clock.left
-          && clock.top < title.bottom && clock.bottom > title.top && clock.bottom <= code.top,
+        ordered: title.right < code.left && code.left - title.right <= 13 && code.right < watchers.left && watchers.right < clock.left
+          && [code, watchers, clock].every(item => item.top < title.bottom && item.bottom > title.top),
       };
     });
     assert.deepEqual(layout, {hidden: true, ordered: true});
+    if (width === 1100) {
+      assert.ok(await page.$eval('.pass-work .lobby-room-music', track =>
+        track.getBoundingClientRect().top >= track.parentElement.querySelector('.lobby-difficulty').getBoundingClientRect().bottom
+        && track.scrollWidth <= track.clientWidth), 'a long track moves below the difficulty without clipping');
+    }
   }
   // Explicit desktop selection must not survive as a ticket on a phone.
   await page.click('button[data-view="mixed"]');

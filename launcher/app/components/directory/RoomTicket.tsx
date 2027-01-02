@@ -7,11 +7,10 @@ interface RoomTicketProps {
   details: ReactNode;
   info: ReactNode;
   players: ReactNode;
-  facts: ReactNode;
   action: ReactNode;
 }
 
-export function RoomTicket({heading, details, info, players, facts, action}: RoomTicketProps) {
+export function RoomTicket({heading, details, info, players, action}: RoomTicketProps) {
   return <article className="room-pass">
     <TicketPrint/>
     <div className="pass-work">
@@ -19,7 +18,6 @@ export function RoomTicket({heading, details, info, players, facts, action}: Roo
       {info}
     </div>
     {players}
-    {facts}
     {action}
   </article>;
 }
