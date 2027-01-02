@@ -5,12 +5,11 @@ namespace eagler::replay {
 // The two packed formats share the recorder contract. Per-game callbacks
 // supply the native practice extension and any additional event streams.
 template<class Recorder, class Configure, class Extra>
-int readPacked(Capture& c, Recorder& rec, Configure configure, Extra extra) {
+int readPacked(Capture& c, Recorder& rec, unsigned plays, Configure configure, Extra extra) {
     for (unsigned n = 1; n <= 7; ++n) {
         const auto* s = rec.stage(n);
         if (!s) continue;
-        if (c.stage == n && c.offset > s->inputs.size()) return 2;
-        if (!c.take(n, s->inputs.size())) continue;
+        if (!c.take(n, s->inputs.size(), plays, word(s->snapshot.data()) >> 16)) continue;
         auto& w = c.writer;
         if (!w.begin(n, c.offset, s->inputs.size(), s->inputs, s->frame_rates, [&](auto& bytes) {
             Recorder head;

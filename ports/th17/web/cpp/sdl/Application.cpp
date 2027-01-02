@@ -202,7 +202,7 @@ bool ApplicationState::draw_global(){
  if(!trophy_notice.draw(renderer,views,environment))return fail(trophy_notice.error);
  renderer.flush();graphics.present();return graphics.error.empty()||fail(graphics.error);
 }
-bool ApplicationState::step(u32 held,u32 pressed,u32 repeated,float fps,bool lost_focus){
+bool ApplicationState::step(u32 held,u32 pressed,u32 repeated,float fps,bool lost_focus,AppScene stop_before){
  if(!initialized||exiting||!failure.empty())return false;if(loading_destination!=AppScene::Uninitialized)return step_loading();manual_pressed=pressed;manual_repeated=repeated;physical_input.update(held);
  if(pending_page>=0){pending_page=-1;if(title){if(!title->manual_page_ready())return fail(title->error);}else if(pause_manual&&!pause_manual->page_loaded())return fail(pause_manual->error);}
  if(pending_bank>=0&&ending){const auto bank=pending_bank;pending_bank=-1;auto bytes=std::move(pending_animation);if(!ending->animation_ready(bank,bytes.data(),bytes.size()))return fail(ending->error);}
@@ -244,6 +244,7 @@ bool ApplicationState::step(u32 held,u32 pressed,u32 repeated,float fps,bool los
  }else if(!draw_global())return false;
  performance.sample(double(SDL_GetTicksNS())/1e9,scene()!=nullptr,progress.scene_flags,u32(frame_skip));
  fades.erase(std::remove_if(fades.begin(),fades.end(),[](const auto& item){return !item->active;}),fades.end());animations.collect_resources();audio_device.pump();frames++;
+ if(stop_before!=AppScene::Uninitialized&&flow.pending==stop_before)return true;
  return advance_flow();
 }
 const i32* ApplicationState::projection(){

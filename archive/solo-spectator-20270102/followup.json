@@ -1,0 +1,408 @@
+{
+  "th13": {
+    "file": "th13_ud0cfd.rpy",
+    "sha256": "5fbe0ffd15a79341945b64816cc1be7a2ddac4f33fccd1dd47b77e55cb76f648",
+    "publishedScore": 22241720,
+    "observedScore": 22241720,
+    "stageEnds": {
+      "1": 18755,
+      "2": 44958,
+      "3": 74154,
+      "4": 101142,
+      "5": 133621,
+      "6": 184413
+    },
+    "finishedAt": 184033,
+    "finalProbe": [
+      1,
+      13,
+      6,
+      0,
+      0,
+      50412,
+      16400,
+      184034,
+      2224172,
+      0,
+      2,
+      107,
+      4,
+      2,
+      3,
+      0
+    ],
+    "gate": {
+      "heldAt": 18605,
+      "stage1Received": 18755,
+      "resumedAt": 20638
+    },
+    "off": {
+      "equal": true,
+      "saveFiles": 0,
+      "webSockets": 0,
+      "streamReads": 0,
+      "combinedSampleSHA256": "3ad0bd65109e7d10598aef650d170f8aca8e8055b4435bcb8cdddeefcac69586"
+    },
+    "firstPacketSizesAfterRetries": [
+      217,
+      66,
+      247
+    ],
+    "viewerSync": {
+      "initial": 147,
+      "retries": [
+        229,
+        137,
+        271
+      ],
+      "visibleAgain": 371,
+      "rejoin": 483
+    },
+    "continueCounts": [
+      1679,
+      1679,
+      0,
+      0,
+      0,
+      211
+    ],
+    "launcher": {
+      "position": 119,
+      "received": 119,
+      "roomsAfterOff": 0
+    },
+    "unrecordedModeInputs": 0,
+    "builtWasmSHA256": "a41e0c0e06835acd1681191f997a528e32986ab8a0ebd9ca6d5a52a7b5259c54",
+    "launcherWasmSHA256": "a41e0c0e06835acd1681191f997a528e32986ab8a0ebd9ca6d5a52a7b5259c54"
+  },
+  "th15": {
+    "file": "th15_ud04bd.rpy",
+    "sha256": "0f1963f334a0a6228fd4fc6cc530987dd4949c3d98ca714629024a7ba7aeee80",
+    "publishedScore": 244028830,
+    "observedScore": 244028830,
+    "stageEnds": {
+      "1": 11843,
+      "2": 29983,
+      "3": 49634,
+      "4": 67503,
+      "5": 92851,
+      "6": 127120
+    },
+    "finishedAt": 126740,
+    "finalProbe": [
+      6,
+      33889,
+      0,
+      -1064157184,
+      1137933312,
+      1,
+      24402883,
+      0,
+      2,
+      400,
+      0,
+      22254,
+      40620,
+      1,
+      0,
+      16400
+    ],
+    "gate": {
+      "heldAt": 11753,
+      "stage1Received": 11843,
+      "resumedAt": 12825
+    },
+    "off": {
+      "equal": true,
+      "saveFiles": 2,
+      "webSockets": 0,
+      "streamReads": 0,
+      "combinedSampleSHA256": "183bd103143ebfedfc8ea52f9267361a697db81964970bfb65fa675264a28a5f"
+    },
+    "firstPacketSizesAfterRetries": [
+      218,
+      67,
+      248
+    ],
+    "viewerSync": {
+      "initial": 174,
+      "retries": [
+        230,
+        138,
+        272
+      ],
+      "visibleAgain": 372,
+      "rejoin": 484
+    },
+    "continueCounts": [
+      1077,
+      0,
+      0,
+      0,
+      212
+    ],
+    "launcher": {
+      "position": 141,
+      "received": 158,
+      "roomsAfterOff": 0
+    },
+    "unrecordedModeInputs": 0,
+    "practice": {
+      "current": {
+        "stage": 1,
+        "difficulty": 1,
+        "character": 0,
+        "variant": 0,
+        "mode": 1,
+        "spell": -1,
+        "section": 2,
+        "phase": 0
+      },
+      "position": 83,
+      "matchedFields": 16
+    },
+    "builtWasmSHA256": "a4fdfe33bf6da4c6ccf1a58872b13f687d3ff382a86bbd9788394b0f2afda127",
+    "launcherWasmSHA256": "226ea470e542bd694c70029cabbb6c1e0534c0e18cef6e00c1b54d54f4c04381",
+    "delayedDelivery": {
+      "elapsedMs": 126975,
+      "finalCounts": [
+        844,
+        844,
+        844
+      ]
+    },
+    "longRun": {
+      "elapsedMs": 615134,
+      "finalCounts": [
+        1017,
+        1017,
+        1017
+      ]
+    }
+  },
+  "th16": {
+    "file": "th16_ud0708.rpy",
+    "sha256": "5b0978fd695d3bfbec9585f9b6ac5975caca0a105455f08cb0fa7888fa3f95fb",
+    "publishedScore": 1263326560,
+    "observedScore": 1263326560,
+    "stageEnds": {
+      "1": 12445,
+      "2": 24076,
+      "3": 43115,
+      "4": 62798,
+      "5": 81417,
+      "6": 110582
+    },
+    "finishedAt": 110202,
+    "finalProbe": [
+      7,
+      6,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "gate": {
+      "heldAt": 12295,
+      "stage1Received": 12445,
+      "resumedAt": 12965
+    },
+    "off": {
+      "equal": true,
+      "saveFiles": 2,
+      "webSockets": 0,
+      "streamReads": 0,
+      "combinedSampleSHA256": "7eefa7ff099f9c953d21ea2162d05e88db83d624839c1c25008a3676ed0d6b28"
+    },
+    "firstPacketSizesAfterRetries": [
+      218,
+      67,
+      248
+    ],
+    "viewerSync": {
+      "initial": 174,
+      "retries": [
+        230,
+        138,
+        272
+      ],
+      "visibleAgain": 372,
+      "rejoin": 484
+    },
+    "continueCounts": [
+      1104,
+      0,
+      0,
+      0,
+      212
+    ],
+    "launcher": {
+      "position": 143,
+      "received": 150,
+      "roomsAfterOff": 0
+    },
+    "practice": {
+      "current": {
+        "stage": 3,
+        "difficulty": 1,
+        "character": 0,
+        "variant": 0,
+        "mode": 1,
+        "spell": -1,
+        "section": 10302,
+        "phase": 0
+      },
+      "position": 124,
+      "matchedFields": 10
+    },
+    "fileAndStream": {
+      "samples": 117,
+      "sha256": "f2ae7488334cb53041bbf14bc4378a6d74ffd123bcdc55eed0d6b885e8fc2f90"
+    },
+    "builtWasmSHA256": "4683c0ebf41f92f0cf958f4e0494982152fc8a9659fbb74f54c707a94185ede4",
+    "launcherWasmSHA256": "4683c0ebf41f92f0cf958f4e0494982152fc8a9659fbb74f54c707a94185ede4"
+  },
+  "th17": {
+    "file": "th17_ud040e.rpy",
+    "sha256": "60ff9a1de0d1765e7084c9e92f5a9598f3008227d32b2664e0171446b2ea91a8",
+    "publishedScore": 274030650,
+    "observedScore": 270857850,
+    "stageEnds": {
+      "1": 10709,
+      "2": 24983,
+      "3": 42193,
+      "4": 60827,
+      "5": 80830,
+      "6": 105528
+    },
+    "finishedAt": 105148,
+    "finalProbe": [
+      6,
+      24318,
+      128,
+      -1054998528,
+      1133620736,
+      1,
+      27085785,
+      5,
+      2,
+      400,
+      3,
+      48132,
+      107167,
+      2,
+      0,
+      16400
+    ],
+    "gate": {
+      "heldAt": 10559,
+      "stage1Received": 10709,
+      "resumedAt": 12446
+    },
+    "off": {
+      "equal": true,
+      "saveFiles": 2,
+      "webSockets": 0,
+      "streamReads": 0,
+      "combinedSampleSHA256": "a73c11e3463a207a4f732180811678fb552c1222ac900703a5384b648033e328"
+    },
+    "firstPacketSizesAfterRetries": [
+      152,
+      70,
+      182
+    ],
+    "viewerSync": {
+      "initial": 159,
+      "retries": [
+        164,
+        72,
+        206
+      ],
+      "visibleAgain": 306,
+      "rejoin": 418
+    },
+    "continueCounts": [
+      1285,
+      0,
+      0,
+      0,
+      146
+    ],
+    "launcher": {
+      "position": 122,
+      "received": 145,
+      "roomsAfterOff": 0
+    },
+    "practice": {
+      "current": {
+        "stage": 1,
+        "difficulty": 1,
+        "character": 0,
+        "variant": 0,
+        "mode": 1,
+        "spell": -1,
+        "section": 1,
+        "phase": 0
+      },
+      "position": 114,
+      "matchedFields": 16
+    },
+    "events17": {
+      "position": 231,
+      "matchedFields": 16,
+      "touch": 20,
+      "tools": 2,
+      "spirits": 0
+    },
+    "spirit17": {
+      "position": 390,
+      "matchedFields": 16,
+      "touch": 0,
+      "tools": 1,
+      "spirits": 1
+    },
+    "baseFileFirstResultProbe": [
+      6,
+      24318,
+      128,
+      -1054998528,
+      1133620736,
+      1,
+      27085785,
+      5,
+      2,
+      400,
+      3,
+      48132,
+      107167,
+      2,
+      0,
+      16400
+    ],
+    "seekAfterFinish": {
+      "stage": 1,
+      "pausedAt": 200,
+      "resumedTo": 251
+    },
+    "builtWasmSHA256": "ed4a90c8b528a3ba8db79da1eb0869aaf946f4a9ad8f575196ebe980f46e8637",
+    "launcherWasmSHA256": "4591263ae24f742d614ef4e78a080916d225bf893d0ad8aa509a0190abea38df"
+  },
+  "additional": {
+    "th10": {
+      "inputCount": 90861,
+      "sha256": "f67f905f28b5aa3f397895496d752a4f3a4581b90e8d4caa985acfce1662c598"
+    },
+    "th11": {
+      "inputCount": 93877,
+      "sha256": "b0b001a48ec7c7dac951d776c915a05ee66c9d92fb76d314f9a28f3444c81c6c"
+    },
+    "th14": {
+      "inputCount": 100454,
+      "sha256": "1d1b7da60739afc9b6d1ee5eb143e2a59e6a29b712096871874fa7bd72391a5d"
+    }
+  }
+}

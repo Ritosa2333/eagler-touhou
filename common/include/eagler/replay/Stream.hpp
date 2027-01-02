@@ -6,7 +6,7 @@ namespace eagler::replay {
 // any final records in the preceding stage, before moving its read cursor.
 struct Capture {
     DeltaWriter writer;
-    unsigned stage = 0, offset = 0;
+    unsigned stage = 0, offset = 0, starts = 0, seed = 0;
     bool found = false;
     int32_t info[7]{};
     void describe(const uint8_t* top, unsigned difficulty, unsigned character, unsigned variant,
@@ -19,8 +19,13 @@ struct Capture {
         info[5] = section;
         info[6] = phase;
     }
-    bool take(unsigned n, unsigned length) {
-        if (stage && !found && n != stage) return false;
+    bool take(unsigned n, unsigned length, unsigned plays, unsigned stageSeed) {
+        // A retry can grow past the previous cursor between browser polls.
+        // Only resume if the original recording still contains this segment.
+        if (stage && !found && (n != stage || starts != plays || seed != stageSeed || offset > length))
+            return false;
+        starts = plays;
+        seed = stageSeed;
         found = true;
         if (stage != n) { stage = n; offset = 0; }
         return length > offset;
@@ -55,6 +60,7 @@ template<class Access> struct Stream {
     }
     int step() {
         if (!last) return 0;
+        if (Access::finished()) return 2; // native replay results can precede the file tail
         unsigned n = Access::stage();
         if (n == last && (Access::frame() >= received || Access::needsStage())) return 0;
         return Access::step() ? 1 : -1;

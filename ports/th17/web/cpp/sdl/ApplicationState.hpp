@@ -82,7 +82,7 @@ struct ApplicationState final:TitleScenePlatform,EndingScenePlatform,StageGamepl
  bool rollback_boundary() override{return true;}
 #endif
  AppScene loading_destination=AppScene::Uninitialized;u32 loading_frames=0,loading_duration=0;Rng loading_visual,loading_game;
- void remember_title()noexcept;bool fail(const std::string&);bool initialize(bool);~ApplicationState();bool step(u32,u32,u32,float,bool);const i32* projection();
+ void remember_title()noexcept;bool fail(const std::string&);bool initialize(bool);~ApplicationState();bool step(u32,u32,u32,float,bool,AppScene stop_before=AppScene::Uninitialized);const i32* projection();
  FrameScheduler& active_scheduler()noexcept{return scene()?scene()->frame_scheduler():scheduler;}
  StageGameplay* scene()const noexcept{return run?run->scene():nullptr;}StageAssets* assets()const noexcept{return run?run->scene_assets():nullptr;}
  bool can_use_practice_tools()const noexcept{

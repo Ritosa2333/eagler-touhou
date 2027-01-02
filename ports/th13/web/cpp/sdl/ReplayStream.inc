@@ -4,11 +4,12 @@ namespace th13 {
 struct ReplayAccess {
     static int read(eagler::replay::Capture& c) {
         auto& a = sdl::app;
-        if (!a || !a->run || a->replay_active || !a->recorder.ready()) return 1;
+        if (!a || !a->run || a->replay_active || a->progress.continues || !a->recorder.ready()) return 1;
         const auto& rec = a->recorder;
+        unsigned plays = 0;
+        for (const auto& record : a->files.ordinary_records) plays += record.play_count;
         for (const auto& s : rec.stages_) {
-            if (c.stage == s.number && c.offset > s.frame_count) return 2;
-            if (!c.take(s.number, s.frame_count)) continue;
+            if (!c.take(s.number, s.frame_count, plays, eagler::replay::word(s.header.data()) >> 16)) continue;
             c.describe(rec.top_.data(), 0x64, 0x5c, 0x60, 0x70);
             return c.writer.begin(s.number, c.offset, s.frame_count, s.input, s.events, [&](auto& bytes) {
                 ReplayRecorder head;
@@ -42,6 +43,7 @@ struct ReplayAccess {
     }
     static unsigned stage() { return sdl::app->replay_cursor->stage()->number; }
     static unsigned frame() { return sdl::app->replay_cursor->frame_index(); }
+    static bool finished() { return sdl::app->pause && sdl::app->pause->active(); }
     static bool needsStage() { return sdl::app->stage_transition_loading; }
     static bool step() { return sdl::app->step({}, 60, false); }
 };

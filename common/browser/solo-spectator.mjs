@@ -1,6 +1,6 @@
 const products = new Set(['th13', 'th15', 'th16', 'th17']);
 const path = 'v1/me/solo-broadcast';
-const defaults = {waitingForRun:false, position:0, received:0, stage:0, current:null, paused:false, buffering:false, followingLive:true, rate:1};
+const defaults = {waitingForRun:false, position:0, received:0, stage:0, current:null, paused:false, finished:false, buffering:false, followingLive:true, rate:1};
 
 // This module never drives the publisher's game. Only an opted-in session
 // allocates a socket and periodically reads completed native recording entries.
@@ -114,7 +114,7 @@ function viewer(runtime, get, update, fail) {
   function restart() {
     instance?.dispose();
     m = null;
-    update({position:0, stage:0, buffering:true});
+    update({position:0, stage:0, finished:false, buffering:true});
     const next = instance = replayInstance(runtime);
     next.ready.then(module => {
       if (next !== instance) return;
@@ -128,7 +128,7 @@ function viewer(runtime, get, update, fail) {
     }).catch(e => {if (next === instance) fail(e);});
   }
   function schedule() {
-    if (m && !animation && (!get().paused || target != null)) animation = requestAnimationFrame(tick);
+    if (m && !get().finished && !animation && (!get().paused || target != null)) animation = requestAnimationFrame(tick);
   }
   function tick(time) {
     animation = 0;
@@ -136,7 +136,7 @@ function viewer(runtime, get, update, fail) {
     const chasing = target != null || (state.followingLive && state.received - state.position > 24);
     credit = chasing ? 120 : Math.min(16, credit + Math.min(100, time - lastTime) * 0.06 * state.rate);
     lastTime = time;
-    let {stage, position} = state, waiting = false;
+    let {stage, position} = state, waiting = false, finished = false;
     const until = performance.now() + 10;
     try {
       m._sdl_defer?.(1);
@@ -145,6 +145,7 @@ function viewer(runtime, get, update, fail) {
         if (position >= state.received) {waiting = true; break;}
         const step = m._eagler_stream_step();
         if (step < 0) throw Error('Replay step failed');
+        if (step === 2) {finished = true; target = null; break;}
         if (!step) {waiting = true; break;}
         stage = m._eagler_stream_stage();
         position = (starts.get(stage) ?? 0) + m._eagler_stream_frame();
@@ -154,7 +155,7 @@ function viewer(runtime, get, update, fail) {
     } catch (error) { fail(error); return; }
     finally {m?._sdl_defer?.(0);}
     if (waiting) credit = 0;
-    update({stage, position, buffering:waiting && !ended});
+    update({stage, position, finished, buffering:waiting && !ended});
     if (!waiting) schedule();
   }
   return {

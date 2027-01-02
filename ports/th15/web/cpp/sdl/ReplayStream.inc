@@ -4,13 +4,16 @@ namespace th15 {
 struct ReplayAccess {
     static int read(eagler::replay::Capture& c) {
         auto& a = sdl::app;
-        if (!a || !a->run || !a->replay || (a->scene() && (a->scene()->battle.session.mode_flags & 0x300))) return 1;
+        if (!a || !a->run || !a->replay || a->progress.continues ||
+            (a->scene() && (a->scene()->battle.session.mode_flags & 0x300))) return 1;
         auto* rec = a->replay->live();
         if (!rec) return 1;
         const auto& p = a->practice.run;
         c.describe(rec->description().data(), 0x94, 0x8c, 0x90, 0xa0,
                    a->practice.active ? p.section : 0, a->practice.active ? p.phase : 0);
-        return eagler::replay::readPacked(c, *rec, [&](auto& head) {
+        unsigned plays = 0;
+        for (const auto& character : a->records.characters) plays += character.modes[1].plays;
+        return eagler::replay::readPacked(c, *rec, plays, [&](auto& head) {
             return !a->practice.active || head.set_practice(p);
         }, [](auto&, const auto&){});
     }
@@ -41,6 +44,7 @@ struct ReplayAccess {
     }
     static unsigned stage() { return file().selected; }
     static unsigned frame() { return file().frame(); }
+    static bool finished() { return sdl::app->pause && sdl::app->pause->state.screen != PauseScreen::Inactive; }
     static bool needsStage() { return sdl::app->pending_load == 2; }
     static bool step() { return sdl::app->step(0, 0, 0, 60, false); }
 };

@@ -4,12 +4,13 @@ namespace th16 {
 struct ReplayAccess {
     static GameSession& game() { return app->session; }
     static int read(eagler::replay::Capture& c) {
-        if (!app || !game().game_live || game().game.mode == 1) return 1;
+        if (!app || !game().game_live || game().game.mode == 1 || game().globals.continues) return 1;
         const auto& rec = game().replay_recording_;
+        unsigned plays = 0;
+        for (const auto& block : game().scores.blocks) plays += block.play_count;
         for (size_t i = 0; i < rec.stages.size() + rec.stage_open; ++i) {
             const auto& s = i < rec.stages.size() ? rec.stages[i] : rec.current;
-            if (c.stage == s.stage && c.offset > s.frames) return 2;
-            if (!c.take(s.stage, s.frames)) continue;
+            if (!c.take(s.stage, s.frames, plays, s.rng_seed)) continue;
             const auto& p = game().practice_selection;
             c.describe(rec.user.data(), 0x8c, 0x84, 0x9c, 0x98,
                        p.active ? p.section : 0, p.active ? p.phase : 0);
@@ -52,12 +53,16 @@ struct ReplayAccess {
         if (first) {
             g.apply_replay_start(r.stage - 1);
             g.leave_title();
-            return g.start_game_direct(1);
+            // Same transition as PracticeFromTitle. Boot banks are already loaded.
+            if (!g.enter_game(1)) return false;
+            g.supervisor.current = g.supervisor.requested = SceneId::Game;
+            return true;
         }
         return true;
     }
     static unsigned stage() { return game().replay_file_.stages[game().replay_cursor_.stage_index].stage; }
     static unsigned frame() { return game().replay_cursor_.frame_index; }
+    static bool finished() { return game().menu_live && game().menu.mode != GameMenu::Closed; }
     static bool needsStage() {
         return game().globals.scene_request == i32(SceneId::NextStage) ||
                game().supervisor.requested == SceneId::NextStage;
@@ -66,7 +71,8 @@ struct ReplayAccess {
         if (!game().logic_step()) return false;
         app->audio.pump();
         app->graphics.present();
-        return !game().replay_cursor_.ended;
+        // The previous segment can be exhausted until replay_stage_start_ selects the next one.
+        return true;
     }
 };
 }

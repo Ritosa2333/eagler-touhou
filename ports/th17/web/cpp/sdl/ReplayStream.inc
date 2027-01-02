@@ -4,12 +4,14 @@ namespace th17 {
 struct ReplayAccess {
     static int read(eagler::replay::Capture& c) {
         auto& a = sdl::app;
-        if (!a || !a->run) return 1;
+        if (!a || !a->run || a->progress.scoring.continues) return 1;
         auto* rec = a->recording.get();
         if (!rec) return 1;
         const auto& p = a->practice.active;
         c.describe(rec->description().data(), 0x90, 0x88, 0x8c, 0x9c, p.section, p.phase);
-        return eagler::replay::readPacked(c, *rec, [&](auto& head) {
+        unsigned plays = 0;
+        for (auto count : a->records.game.starts) plays += count;
+        return eagler::replay::readPacked(c, *rec, plays, [&](auto& head) {
             head.use_current_web_rules();
             head.use_practice(p);
             return true;
@@ -55,8 +57,16 @@ struct ReplayAccess {
     }
     static unsigned stage() { return file().selected; }
     static unsigned frame() { return file().frame(); }
+    static bool finished() { return sdl::app->pause && sdl::app->pause->state.screen != PauseScreen::Inactive; }
     static bool needsStage() { return sdl::app->flow.pending == AppScene::NextStage; }
-    static bool step() { return sdl::app->step(0, 0, 0, 60, false); }
+    static bool step() {
+        // NextStage normally consumes the next header in the outgoing frame.
+        // Resume the pending transition without ticking that frame a second time.
+        auto& a = *sdl::app;
+        if (needsStage()) return a.advance_flow();
+        const auto stop = file().stage(stage() + 1) ? AppScene::Uninitialized : AppScene::NextStage;
+        return a.step(0, 0, 0, 60, false, stop);
+    }
 };
 }
 EAGLER_REPLAY_STREAM(th17::ReplayAccess)

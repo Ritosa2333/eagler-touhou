@@ -1,6 +1,6 @@
 # 文档总表
 
-共 939 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 940 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -550,6 +550,7 @@
 | 历史记录 | [archive/shared-input-audio-20261030/README.md](../archive/shared-input-audio-20261030/README.md) | 全作触点与音效核对 ｜ 2026-10-30 |
 | 历史记录 | [archive/site-recovery-20261028/README.md](../archive/site-recovery-20261028/README.md) | 网页入口回退发布 |
 | 历史记录 | [archive/solo-spectator-20270102/README.md](../archive/solo-spectator-20270102/README.md) | 单人旁观 ｜ 2027-01-02 |
+| 历史记录 | [archive/solo-spectator-20270102/followup.md](../archive/solo-spectator-20270102/followup.md) | 单人旁观复验 |
 | 历史记录 | [archive/th03-netplay-pacing-20261209/README.md](../archive/th03-netplay-pacing-20261209/README.md) | TH03 双端联机帧节奏 |
 | 历史记录 | [archive/th03-result-timing-20261207/README.md](../archive/th03-result-timing-20261207/README.md) | th03 胜负报告时机 |
 | 历史记录 | [archive/th03-room-options-20261207/README.md](../archive/th03-room-options-20261207/README.md) | th03 房间等待设置验证 |
