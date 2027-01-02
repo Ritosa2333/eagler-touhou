@@ -21,12 +21,12 @@ const cases = [
   } }
 ];
 
-const preloadGames = Object.entries(PRODUCT_GAMES)
-  .filter(([, product]) => product.dataProvider === "emscripten-preload")
+const originalFileGames = Object.entries(PRODUCT_GAMES)
+  .filter(([, product]) => product.dataProvider === "original-files")
   .map(([game]) => game)
   .sort();
-assert.deepEqual(cases.map(test => test.game).sort(), preloadGames,
-  "preload shell execution cases must be updated when a formal emscripten-preload adapter is registered");
+assert.deepEqual(cases.map(test => test.game).sort(), originalFileGames,
+  "every original-files adapter needs a shell protocol case");
 
 for (const test of cases) {
   const runtimeEpoch = 23;
@@ -218,6 +218,7 @@ for (const test of cases) {
     throw new Error(`${test.game}: legacy TH06-named focus-hitbox alias escaped its compatibility boundary`);
   }
   {
+    context.Module.eaglerRoomPreview = true;
     const keyMessage = (request, down, code, key, keyCode) => message({
       origin: context.location.origin, source: parent, data: {
         protocol: "eagler-touhou/1", game: test.game, command: "keyboard", request,
@@ -249,6 +250,7 @@ for (const test of cases) {
         throw new Error(`${test.game}: thprac mouse ${type} did not reach the native SDL/ImGui bridge in 640x480 game coordinates`);
       }
     }
+    context.Module.eaglerRoomPreview = false;
   }
   {
     const packBytes = new Uint8Array([1, 2, 3]);
@@ -281,6 +283,15 @@ for (const test of cases) {
     if (!files.has(`/thcrap/${test.game}/test.bin`) || !replies.some(reply => reply.request === "static-pack-valid" && reply.ok)) {
       throw new Error(`${test.game}: valid static language pack was not installed`);
     }
+    context.Module.eaglerRoomPreview = true;
+    await message({ origin: context.location.origin, source: parent, data: {
+      protocol: "eagler-touhou/1", game: test.game, command: "configure", request: "room-options",
+      language: packManifest.language, music: "midi", resources: [], runtimeResources: [], sharedResources: [],
+      options: { touchEnabled: true, unlimitedTouch: true, touchBombZoneEnabled: true }
+    } });
+    assert.ok(replies.some(reply => reply.request === "room-options" && reply.ok));
+    assert.deepEqual(files.get(packManifest.files[0].path), [...packBytes],
+      `${test.game}: room options removed the mounted language pack`);
   }
   await message({ origin: context.location.origin, source: parent, data: {
     protocol: "eagler-touhou/1", game: test.game, command: "touch-controls", request: "touch-controls",
@@ -467,6 +478,7 @@ for (const test of cases) {
       bridgedUp?.id !== -1000001 || Math.abs(bridgedUp.x - 0.75) > 1e-6 || Math.abs(bridgedUp.y - (130 / 300)) > 1e-6) {
     throw new Error(`${test.game}: hosted direct-touch bridge did not map host viewport coordinates into Runtime canvas coordinates`);
   }
+  context.Module.eaglerRoomPreview = false;
   const mount = test.game === "th06" ? "/bgm" : "/bgm-ogg";
   const suffix = test.game === "th06" ? "th06" : "th07";
   const progressive = [1, 2, 3].map(index => ({
