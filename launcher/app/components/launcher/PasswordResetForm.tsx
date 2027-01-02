@@ -5,6 +5,8 @@ import {useLocale, type UiMessageKey} from '../../i18n';
 import {Input} from '../../ui/input';
 import {FormCallout} from '../../ui/form-callout';
 import {BookButton} from './BookButton';
+import {FieldError, PasswordStrengthMeter} from './AccountFieldFeedback';
+import {passwordMax, passwordMin} from '../../../src/contracts/password-strength.mts';
 import {PasswordField} from './PasswordField';
 
 export function PasswordResetForm({emailInputRef, onBack}: {emailInputRef: Ref<HTMLInputElement>; onBack(keyboard: boolean): void}) {
@@ -13,6 +15,10 @@ export function PasswordResetForm({emailInputRef, onBack}: {emailInputRef: Ref<H
   const [password, setPassword] = useState(''), [confirmation, setConfirmation] = useState('');
   const [sent, setSent] = useState(false), [done, setDone] = useState(false), [busy, setBusy] = useState(false);
   const [remaining, setRemaining] = useState(0), [error, setError] = useState<UiMessageKey | null>(null);
+  const passwordError = error === 'account.passwordWeak' || error === 'account.passwordLength' || error === 'account.passwordTooLong' ? error : undefined;
+  const codeError = error === 'account.codeRequired' || error === 'account.codeInvalid' ? error : undefined;
+  const emailError = error === 'account.emailInvalid' || error === 'account.disposableEmail' ? error : undefined;
+  const mismatch = error === 'account.passwordMismatch' || (confirmation.length > 0 && password !== confirmation);
   const task = useRef<AbortController | null>(null), codeInput = useRef<HTMLInputElement>(null);
   useEffect(() => () => task.current?.abort(), []);
   useEffect(() => {
@@ -21,13 +27,18 @@ export function PasswordResetForm({emailInputRef, onBack}: {emailInputRef: Ref<H
     return () => clearTimeout(timer);
   }, [remaining]);
   useEffect(() => {if (sent) codeInput.current?.focus();}, [sent]);
+  useEffect(() => {
+    if (!error || busy) return;
+    const field = passwordError ? 'password' : codeError ? 'code' : emailError ? 'email' : mismatch ? 'confirmation' : null;
+    if (field) document.getElementById(`account-reset-${field}`)?.focus();
+  }, [error, busy, passwordError, codeError, emailError, mismatch]);
   const request = async (reset: boolean) => {
     if (busy || (!reset && remaining)) return;
     setError(null);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {setError('account.emailInvalid');return;}
     if (reset) {
       if (!/^[0-9]{6}$/.test(code)) {setError('account.codeRequired');return;}
-      if (password.length < 8) {setError('account.passwordLength');return;}
+      if ([...password].length < passwordMin) {setError('account.passwordLength');return;}
       if (password !== confirmation) {setError('account.passwordMismatch');return;}
     }
     const controller = new AbortController();
@@ -51,17 +62,30 @@ export function PasswordResetForm({emailInputRef, onBack}: {emailInputRef: Ref<H
     <header><h1 id="account-title">{t('account.resetPassword')}</h1></header>
     {done ? <div className="account-reset-success"><FormCallout type="success" role="status">{t('account.passwordResetDone')}</FormCallout><BookButton variant="primary" className="account-submit" onClick={event => onBack(event.detail === 0)}>{t('account.login')}</BookButton></div> :
       <form method="post" onSubmit={submit} aria-busy={busy}>
-        <label>{t('account.email')}<Input ref={emailInputRef} className="max-[959px]:text-base" name="email" type="email" autoComplete="email" required disabled={busy || sent} value={email} onChange={event => setEmail(event.target.value)} placeholder="name@example.com"/></label>
+        <div className="grid gap-2"><label htmlFor="account-reset-email">{t('account.email')}</label>
+          <Input id="account-reset-email" aria-invalid={!!emailError || undefined} aria-describedby={emailError && 'reset-email-error'} ref={emailInputRef} className="max-[959px]:text-base" name="email" type="email" autoComplete="email" required disabled={busy || sent} value={email} onChange={event => {setEmail(event.target.value);if (emailError) setError(null);}} placeholder="name@example.com"/>
+          <FieldError id="reset-email-error" error={emailError}/>
+        </div>
         {sent && <>
           <FormCallout type="success" role="status">{t('account.resetCodeSent')}</FormCallout>
           <div className="account-code-field">
             <label htmlFor="account-reset-code">{t('account.emailCode')}</label>
-            <div className="account-code"><Input id="account-reset-code" ref={codeInput} className="max-[959px]:text-base" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} placeholder={t('account.codePlaceholder')}/><BookButton variant="action" type="button" disabled={busy || remaining > 0} onClick={() => void request(false)}>{remaining ? `${remaining}s` : t('account.resendCode')}</BookButton></div>
+            <div className="account-code"><Input id="account-reset-code" aria-invalid={!!codeError || undefined} aria-describedby={codeError && 'reset-code-error'} ref={codeInput} className="max-[959px]:text-base" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} placeholder={t('account.codePlaceholder')}/><BookButton variant="action" type="button" disabled={busy || remaining > 0} onClick={() => void request(false)}>{remaining ? `${remaining}s` : t('account.resendCode')}</BookButton></div>
+            <FieldError id="reset-code-error" error={codeError}/>
           </div>
-          <label htmlFor="account-reset-password">{t('account.newPassword')}<PasswordField id="account-reset-password" name="password" autoComplete="new-password" minLength={8} maxLength={128} required disabled={busy} value={password} onChange={event => setPassword(event.target.value)} placeholder={t('account.newPasswordPlaceholder')}/></label>
-          <label htmlFor="account-reset-confirmation">{t('account.confirmPassword')}<PasswordField id="account-reset-confirmation" name="confirmation" autoComplete="new-password" maxLength={128} required disabled={busy} value={confirmation} onChange={event => setConfirmation(event.target.value)} aria-invalid={confirmation.length > 0 && password !== confirmation ? true : undefined}/></label>
+          <div className="grid gap-2">
+            <label htmlFor="account-reset-password">{t('account.newPassword')}</label>
+            <PasswordField id="account-reset-password" name="password" autoComplete="new-password" minLength={passwordMin} maxLength={passwordMax} aria-invalid={!!passwordError || undefined} aria-describedby={passwordError && 'reset-password-error'} required disabled={busy} value={password} onChange={event => {setPassword(event.target.value);if (passwordError || error === 'account.passwordMismatch') setError(null);}} placeholder={t('account.newPasswordPlaceholder')}/>
+            <PasswordStrengthMeter password={password} email={email}/>
+            <FieldError id="reset-password-error" error={passwordError}/>
+          </div>
+          <div className="grid gap-2">
+            <label htmlFor="account-reset-confirmation">{t('account.confirmPassword')}</label>
+            <PasswordField id="account-reset-confirmation" name="confirmation" autoComplete="new-password" maxLength={passwordMax} required disabled={busy} value={confirmation} onChange={event => {setConfirmation(event.target.value);if (error === 'account.passwordMismatch') setError(null);}} aria-invalid={mismatch || undefined} aria-describedby={mismatch ? 'reset-confirmation-error' : undefined}/>
+            <FieldError id="reset-confirmation-error" error={mismatch ? 'account.passwordMismatch' : undefined}/>
+          </div>
         </>}
-        {error && <FormCallout type="error" role="alert">{t(error)}</FormCallout>}
+        {error && !passwordError && !codeError && !emailError && error !== 'account.passwordMismatch' && <FormCallout type="error" role="alert">{t(error)}</FormCallout>}
         <BookButton variant="primary" type="submit" className="account-submit" disabled={busy}>{sent ? t('account.resetPassword') : t('account.requestCode')}</BookButton>
         {sent && <BookButton variant="quiet" type="button" disabled={busy} onClick={() => {setSent(false);setRemaining(0);setCode('');setPassword('');setConfirmation('');setError(null);}}>{t('account.editDetails')}</BookButton>}
       </form>}

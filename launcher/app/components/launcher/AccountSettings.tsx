@@ -8,7 +8,7 @@ import {Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger} fr
 import {Toggle} from '../../ui/controls';
 import {Field, FieldContent, FieldGroup, FieldLabel} from '../../ui/field';
 import {animateSurface} from '../../ui/surface-motion';
-import {AccountRequestError,accountRequest,mailCaptchaError,notifyPublicProfileChange} from '../../services/account-client';
+import {AccountRequestError,accountRequest,accountInputError,mailCaptchaError,notifyPublicProfileChange} from '../../services/account-client';
 import {notifyAccountChange,notifyRoomProfileChange} from '../../services/account-session';
 import {prepareCroppedProfileImage, prepareStoredAvatarThumbnail, validateProfileImage, ProfileImageError, type ProfileImageCrop, type ProfileImageKind} from '../../services/profile-image';
 import {useLocale, type UiMessageKey} from '../../i18n';
@@ -25,6 +25,8 @@ import {gameDataViews, gameDataViewLabel, normalizeProfileDisplay, type ProfileD
 import {AppLink} from './AppLink';
 import {launcherSectionHref} from './launcher-sections';
 import {localeHome} from '../../../src/launcher/i18n.mts';
+import {FieldError, PasswordStrengthMeter} from './AccountFieldFeedback';
+import {passwordMin, passwordMax} from '../../../src/contracts/password-strength.mts';
 import './account-settings.css';
 
 type SaveProfile = (profile:Profile, display:ProfileDisplay, review?:ProfileReview) => void;
@@ -306,6 +308,8 @@ function SecuritySettings({username}: {username?: string}) {
   const {t} = useLocale();
   const [email,setEmail] = useState(''), [otp,setOtp] = useState(''), [sentTo,setSentTo] = useState('');
   const [current,setCurrent] = useState(''), [password,setPassword] = useState(''), [confirmation,setConfirmation] = useState('');
+  const [passwordError,setPasswordError] = useState<UiMessageKey>();
+  const mismatch = confirmation.length > 0 && password !== confirmation;
   const [feedback,setFeedback] = useState<UiMessageKey>(), [failure,setFailure] = useState<UiMessageKey>(), [pending,setPending] = useState(false);
   const [remaining,setRemaining] = useState(0);
   useEffect(()=>{
@@ -320,7 +324,11 @@ function SecuritySettings({username}: {username?: string}) {
       await accountRequest('auth/'+path,body,{emailCaptcha:path==='email-otp/request-email-change'});
       setFeedback(message);return true;
     } catch (cause) {
-      if (!(cause instanceof DOMException && cause.name === 'AbortError')) setFailure(mailCaptchaError(cause) ?? 'account.requestFailed');
+      const invalidPassword = path === 'change-password' && accountInputError(cause);
+      if (invalidPassword) {
+        setPasswordError(invalidPassword);
+        document.getElementById('settings-new-password')?.focus();
+      } else if (!(cause instanceof DOMException && cause.name === 'AbortError')) setFailure(mailCaptchaError(cause) ?? 'account.requestFailed');
       return false;
     }
     finally {setPending(false);}
@@ -351,7 +359,8 @@ function SecuritySettings({username}: {username?: string}) {
     <section className="settings-section"><h3>{t('profile.security.changePassword')}</h3>
       <form onSubmit={async event=>{
         event.preventDefault();
-        if (password!==confirmation) {setFeedback('profile.security.passwordMismatch');return;}
+        if (mismatch) {document.getElementById('settings-confirm-password')?.focus();return;}
+        setPasswordError(undefined);
         if (await send('change-password',{currentPassword:current,newPassword:password,revokeOtherSessions:true},'profile.security.passwordDone')) {setCurrent('');setPassword('');setConfirmation('');}
       }}>
         <FieldGroup>
@@ -359,10 +368,13 @@ function SecuritySettings({username}: {username?: string}) {
             <Input id="settings-current-password" type="password" autoComplete="current-password" required value={current} onChange={event=>setCurrent(event.target.value)}/>
           </FieldContent></Field>
           <Field orientation="responsive"><FieldLabel htmlFor="settings-new-password">{t('profile.security.newPassword')}</FieldLabel><FieldContent>
-            <Input id="settings-new-password" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={event=>setPassword(event.target.value)}/>
+            <Input id="settings-new-password" type="password" autoComplete="new-password" minLength={passwordMin} maxLength={passwordMax} required value={password} aria-invalid={!!passwordError || undefined} aria-describedby={passwordError && 'settings-password-error'} onChange={event=>{setPassword(event.target.value);setPasswordError(undefined);}}/>
+            <PasswordStrengthMeter password={password}/>
+            <FieldError id="settings-password-error" error={passwordError}/>
           </FieldContent></Field>
           <Field orientation="responsive"><FieldLabel htmlFor="settings-confirm-password">{t('profile.security.confirmPassword')}</FieldLabel><FieldContent>
-            <Input id="settings-confirm-password" type="password" autoComplete="new-password" minLength={8} required value={confirmation} aria-invalid={confirmation.length>0&&password!==confirmation||undefined} onChange={event=>setConfirmation(event.target.value)}/>
+            <Input id="settings-confirm-password" type="password" autoComplete="new-password" maxLength={passwordMax} required value={confirmation} aria-invalid={mismatch || undefined} aria-describedby={mismatch ? 'settings-confirm-error' : undefined} onChange={event=>setConfirmation(event.target.value)}/>
+            <FieldError id="settings-confirm-error" error={mismatch ? 'account.passwordMismatch' : undefined}/>
           </FieldContent></Field>
         </FieldGroup>
         <div className="settings-form-actions"><Button type="submit" variant="outline" disabled={pending}>{t('profile.security.changePassword')}</Button></div>

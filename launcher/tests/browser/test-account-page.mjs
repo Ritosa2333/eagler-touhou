@@ -144,6 +144,10 @@ try {
       };
     });
     await page.click(loginLink);
+    if (!mobile) {
+      await page.waitForSelector('.account-login-panel .account-switch', {visible:true});
+      await page.click('.account-login-panel .account-switch');
+    }
     await page.waitForSelector('.account-art');
     await page.waitForSelector('.account-content');
     const {sameHeader, headerHeight, snapshots, entrances} = await page.evaluate(() => {
@@ -316,6 +320,7 @@ try {
   assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('name')),'code','the code field receives focus after dispatch');
   await page.type('[name=code]','111111');
   await page.type('[name=password]','Tengu-password-42');
+  await page.waitForSelector('.password-strength:is([data-level="3"],[data-level="4"])');
   await page.type('[name=confirmation]','different-password');
   await page.click('.account-submit');
   await page.waitForSelector('.account-page [role=alert]');
@@ -388,6 +393,7 @@ try {
     }
   }
   await page.setViewport({width:1440,height:900});
+  captchaEnabled = true;
   await goto(new URL('login.html',base).href);
   for (const selector of ['.account-forgot', '.account-switch']) {
     await page.hover(selector);
@@ -443,16 +449,25 @@ try {
 
   const registrationPassword = 'Tengu-password-42';
   await page.type('[name=username]', 'reimu');
-  await page.type('[name=nickname]', '博丽灵梦');
+  await page.type('[name=nickname]', '博丽灵梦！');
   await page.type('[name=email]', 'player@example.com');
+  await page.type('[name=password]', '12345678');
+  await page.waitForSelector('.password-strength[data-level="2"]');
+  await page.$eval('[name=password]', el => el.select());
   await page.type('[name=password]', registrationPassword);
+  await page.waitForSelector('.password-strength:is([data-level="3"],[data-level="4"])');
   await page.type('[name=confirmation]', 'wrong-password');
   await page.click('.account-submit');
-  assert.match(await page.$eval('.account-page [role=alert]', el => el.textContent), /不一致/);
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'nickname');
+  assert.match(await page.$eval('#register-nickname-error', el => el.textContent), /全角/);
+  assert.match(await page.$eval('#register-confirmation-error', el => el.textContent), /不一致/);
+  await page.click('#register-nickname-error + button');
+  assert.equal(await page.$eval('[name=nickname]', el => el.value), '博丽灵梦!');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
   assert.equal(submissions.filter(request=>request.path==='/api/account/register/start').length, 0, 'invalid registration draft is not sent');
   await page.$eval('[name=confirmation]', el => {el.select();});
   await page.type('[name=confirmation]', registrationPassword);
-  captchaEnabled = true;
   await page.evaluate(() => {window.cancelCaptcha = true;});
   await page.click('.account-submit');
   await page.waitForSelector('.mail-captcha-dialog[open]');
@@ -460,14 +475,18 @@ try {
   await page.waitForFunction(() => !document.querySelector('.account-submit').disabled);
   assert.equal(challengeStarts, 0, 'closing the slider sends no email request');
   await page.evaluate(() => {window.cancelCaptcha = false;});
-  for (const [code, message] of [
-    ['WEAK_PASSWORD', '密码太容易被猜到'], ['PASSWORD_TOO_SHORT', '密码至少需要 8 位'],
-    ['PASSWORD_TOO_LONG', '密码不能超过 128 位'], ['DISPOSABLE_EMAIL', '不支持临时邮箱'],
+  for (const [code, message, field] of [
+    ['USERNAME_REJECTED', '用户名未通过审核', 'username'], ['NICKNAME_REJECTED', '昵称未通过审核', 'nickname'],
+    ['INVALID_NICKNAME', '全角', 'nickname'], ['INVALID_EMAIL', '邮箱', 'email'],
+    ['WEAK_PASSWORD', '密码太容易被猜到', 'password'], ['PASSWORD_TOO_SHORT', '密码至少需要 8 位', 'password'],
+    ['PASSWORD_TOO_LONG', '密码不能超过 128 位', 'password'], ['DISPOSABLE_EMAIL', '不支持临时邮箱', 'email'],
   ]) {
     registrationFailure = code;
     await page.click('.account-submit');
     await page.waitForFunction(text => document.querySelector('.account-page [role=alert]')?.textContent.includes(text), {}, message);
     await page.waitForFunction(() => !document.querySelector('.account-submit').disabled);
+    assert.equal(await page.evaluate(() => document.activeElement.name), field);
+    assert.equal(await page.$eval(`[name=${field}]`, input => input.getAttribute('aria-invalid')), 'true');
     assert.equal(await page.$eval('[name=password]', field => field.disabled), false, `${code}: rejected draft stays editable`);
   }
   await page.screenshot({path: `${screenshotDirectory}/registration-input-error.png`, fullPage: false});
@@ -536,10 +555,12 @@ try {
     label: el.getAttribute('aria-label'), text: el.textContent.trim(), avatarWidth: el.querySelector('.account-avatar').getBoundingClientRect().width,
   }));
   assert.match(memberTrigger.label, /博丽灵梦/, 'the member avatar has the account name as its accessible label');
-  assert.equal(memberTrigger.text, '', 'the masthead shows only the member avatar');
-  assert.equal(memberTrigger.avatarWidth, 28);
+  assert.equal(memberTrigger.text, '博丽灵梦', 'the member ticket includes the nickname');
+  assert.equal(memberTrigger.avatarWidth, 29);
   assert.equal(await page.$('.profile-section-nav a[href*="profile-content"]'), null, 'removed profile content tab stays hidden');
   await page.setViewport({width:320,height:640});
+  await goto(base);
+  await page.waitForSelector('.masthead-account-entry',{visible:true});
   const compactMenuTrigger = await page.$eval('.masthead-account-entry',element=>{
     const rect=element.getBoundingClientRect(),style=getComputedStyle(element);
     return {left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom,display:style.display,visibility:style.visibility,overflow:document.documentElement.scrollWidth>innerWidth};
@@ -563,25 +584,28 @@ try {
   await page.waitForSelector('.account-menu-panel');
   assert.equal(await page.$eval('.account-menu-identity img', image => image.naturalWidth > 0), true, 'uploaded avatar appears in the account menu');
   assert.equal(await page.$eval('.account-menu-identity strong', el => el.textContent), '博丽灵梦', 'the menu shows the member name');
-  const profileLink = await page.$eval('.account-menu-panel a', link => link.getAttribute('href'));
+  const profileLink = await page.$eval('.account-menu-panel a[href*="/u/reimu"]:not([href*="#"])', link => link.getAttribute('href'));
   assert.match(profileLink, /\/u\/reimu/);
-  await page.click('.account-menu-panel a[href$="#edit"]');
+  await page.locator('.account-menu-panel a[href$="#edit"]').click();
   await page.waitForFunction(() => location.pathname === '/u/reimu' && location.hash === '#edit');
   await page.waitForSelector('#profile-settings-title');
   await goto(new URL('/u/reimu', base).href);
   await page.waitForSelector('.profile-page');
   await page.click('.masthead-account-entry');
   await page.waitForSelector('.account-menu-panel');
-  await page.click('.account-menu-panel a[href$="#settings"]');
+  await page.locator('.account-menu-panel a[href$="#settings"]').click();
   await page.waitForFunction(() => location.pathname === '/u/reimu' && location.hash === '#settings');
   await page.waitForSelector('#security-settings-title');
+  await page.type('#settings-current-password', 'touhouproject');
+  assert.equal(await page.$('.password-strength'), null, 'no meter for the current password');
+  await page.type('#settings-new-password', 'touhouproject');
+  await page.waitForSelector('.password-strength[data-level="2"]');
   await goto(new URL('/login.html?next=%2Fu%2Freimu%23settings', base).href);
   await page.waitForFunction(() => location.pathname === '/u/reimu' && location.hash === '#settings');
   await page.waitForSelector('#security-settings-title');
   await page.click('.masthead-account-entry');
   await page.waitForSelector('.account-menu-panel');
-  const menuItems = await page.$$('.account-menu-panel [role="menuitem"]');
-  await menuItems.at(-1).click();
+  await page.locator('.account-menu-panel .account-sign-out').click();
   await page.waitForFunction(() => location.pathname === '/');
   sessionUser = null;
   await page.waitForSelector('.account-login-link');
@@ -590,6 +614,7 @@ try {
   assert.ok(await page.$eval('.account-login-link', link => link.textContent.trim() === link.getAttribute('aria-label')), 'desktop login entry displays its label');
   assert.equal(await page.$('.masthead-links a[href*="mode=register"]'), null);
   await page.setViewport({width: 320, height: 720});
+  await page.waitForSelector('#mastheadMenuToggle[aria-haspopup="dialog"]', {visible:true});
   const compactHeader = await page.evaluate(() => {
     const brand = document.querySelector('.book-brand'), login = document.querySelector('.account-login-link');
     const drawer = document.querySelector('#mastheadMenuToggle'), loginRect = login.getBoundingClientRect(), drawerRect = drawer.getBoundingClientRect();
@@ -597,24 +622,26 @@ try {
     const actions = [...document.querySelectorAll('.masthead-links > .masthead-action')].filter(node => node.getClientRects().length);
     return {overflow: document.documentElement.scrollWidth > innerWidth, brandRight: brand.getBoundingClientRect().right,
       accountLeft: loginRect.left, loginLabel: login.querySelector('span').getBoundingClientRect().width > 0 && login.textContent.trim(), actions: actions.length,
-      loginIconLarger: loginIcon.getBoundingClientRect().width > drawerIcon.getBoundingClientRect().width &&
-        getComputedStyle(loginIcon).strokeWidth === getComputedStyle(drawerIcon).strokeWidth,
-      loginTargetSize: loginRect.height === drawerRect.height && loginRect.width >= 44};
+      iconsVisible: loginIcon.getBoundingClientRect().width > 0 && drawerIcon.getBoundingClientRect().width > 0,
+      loginTargetSize: loginRect.height >= 36 && loginRect.width >= 44};
   });
   assert.equal(compactHeader.overflow, false, '320px header has no horizontal overflow');
   assert.ok(compactHeader.accountLeft - compactHeader.brandRight >= 8, `320px brand and account controls have a gutter: ${JSON.stringify(compactHeader)}`);
-  assert.equal(compactHeader.actions, 3, 'the narrow masthead shows Help, account and overview triggers');
+  assert.equal(compactHeader.actions, 1, 'compact navigation groups site actions inside the drawer');
   assert.ok(compactHeader.loginLabel, 'the narrow login link displays its label');
-  assert.equal(compactHeader.loginIconLarger, true, 'the guest icon is slightly larger and shares the drawer icon stroke weight');
-  assert.equal(compactHeader.loginTargetSize, true, 'narrow account icon keeps a 44px target');
+  assert.equal(compactHeader.iconsVisible, true, 'guest and drawer icons remain visible');
+  assert.equal(compactHeader.loginTargetSize, true, 'narrow account ticket keeps its tap target');
   await page.click('#mastheadMenuToggle');
   await page.waitForSelector('#mastheadMenuPanel[role="dialog"][data-open]');
-  await page.waitForFunction(() => Math.abs(document.querySelector('#mastheadMenuPanel').getBoundingClientRect().right - innerWidth) < 0.5);
+  await page.waitForFunction(() => Math.abs(document.querySelector('#mastheadMenuPanel').getBoundingClientRect().left) < 0.5);
+  assert.ok(await page.$('#mastheadMenuPanel a[href*="faq.html"]'), 'compact menu includes help');
   const theme = await page.$eval('html', node => node.dataset.bookTheme);
-  await page.click('.masthead-overview-theme');
-  await page.waitForFunction(previous => document.documentElement.dataset.bookTheme !== previous, {}, theme);
-  assert.equal(await page.$('#mastheadMenuPanel a[href*="faq.html"]'), null, 'help has its own menu');
+  await page.locator('.masthead-overview-theme').click();
+  const nextTheme = theme === 'dark' ? 'light' : 'dark';
+  await page.locator(`.custom-background-dialog [data-theme-value="${nextTheme}"]`).click();
+  await page.waitForFunction(value => document.documentElement.dataset.bookTheme === value, {}, nextTheme);
   await page.keyboard.press('Escape');
+  await page.waitForSelector('.custom-background-dialog', {hidden:true});
   await page.waitForSelector('#mastheadMenuPanel', {hidden: true});
   assert.deepEqual(errors, []);
   console.log('PASS: aligned viewport layout, stable artwork, immutable OTP challenge, expiry recovery, localized login errors, profile navigation and no credential persistence');

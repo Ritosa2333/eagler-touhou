@@ -9642,6 +9642,52 @@
     "id": "account_usernameFormat",
     "params": []
   },
+  "account.nicknameRequired": {
+    "id": "account_nicknameRequired",
+    "params": []
+  },
+  "account.nicknameFormat": {
+    "id": "account_nicknameFormat",
+    "params": []
+  },
+  "account.nicknameSuggestion": {
+    "id": "account_nicknameSuggestion",
+    "params": [
+      "name"
+    ]
+  },
+  "account.usernameRejected": {
+    "id": "account_usernameRejected",
+    "params": []
+  },
+  "account.nicknameRejected": {
+    "id": "account_nicknameRejected",
+    "params": []
+  },
+  "account.nameRejected": {
+    "id": "account_nameRejected",
+    "params": []
+  },
+  "account.strength": {
+    "id": "account_strength",
+    "params": []
+  },
+  "account.strengthShort": {
+    "id": "account_strengthShort",
+    "params": []
+  },
+  "account.strengthWeak": {
+    "id": "account_strengthWeak",
+    "params": []
+  },
+  "account.strengthAcceptable": {
+    "id": "account_strengthAcceptable",
+    "params": []
+  },
+  "account.strengthStrong": {
+    "id": "account_strengthStrong",
+    "params": []
+  },
   "account.nicknameLength": {
     "id": "account_nicknameLength",
     "params": []

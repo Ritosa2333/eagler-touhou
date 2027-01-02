@@ -45,7 +45,6 @@
 .account-terms-reading li{margin-block:3px;padding-inline-start:0}
 .account-terms-reading:focus-visible{outline:2px solid var(--kit-ring);outline-offset:-2px}
 .account-terms-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:8px}
- .account-field-error{color:var(--kit-destructive);font-size:12px}
 .account-back{margin:0 0 24px;padding-inline:0;color:var(--book-muted)}
 .account-back svg{width:16px;height:16px}
 .account-reset-success{display:grid;gap:18px}

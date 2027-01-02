@@ -8,6 +8,9 @@ import {AccountFormLoading, AccountPageFrame} from './AccountPageLoading';
 import {BookButton} from './BookButton';
 import {useEffect, useLayoutEffect, useRef, useState, type FormEvent} from 'react';
 import {AccountLoginForm} from './AccountLoginForm';
+import {normalizePublicNickname} from '../../../src/contracts/public-nickname.mts';
+import {passwordMax, passwordMin} from '../../../src/contracts/password-strength.mts';
+import {FieldError, PasswordStrengthMeter} from './AccountFieldFeedback';
 import {PasswordField} from './PasswordField';
 import {PasswordResetForm} from './PasswordResetForm';
 import {useHref, useLocation, useNavigate, useSearchParams} from 'react-router';
@@ -18,6 +21,8 @@ import {LauncherBack} from './LauncherBack';
 import {localeHome} from '../../../src/launcher/i18n.mts';
 
 type RegistrationChallenge = {challengeId: string; expiresAt: number};
+type RegistrationField = 'username' | 'nickname' | 'email' | 'password' | 'confirmation' | 'code';
+type FieldErrors = Partial<Record<RegistrationField, UiMessageKey>>;
 type AccountMode = 'login' | 'register' | 'reset';
 
 export function AccountPage(props: {artworkSrc?:string}) {
@@ -72,8 +77,38 @@ function AccountForm() {
   const [code, setCode] = useState('');
   useEffect(() => {if (registrationLocked) codeInput.current?.focus();}, [registrationLocked]);
   const [remaining, setRemaining] = useState(0), [registrationExpired, setRegistrationExpired] = useState(false);
-  const [message, setMessage] = useState<UiMessageKey | null>(null), [error, setError] = useState<UiMessageKey | null>(null);
-  const messageRef = useRef<HTMLDivElement>(null);
+  const [message, setMessage] = useState<UiMessageKey | null>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const form = useRef<HTMLFormElement>(null);
+  const pendingFocus = useRef(false);
+  const showErrors = (next: FieldErrors) => {
+    pendingFocus.current = true;
+    setErrors(next);
+  };
+  useLayoutEffect(() => {
+    if (!pendingFocus.current || busy || !Object.keys(errors).length) return;
+    pendingFocus.current = false;
+    form.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]:enabled')?.focus();
+  }, [errors, busy]);
+  const clearError = (field: string) => {
+    setApiError(null);
+    setErrors(previous => {
+      const next = {...previous};
+      delete next[field as RegistrationField];
+      if (field === 'password') delete next.confirmation;
+      return next;
+    });
+  };
+  const mismatch = confirmation.length > 0 && registrationPassword !== confirmation;
+  const fieldError = (field: RegistrationField) =>
+    field === 'confirmation' && mismatch ? 'account.passwordMismatch' : errors[field];
+  const fieldProps = (field: RegistrationField, help?: string) => ({
+    'aria-invalid': fieldError(field) ? true : undefined,
+    'aria-describedby': [help, fieldError(field) && `register-${field}-error`].filter(Boolean).join(' ') || undefined,
+  });
+  const feedback = (field: RegistrationField) =>
+    <FieldError id={`register-${field}-error`} error={fieldError(field)}/>;
+  const normalizedNickname = normalizePublicNickname(nickname);
   useEffect(() => {
     if (!remaining) return;
     const timer = window.setTimeout(() => setRemaining(value => Math.max(0, value - 1)), 1000);
@@ -81,42 +116,63 @@ function AccountForm() {
   }, [remaining]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: A sent registration draft stays bound to its challenge across modes.
   useEffect(() => {
-    setApiError(null); setMessage(null); setError(null);
+    setApiError(null); setMessage(null); setErrors({});
     if (!registrationLocked) {
       setChallenge(null); setRemaining(0); setRegistrationPassword(''); setConfirmation(''); setCode(''); setRegistrationExpired(false); setTermsAccepted(false);
     }
   }, [registering, resetting]);
-  useEffect(() => {if (error) messageRef.current?.focus();}, [error]);
-  const errorMessage = (cause: unknown, operation: 'start' | 'resend' | 'verify'): UiMessageKey => {
-    const inputError = mailCaptchaError(cause) ?? accountInputError(cause);
-    if (inputError) return inputError;
+  const registrationError = (cause: unknown, operation: 'start' | 'resend' | 'verify') => {
     const code = cause instanceof AccountRequestError ? cause.code : '';
     const status = cause instanceof AccountRequestError ? cause.status : undefined;
-    if (['USERNAME_IS_ALREADY_TAKEN', 'USERNAME_ALREADY_EXISTS'].includes(code)) return 'account.usernameInUse';
-    if (code === 'CONTENT_REJECTED') return 'nickname.rejected';
-    if (code === 'REVIEW_UNAVAILABLE') return 'chat.reviewUnavailable';
-    if (status === 409) return 'account.emailInUse';
-    if (status === 410) return 'account.codeExpired';
-    if (status === 400 && operation === 'verify') return 'account.codeInvalid';
-    if (['USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL', 'USER_ALREADY_EXISTS'].includes(code)) return 'account.emailInUse';
-    if (['INVALID_EMAIL_OR_PASSWORD', 'INVALID_USERNAME_OR_PASSWORD'].includes(code)) return 'account.credentialsInvalid';
-    if (['INVALID_OTP', 'INVALID_EMAIL_OTP', 'OTP_EXPIRED', 'VERIFICATION_CODE_EXPIRED'].includes(code)) return 'account.codeInvalid';
-    if (code === 'TOO_MANY_REQUESTS') return 'account.tooManyRequests';
-    return 'account.requestFailed';
+    if (status === 410) {setRegistrationExpired(true);return;}
+    const captcha = mailCaptchaError(cause);
+    if (captcha) {setApiError(captcha);return;}
+    const inputError = accountInputError(cause);
+    const problem = (field: RegistrationField, key: UiMessageKey) => {
+      if (field !== 'code' && registrationLocked) {
+        setChallenge(null); setCode(''); setRemaining(0);
+      }
+      showErrors({[field]: key});
+    };
+    if (inputError) return problem(inputError === 'account.disposableEmail' ? 'email' : 'password', inputError);
+    if (code === 'INVALID_EMAIL') return problem('email', 'account.emailInvalid');
+    if (code === 'INVALID_USERNAME') return problem('username', 'account.usernameFormat');
+    if (code === 'INVALID_NICKNAME') return problem('nickname', 'account.nicknameFormat');
+    if (code === 'USERNAME_REJECTED') return problem('username', 'account.usernameRejected');
+    if (code === 'NICKNAME_REJECTED') return problem('nickname', 'account.nicknameRejected');
+    if (['USERNAME_IS_ALREADY_TAKEN', 'USERNAME_ALREADY_EXISTS'].includes(code)) return problem('username', 'account.usernameInUse');
+    if (status === 409 || ['USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL', 'USER_ALREADY_EXISTS'].includes(code))
+      return problem('email', 'account.emailInUse');
+    if (code === 'CONTENT_REJECTED') {
+      setChallenge(null); setCode(''); setRemaining(0);
+      setApiError('account.nameRejected');
+      return;
+    }
+    if (code === 'REVIEW_UNAVAILABLE') {setApiError('chat.reviewUnavailable');return;}
+    if (status === 429 || code === 'TOO_MANY_REQUESTS') {setApiError('account.tooManyRequests');return;}
+    if (operation === 'verify' && (status === 400 || ['INVALID_OTP', 'INVALID_EMAIL_OTP', 'OTP_EXPIRED', 'VERIFICATION_CODE_EXPIRED'].includes(code)))
+      return problem('code', 'account.codeInvalid');
+    setApiError('account.requestFailed');
   };
   const sendCode = async () => {
     if (busy || remaining || !termsAccepted) return;
-    setError(null); setMessage(null); setApiError(null);
+    setErrors({}); setMessage(null); setApiError(null);
     const codeTarget = email.trim();
     if (!registrationLocked) {
-      if (!username.trim() || !nickname.trim()) {setError('account.usernameRequired'); return;}
-      if (!/^[A-Za-z0-9_.]{3,12}$/.test(username.trim())) {setError('account.usernameFormat');return;}
-      if ([...nickname.trim()].length>12) {setError('account.nicknameLength');return;}
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(codeTarget)) {setError('account.emailInvalid'); return;}
-      if (registrationPassword.length < 8) {setError('account.passwordLength'); return;}
-      if (registrationPassword !== confirmation) {setError('account.passwordMismatch'); return;}
+      const invalid: FieldErrors = {};
+      if (!username.trim()) invalid.username = 'account.usernameRequired';
+      else if (!/^[A-Za-z0-9_.]{3,12}$/.test(username.trim())) invalid.username = 'account.usernameFormat';
+      if (!nickname.trim()) invalid.nickname = 'account.nicknameRequired';
+      else if ([...nickname.trim()].length > 12) invalid.nickname = 'account.nicknameLength';
+      else if (normalizedNickname !== nickname.trim()) invalid.nickname = 'account.nicknameFormat';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(codeTarget) || codeTarget.length > 254 || form.current?.querySelector<HTMLInputElement>('[name=email]')?.validity.typeMismatch)
+        invalid.email = 'account.emailInvalid';
+      if (!registrationPassword) invalid.password = 'account.passwordRequired';
+      else if ([...registrationPassword].length < passwordMin) invalid.password = 'account.passwordLength';
+      else if (registrationPassword.length > passwordMax) invalid.password = 'account.passwordTooLong';
+      if (registrationPassword !== confirmation) invalid.confirmation = 'account.passwordMismatch';
+      if (Object.keys(invalid).length) {showErrors(invalid);return;}
     }
-    if (!codeTarget) {setError('account.emailInvalid'); return;}
     setBusy(true);
     try {
       if (registrationLocked) {
@@ -137,9 +193,7 @@ function AccountForm() {
       setRegistrationExpired(false); setRemaining(60); setMessage('account.codeSent');
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') return;
-      const expired = cause instanceof AccountRequestError && cause.status === 410;
-      setRegistrationExpired(expired);
-      setApiError(expired ? null : errorMessage(cause, registrationLocked ? 'resend' : 'start'));
+      registrationError(cause, registrationLocked ? 'resend' : 'start');
     }
     finally {setBusy(false);}
   };
@@ -147,8 +201,8 @@ function AccountForm() {
     event.preventDefault();
     if (busy || !termsAccepted) return;
     if (!registrationLocked) {await sendCode(); return;}
-    setError(null); setMessage(null); setApiError(null);
-    if (!challenge || registrationExpired || code.length !== 6) {setError('account.codeRequired'); return;}
+    setErrors({}); setMessage(null); setApiError(null);
+    if (!challenge || registrationExpired || code.length !== 6) {showErrors({code:'account.codeRequired'}); return;}
     setBusy(true);
     try {
       await accountRequest('account/register/verify', {
@@ -157,12 +211,7 @@ function AccountForm() {
       notifyAccountChange();
       window.location.replace(loginDestination());
     } catch (cause) {
-      const expired = cause instanceof AccountRequestError && cause.status === 410;
-      setRegistrationExpired(expired);
-      if (cause instanceof AccountRequestError && cause.code === 'CONTENT_REJECTED') {
-        setChallenge(null); setRemaining(0); setCode('');
-      }
-      setApiError(expired ? null : errorMessage(cause, 'verify'));
+      registrationError(cause, 'verify');
     }
     finally {setBusy(false);}
   };
@@ -177,34 +226,52 @@ function AccountForm() {
   return <><div className="account-content">
         <div key={activeMode} className="account-mode-content">
         <header><h1 id="account-title">{t('account.registerTitle')}</h1></header>
-        <form method="post" onSubmit={submit} aria-busy={busy}>
+        <form ref={form} method="post" noValidate onSubmit={submit} aria-busy={busy}
+          onChange={event => {if (event.target instanceof HTMLInputElement) clearError(event.target.name);}}>
           <div className="grid min-w-0 gap-2">
             <div className="flex items-center gap-1">
               <label htmlFor="account-username">{t('account.username')}</label>
               <FieldHelp id="account-username-help" label={t('account.username')}>{t('account.usernameHelp')}</FieldHelp>
             </div>
-            <Input id="account-username" aria-describedby="account-username-help" ref={entryInput} className="max-[959px]:text-base" name="username" autoComplete="username" minLength={3} maxLength={12} pattern="[A-Za-z0-9_.]{3,12}" required disabled={busy || registrationLocked} value={username} onChange={event => setUsername(event.target.value)}/>
+            <Input id="account-username" {...fieldProps('username', 'account-username-help')} ref={entryInput} className="max-[959px]:text-base" name="username" autoComplete="username" minLength={3} maxLength={12} pattern="[A-Za-z0-9_.]{3,12}" required disabled={busy || registrationLocked} value={username} onChange={event => setUsername(event.target.value)}/>
+            {feedback('username')}
           </div>
           <div className="grid min-w-0 gap-2">
             <div className="flex items-center gap-1">
               <label htmlFor="account-nickname">{t('account.nickname')}</label>
               <FieldHelp id="account-nickname-help" label={t('account.nickname')}>{t('account.nicknameHelp')}</FieldHelp>
             </div>
-            <Input id="account-nickname" aria-describedby="account-nickname-help" className="max-[959px]:text-base" name="nickname" required maxLength={24} disabled={busy || registrationLocked} value={nickname} onChange={event => setNickname([...event.target.value].slice(0,12).join(''))}/>
+            <Input id="account-nickname" {...fieldProps('nickname', 'account-nickname-help')} className="max-[959px]:text-base" name="nickname" required maxLength={24} disabled={busy || registrationLocked} value={nickname} onChange={event => setNickname(event.target.value)}/>
+            {feedback('nickname')}
+            {errors.nickname === 'account.nicknameFormat' && normalizedNickname && normalizedNickname !== nickname.trim() &&
+              <BookButton variant="quiet" type="button" className="justify-self-start" onClick={() => {
+                setNickname(normalizedNickname); clearError('nickname');
+                form.current?.querySelector<HTMLInputElement>('[name=nickname]')?.focus();
+              }}>{t('account.nicknameSuggestion', {name: normalizedNickname})}</BookButton>}
           </div>
-          <label>{t('account.email')}<Input className="max-[959px]:text-base" name="email" type="email" autoComplete="email" required disabled={busy || registrationLocked} value={email} onChange={event => setEmail(event.target.value)} placeholder="name@example.com"/></label>
-          <div className="account-password-field">
+          <div className="grid min-w-0 gap-2">
+            <label htmlFor="account-email">{t('account.email')}</label>
+            <Input id="account-email" {...fieldProps('email')} className="max-[959px]:text-base" name="email" type="email" autoComplete="email" required disabled={busy || registrationLocked} value={email} onChange={event => setEmail(event.target.value)} placeholder="name@example.com"/>
+            {feedback('email')}
+          </div>
+          <div className="grid min-w-0 gap-2">
             <label htmlFor="account-password">{t('account.password')}</label>
-            <PasswordField id="account-password" name="password" autoComplete="new-password" minLength={8} maxLength={128} required disabled={busy || registrationLocked} value={registrationPassword} onChange={event => setRegistrationPassword(event.target.value)} placeholder={t('account.newPasswordPlaceholder')}/>
+            <PasswordField id="account-password" {...fieldProps('password')} name="password" autoComplete="new-password" minLength={passwordMin} maxLength={passwordMax} required disabled={busy || registrationLocked} value={registrationPassword} onChange={event => setRegistrationPassword(event.target.value)} placeholder={t('account.newPasswordPlaceholder')}/>
+            {!registrationLocked && <PasswordStrengthMeter password={registrationPassword} username={username} email={email}/>}
+            {feedback('password')}
           </div>
-          <label htmlFor="account-password-confirmation">{t('account.confirmPassword')}<PasswordField id="account-password-confirmation" name="confirmation" autoComplete="new-password" maxLength={128} required disabled={busy || registrationLocked} value={confirmation} onChange={event => setConfirmation(event.target.value)} aria-invalid={confirmation.length > 0 && registrationPassword !== confirmation ? true : undefined}/>{confirmation.length > 0 && registrationPassword !== confirmation && <small className="account-field-error">{t('account.passwordMismatch')}</small>}</label>
+          <div className="grid min-w-0 gap-2">
+            <label htmlFor="account-password-confirmation">{t('account.confirmPassword')}</label>
+            <PasswordField id="account-password-confirmation" {...fieldProps('confirmation')} name="confirmation" autoComplete="new-password" maxLength={passwordMax} required disabled={busy || registrationLocked} value={confirmation} onChange={event => setConfirmation(event.target.value)}/>
+            {feedback('confirmation')}
+          </div>
           {registrationLocked && <div className="account-code-field">
             <label htmlFor="account-registration-code">{t('account.emailCode')}</label>
-            <div className="account-code"><Input id="account-registration-code" ref={codeInput} className="max-[959px]:text-base" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required disabled={busy || registrationExpired} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} placeholder={t('account.codePlaceholder')}/><BookButton variant="action" type="button" disabled={busy || registrationExpired || remaining > 0 || !termsAccepted} onClick={sendCode}>{remaining ? `${remaining}s` : t('account.resendCode')}</BookButton></div>
+            <div className="account-code"><Input id="account-registration-code" {...fieldProps('code')} ref={codeInput} className="max-[959px]:text-base" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required disabled={busy || registrationExpired} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} placeholder={t('account.codePlaceholder')}/><BookButton variant="action" type="button" disabled={busy || registrationExpired || remaining > 0 || !termsAccepted} onClick={sendCode}>{remaining ? `${remaining}s` : t('account.resendCode')}</BookButton></div>
+            {feedback('code')}
           </div>}
           {apiError && <FormCallout type="error" role="alert">{t(apiError)}</FormCallout>}
-          {error && <FormCallout type="error" role="alert" ref={messageRef} tabIndex={-1}>{t(error)}</FormCallout>}
-          {registrationExpired && <><FormCallout type="warning" role="status">{t('account.codeExpired')}</FormCallout><BookButton variant="action" type="button" className="account-edit-details" disabled={busy} onClick={() => {setChallenge(null); setRegistrationExpired(false); setRemaining(0); setCode(''); setApiError(null); setMessage(null);}}>{t('account.editDetails')}</BookButton></>}
+          {registrationExpired && <><FormCallout type="warning" role="status">{t('account.codeExpired')}</FormCallout><BookButton variant="action" type="button" className="account-edit-details" disabled={busy} onClick={() => {setChallenge(null); setRegistrationExpired(false); setRemaining(0); setCode(''); setApiError(null); setErrors({}); setMessage(null);}}>{t('account.editDetails')}</BookButton></>}
           {message && <FormCallout type="success" role="status">{t(message)}</FormCallout>}
           <RegistrationTerms accepted={termsAccepted} disabled={busy} onChange={setTermsAccepted}/>
           <BookButton variant="primary" type="submit" className="account-submit" disabled={busy || registrationExpired || !termsAccepted}>{t(registrationLocked ? 'account.register' : 'account.requestCode')}</BookButton>

@@ -1,0 +1,20 @@
+.ui-field-description.account-field-error {
+  color: var(--kit-destructive);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.password-strength {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--book-muted);
+  font: 500 12px/18px var(--ui-font);
+}
+.password-strength-scale {display: flex; flex: 1; gap: 4px}
+.password-strength-scale i {flex: 1; height: 4px; background: var(--book-border)}
+.password-strength-scale [data-lit] {background: var(--strength-color)}
+.password-strength strong {color: var(--strength-color); font-weight: 600; white-space: nowrap}
+.password-strength:is([data-level="1"],[data-level="2"]) {--strength-color: var(--kit-destructive)}
+.password-strength[data-level="3"] {--strength-color: var(--book-ink)}
+.password-strength[data-level="4"] {--strength-color: light-dark(#197050, #70d4ae)}
