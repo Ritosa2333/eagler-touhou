@@ -9,6 +9,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import vm from 'node:vm';
+import {localModuleClosure} from '../../lib/browser-module-graph.mjs';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
 let work, cold, api, built;
@@ -43,6 +44,8 @@ test('concurrent cold Node facade imports publish one verified contracts-only ge
   assert.deepEqual((await readdir(resolve(cold, '.cache/build/contracts'))).filter(name => !name.startsWith('.')), [built.inputHash]);
   for (const path of ['src/launcher', '.cache/build/browser', '.cache/build/optimized', 'assets/contracts']) assert.equal(existsSync(resolve(cold, path)), false, path);
   const manifest = JSON.parse(await readFile(resolve(built.root, 'manifest.json'), 'utf8'));
+  // Every published contract must resolve without the source checkout, including shared re-exports.
+  await localModuleClosure({root: built.root, entries: Object.keys(manifest.outputs).filter(path => path.endsWith('.mjs'))});
   for (const [path, hash] of Object.entries(manifest.outputs)) assert.equal(createHash('sha256').update(await readFile(resolve(built.root, path))).digest('hex'), hash);
   assert.equal(await run(cold, `const {acquireBuildLock}=await import('./lib/build-lock.mjs');
     const release=await acquireBuildLock('.cache/build/contracts/.build.lock',{timeout:250});
