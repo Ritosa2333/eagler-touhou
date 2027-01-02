@@ -1,6 +1,7 @@
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import createModule from './th17.mjs';
+window.eaglerSoloRuntime = () => ({game, canvas, core:core, loader:new URL('./th17.mjs', import.meta.url).href});
 import {scanCodes} from './keyboard.mjs';
 import {gpuTiming} from './gpu-timing.mjs';
 import {createNativeLocalReplay,listLocalReplayFiles} from './local-replay-native.mjs';

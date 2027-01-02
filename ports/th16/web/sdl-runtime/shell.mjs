@@ -4,6 +4,7 @@
 //   输入：启动器托管键（keyboard 命令 / 页面 keydown）→ sdl_key(DOM code)；触屏按钮 → sdl_touch_controls
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import createModule from './th16-sdl.mjs';
+window.eaglerSoloRuntime = () => ({game, canvas, core:Module, loader:new URL('./th16-sdl.mjs', import.meta.url).href});
 import {bindOutsideTouches,normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,ensureSharedFontAlias,mountLanguagePack,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
 const protocol='eagler-touhou/1',game='th16',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas');
 const epoch=Number(query.get('runtimeEpoch'));

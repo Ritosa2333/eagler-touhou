@@ -8,6 +8,7 @@ import {createRemoteNicknameService} from './account-nickname-source.mjs';
 import {createNicknameService} from '../../../common/server/nicknames/nickname-service.mjs';
 import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
 import {createRoomChat, normalizeChatText} from './room-chat.mjs';
+import {createSoloBroadcasts} from './solo-broadcasts.mjs';
 import {createAccountServices} from './account-services.mjs';
 import {createNicknameRequestGuard} from '../../../common/server/nicknames/nickname-request-guard.mjs';
 import {normalizePublicNickname} from '../../../common/contracts/public-nickname.mjs';
@@ -421,6 +422,7 @@ const abuseConfig = relayAbuseConfig();
 const abuseGuard = createRelayAbuseGuard(abuseConfig);
 const targetedEnvelopeMarker = 0xe7;
 const sendBounded = createBoundedRelaySender();
+const soloBroadcasts = createSoloBroadcasts({accounts, abuseGuard, sendBounded});
 const listenTogether = process.env.EAGLER_NETPLAY_LISTEN_TOGETHER === '1'
   ? (await import('./listen-together.mjs')).createListenTogether({
       onPublicTrackChange: () => roomDirectory.changed(),
@@ -3296,8 +3298,9 @@ server.on('connection', (socket, request) => {
     socket.close(4008, 'connection limit');
     return;
   }
-  roomDirectory.track(socket);
   const url = new URL(request.url || '/', `ws://${request.headers.host || 'localhost'}`);
+  if (url.searchParams.has('solo')) return soloBroadcasts(socket, url.searchParams);
+  roomDirectory.track(socket);
   const memberId = url.searchParams.get('member') || '';
   if (url.searchParams.get('directory') === '1') {
     roomDirectory.connect(socket, /^[A-Za-z0-9_-]{8,64}$/.test(memberId) ? memberId : '');

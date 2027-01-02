@@ -29,6 +29,25 @@ function fixture(timeout) {
 }
 const flush = () => new Promise(resolve => queueMicrotask(resolve));
 
+test('solo replay binary delivery survives fallback and exposes backpressure', async () => {
+  const {router, sockets} = fixture();
+  const query = '?solo=publish&game=th16';
+  const route = router.createSocket(primary + query);
+  route.binaryType = 'arraybuffer';
+  await flush();
+  sockets[0].fail();
+  const next = sockets[1];
+  assert.equal(next.url, backup + query);
+  assert.equal(next.binaryType, 'arraybuffer');
+  next.open();
+  const bytes = new Uint8Array([1, 2, 3]);
+  route.send(bytes);
+  assert.equal(next.sent[0], bytes);
+  next.bufferedAmount = 123;
+  assert.equal(route.bufferedAmount, 123);
+  route.close();
+});
+
 test('room, directory and diagnostic roles use ordinary relay entries and preserve identity', async () => {
   const {router, sockets} = fixture();
   const query = '?room=th09-1234&run=run-1&member=a%2Bb&lobby=1';

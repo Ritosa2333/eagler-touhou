@@ -292,3 +292,5 @@ EMSCRIPTEN_KEEPALIVE void th16_loop_start() {
 }
 
 }  // extern "C"
+
+#include "ReplayStream.inc"

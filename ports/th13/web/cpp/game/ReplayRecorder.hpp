@@ -16,6 +16,7 @@ struct ReplaySaveMeta {
 };
 
 class ReplayRecorder {
+    friend struct ReplayAccess;
 public:
     bool start(const std::vector<u8>& top);
     bool begin_stage(const std::vector<u8>& header);

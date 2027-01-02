@@ -1020,6 +1020,35 @@ for (const compact of [false, true]) test(`actual BrowserLauncher: fullscreen ex
   assert.equal(f.native.location.href, 'about:blank'); assert.equal(currentUrl(), '/?game=th06&keep=a%20b');
 });
 
+test('actual BrowserLauncher: solo preferences attach on first frame and off never reads a recording', async () => {
+  const host = developmentAcquisitionHost(['th13']);
+  host.shared.testBuild = true;
+  const f = await mountBrowser({initial:'/?game=th13', host,
+    fetchBoundary: url => url.pathname.endsWith('/fixture-th13.data') ? new Response(new Uint8Array([1,2,3])) : null,
+    seedStorage: storage => storage.values.set(api.gamePreferenceStorageKey('th13'), JSON.stringify({music:'none'}))});
+  let reads = 0, settings = 0;
+  api.setReplayAccountRequest(async path => {
+    assert.equal(path, 'v1/me/solo-broadcast');
+    ++settings;
+    return {visibility:'off', title:''};
+  });
+  await start();
+  await until(() => commands().includes('launch'), 'th13 launched');
+  const core = {_eagler_stream_read() {++reads;}};
+  f.native.eaglerSoloRuntime = () => ({game:'th13', core});
+  const solo = env.window.spectator;
+  assert.equal(solo.state().game, null);
+  await React.act(async () => f.native.emit('first-frame'));
+  assert.equal(solo.state().game, 'th13');
+  assert.equal(settings, 1);
+  assert.equal(solo.state().role, 'idle');
+  assert.equal(solo.state().error, null);
+  await React.act(async () => f.native.emit('exit', {status:'success'}));
+  await until(() => !playerOpen(), 'player closes');
+  assert.equal(solo.state().game, null);
+  assert.equal(reads, 0);
+});
+
 test('actual BrowserLauncher: red mist starts while its cloud request is pending', async () => {
   let release;
   const pending = new Promise(resolve => {release = resolve;});

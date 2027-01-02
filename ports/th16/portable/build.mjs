@@ -65,6 +65,7 @@ const allHeaders = [
   resolve(sharedRoot, 'include/eagler/audio/MusicFile.hpp'),
   resolve(sharedRoot, 'include/eagler/audio/SdlPlaybackQueue.hpp'),
   resolve(sharedRoot, 'include/eagler/input/BrowserGamepad.hpp'),
+  ...headerInputs(resolve(sharedRoot, 'include/eagler/replay')),
   resolve(sharedRoot, 'browser/browser-gamepad-input.hpp'),
 ];
 await printRuntimeInputs({workspace, root, sources: sources.map(p => resolve(root, p)), headers: allHeaders, flags});

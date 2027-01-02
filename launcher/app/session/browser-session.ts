@@ -70,6 +70,7 @@ import {createBrowserPorts} from '../services/browser-ports';
 import {createFileActions, type ImportFileKind, type LocalFileAction} from '../services/files';
 import {createReplayStorageReader} from '../services/replay-storage';
 import {accountRequest} from '../services/account-client';
+import {createSoloSpectator} from '../../../common/browser/solo-spectator.mjs';
 import type {ReplayEntry, WatchMatchReplay} from '../models/competition-replay-archive';
 import {errorText} from '../services/error-text';
 import {launcherBaseUrl} from '../navigation/addresses';
@@ -739,6 +740,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
           gameUpdates?.ready({product:activeSettings.context.productId, gameVersion:activeSettings.gameVersion, epoch});
       },
       onFrameRetired() {
+        void solo.launch(null);
         // Reuse the same React-owned node, but discard the completed game's
         // browsing context and its child-history entries before the next launch.
         const parent = element.parentNode, next = element.nextSibling;
@@ -746,6 +748,9 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       },
       onEvent: (message, context) => {const ownsPresentation = !context.fileOnly || fileRuntimePresentation?.() !== false; if (ownsPresentation) transfer.runtimeEvent(message); if (ownsPresentation && message.event === 'ready') {nativeFailure=null;gameData.finish();}
       if (ownsPresentation && message.event === 'first-frame' && runtime?.getSnapshot().firstFrame) {reportGameLoaded(); transfer.launchAcknowledged();}
+      if (message.event === 'first-frame' && !context.fileOnly && !snapshot.replayViewer && runtime?.getSnapshot().firstFrame) {
+        void solo.launch(element.contentWindow?.eaglerSoloRuntime?.() ?? null);
+      }
       if (message.event === 'network-request') titleNetwork.open();
       if (!context.fileOnly && message.event === 'runtime-info' && message.replayWorkspaceRequested === true) {
         const current = runtime?.getSnapshot(), room = roomSession?.service.getSnapshot();
@@ -1555,6 +1560,11 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   }
   const roomPreparation = createRoomPreparation({acquisition, requestInstallation: waitForRoomInstallation, metadataReady: metadata.initialize, baseUrl, translate: t,
     activeWorker: () => appShellOwner.activeWorker(), network});
+  const solo = createSoloSpectator({accountRequest,
+    createSocket: url => relayRouting.createSocket(url),
+    relayUrl: () => metadata.getSnapshot().siteManifest?.shared.netplayRelay ?? '',
+  });
+  window.spectator = solo.api;
   roomSession = createRoomSession({document, window, storage, identity, sessions, memberId: multiplayerMemberId,
     th128LocalRoomAvailable: () => metadata.getSnapshot().products.includes('th128mp'),
     publicRelayUrl: () => metadata.getSnapshot().siteManifest?.shared.netplayRelay ?? '',
@@ -1940,6 +1950,8 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     setLocale(locale: UiLocale) {saveUiLocalePreference(document, storage, new URL(baseUrl), locale); requiredNavigation().setLocaleAddress(locale); if (!runtime?.getSnapshot().launched) settings.restoreLocalePreferences(settingsContext(settings.getSnapshot()!.context.productId, locale)); publish({locale}); feedback.refreshLocale(); externalMidi.refreshLocale(t); document.documentElement.lang = locale; document.documentElement.dataset.uiLocale = locale; window.dispatchEvent(new CustomEvent('eagler-ui-locale-change', {detail: {locale}})); appShellOwner.refreshLocale(); diagnostics?.refresh(); gameplayNetwork?.refresh(); const canonical = document.querySelector<HTMLLinkElement>('link[rel=canonical]'); if (canonical) canonical.href = new URL(localeHome(locale), canonical.href).href;},
     reportError,
     async dispose() {
+      void solo.launch(null);
+      if (window.spectator === solo.api) delete window.spectator;
       playbackWakeLock.dispose();
       singleLaunch?.controller.abort(new RuntimeSessionSupersededError());
       unsubscribeInstallTransfer(); downloads.dispose();

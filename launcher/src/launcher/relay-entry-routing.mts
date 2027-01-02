@@ -5,7 +5,9 @@ export interface RelayEntrySocket {
   readonly managesConnectTimeout?: true;
   readonly failedAttempts?: readonly RelayAttempt[];
   readonly readyState: number;
-  send(data: string): void;
+  readonly bufferedAmount?: number;
+  binaryType?: BinaryType;
+  send(data: string | Uint8Array<ArrayBuffer>): void;
   close(code?: number, reason?: string): void;
   addEventListener<K extends keyof WebSocketEventMap>(type: K, listener: (event: WebSocketEventMap[K]) => void): void;
 }
@@ -44,6 +46,7 @@ export function createRelayEntryRouting(options: {
     const deadline = performance.now() + quickMs * (candidates.length - 1) + fullMs;
     const output = new EventTarget();
     const failedAttempts: RelayAttempt[] = [];
+    let binaryType: BinaryType | undefined;
     let socket: WebSocket | null = null, state = 0, attempt = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let generation = 0;
@@ -71,7 +74,7 @@ export function createRelayEntryRouting(options: {
           closed(new CloseEvent('close', {code: 1006}));
         }
       };
-      try {next = options.createSocket(url.href); socket = next;}
+      try {next = options.createSocket(url.href); socket = next; if (binaryType) next.binaryType = binaryType;}
       catch {failed(); return;}
       const allowSlowUpgrade = attempt === candidates.length || (base === preferred && preferred !== primary);
       const timeout = options.connectTimeoutMs ?? Math.min(allowSlowUpgrade ? fullMs : quickMs, deadline - performance.now());
@@ -98,7 +101,7 @@ export function createRelayEntryRouting(options: {
     const routed = Object.assign(output, {
       managesConnectTimeout: true as const,
       get failedAttempts() {return failedAttempts;},
-      send(data: string) {
+      send(data: string | Uint8Array<ArrayBuffer>) {
         if (state !== 1 || !socket) throw new DOMException('Relay is not open', 'InvalidStateError');
         socket.send(data);
       },
@@ -110,7 +113,14 @@ export function createRelayEntryRouting(options: {
         }
       },
     });
-    Object.defineProperty(routed, 'readyState', {get: () => state});
+    Object.defineProperties(routed, {
+      readyState: {get: () => state},
+      bufferedAmount: {get: () => socket?.bufferedAmount ?? 0},
+      binaryType: {
+        get: () => binaryType ?? 'blob',
+        set: (value:BinaryType) => {binaryType = value; if (socket) socket.binaryType = value;},
+      },
+    });
     queueMicrotask(() => {if (state === 0) connect();});
     return routed as unknown as RelayEntrySocket;
   }

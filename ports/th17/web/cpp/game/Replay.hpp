@@ -11,6 +11,7 @@ struct ReplayTouch {u32 frame=0;PlayerTouch motion;};
 struct ReplayStage {u16 number=0,seed=0;u32 offset=0,frames=0,payload_size=0;};
 // Native t17r v2. Keep the complete stage state for the scene restoration path.
 class Replay {
+    friend struct ReplayAccess;
     std::vector<u8> bytes;
     std::array<ReplayStage,8> stages{};
     std::array<std::vector<ReplayTouch>,8> touches;

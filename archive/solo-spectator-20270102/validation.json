@@ -1,0 +1,270 @@
+{
+  "base": "de5758effaeef64756f94e69fa2a638ba439f660",
+  "games": {
+    "th13": {
+      "wasm": {
+        "base": {
+          "bytes": 3811316,
+          "sha256": "7732a401fef262101e25f9ce55d72f524cccb543dc94b87b424561012e4d466b"
+        },
+        "candidate": {
+          "bytes": 3815999,
+          "sha256": "c876d09735e18d0e5a1ca93549555d35d6baaaa73ad5f9a15be0e575d9a6a78d"
+        }
+      },
+      "off": {
+        "base": [
+          [1, 13, 1, 1, 0, 107, 0, 107, 0, 2, 2, 100, 0, 0, 0, 0],
+          [1, 13, 1, 1, 0, 107, 0, 107, 0, 2, 2, 100, 0, 0, 0, 0]
+        ],
+        "candidate": [
+          [1, 13, 1, 1, 0, 107, 0, 107, 0, 2, 2, 100, 0, 0, 0, 0],
+          [1, 13, 1, 1, 0, 107, 0, 107, 0, 2, 2, 100, 0, 0, 0, 0]
+        ],
+        "menuSteps": 0,
+        "identicalMenuTrace": true,
+        "matchingFiles": {},
+        "sockets": 0,
+        "reads": 0
+      },
+      "live": {
+        "title": "test-th13",
+        "current": {
+          "stage": 1,
+          "difficulty": 1,
+          "character": 0,
+          "variant": 0,
+          "mode": 0,
+          "spell": -1,
+          "section": 0,
+          "phase": 0
+        },
+        "positions": [147, 35, 212],
+        "host": [1, 13, 1, 1, 0, 212, 0, 213, 0, 2, 2, 100, 0, 0, 0, 0],
+        "guest": [1, 13, 1, 1, 0, 212, 0, 213, 0, 2, 2, 100, 0, 0, 0, 0],
+        "afterOff": []
+      },
+      "optInDuringRun": {
+        "waitingForRun": true,
+        "sent": 0
+      },
+      "stage2": {
+        "title": "test-th13",
+        "current": {
+          "stage": 2,
+          "difficulty": 1,
+          "character": 1,
+          "variant": 0,
+          "mode": 0,
+          "spell": -1,
+          "section": 0,
+          "phase": 0
+        },
+        "positions": [147, 35, 212],
+        "host": [1, 13, 2, 1, 1, 212, 0, 213, 0, 2, 2, 400, 0, 0, 0, 0],
+        "guest": [1, 13, 2, 1, 1, 212, 0, 213, 0, 2, 2, 400, 0, 0, 0, 0],
+        "afterOff": []
+      },
+      "transition": {
+        "position": 487,
+        "host": [1, 13, 2, 1, 0, 125, 0, 488, 100000, 2, 2, 100, 0, 0, 0, 0],
+        "guest": {
+          "run": true,
+          "stage": 2,
+          "stage_frame": 125,
+          "loading": false,
+          "transition": false,
+          "startup_age": -1,
+          "clear_age": -1,
+          "pending_destination": -1,
+          "pending_load": 0,
+          "loading_waiting": false
+        }
+      }
+    },
+    "th15": {
+      "wasm": {
+        "base": {
+          "bytes": 3628620,
+          "sha256": "ae973ac40009e89c8d49a5b9ea574df1c659934a792863c78a34ea92059765d8"
+        },
+        "candidate": {
+          "bytes": 3632979,
+          "sha256": "11922705a8e8551ee43e3d27a0afc0af08c619fc8b05f378c1c10c601737157c"
+        }
+      },
+      "off": {
+        "base": [
+          [1, 13, 1, 1, 0, 174, 0, 453, 0, 2, 3, 100, 0, 0, 0, 12],
+          [1, 174, 0, 1116143616, 1137180672, 1, 0, 0, 2, 100, 3, 0, 0, 13, 1, 0]
+        ],
+        "candidate": [
+          [1, 13, 1, 1, 0, 174, 0, 453, 0, 2, 3, 100, 0, 0, 0, 12],
+          [1, 174, 0, 1116143616, 1137180672, 1, 0, 0, 2, 100, 3, 0, 0, 13, 1, 0]
+        ],
+        "menuSteps": 9,
+        "identicalMenuTrace": true,
+        "matchingFiles": {
+          "/save/scoreth15.dat": [
+            30151,
+            "8ce259b60b9c6034ec2070d32aaf347c54075eef460373b573be6fc06872d230"
+          ],
+          "/save/th15.cfg": [
+            108,
+            "f8811e02d6c1ad4103fed406734c481d6f3a77ddb637fa07bf00ea259edb1a20"
+          ]
+        },
+        "sockets": 0,
+        "reads": 0
+      },
+      "live": {
+        "title": "test-th15",
+        "current": {
+          "stage": 1,
+          "difficulty": 1,
+          "character": 0,
+          "variant": 0,
+          "mode": 0,
+          "spell": -1,
+          "section": 0,
+          "phase": 0
+        },
+        "positions": [174, 35, 239],
+        "host": [1, 239, 0, -1051197440, 1137180672, 1, 0, 0, 2, 100, 3, 0, 0, 19, 3, 0],
+        "guest": [1, 239, 0, -1051197440, 1137180672, 1, 0, 0, 2, 100, 3, 0, 0, 19, 3, 0],
+        "afterOff": []
+      },
+      "optInDuringRun": {
+        "waitingForRun": true,
+        "sent": 0
+      },
+      "practice": {
+        "title": "自动练习",
+        "current": {
+          "stage": 1,
+          "difficulty": 1,
+          "character": 0,
+          "variant": 0,
+          "mode": 1,
+          "spell": -1,
+          "section": 0,
+          "phase": 0
+        },
+        "positions": [173, 35, 238],
+        "host": [1, 238, 0, -1051197440, 1137180672, 1, 0, 0, 8, 400, 8, 0, 0, 19, 3, 0],
+        "guest": [1, 238, 0, -1051197440, 1137180672, 1, 0, 0, 8, 400, 8, 0, 0, 19, 3, 0],
+        "afterOff": []
+      }
+    },
+    "th16": {
+      "wasm": {
+        "base": {
+          "bytes": 3252230,
+          "sha256": "f88c66392d3b55fef9af47551998434f8c6d5ab2ffb6394a90c93a7e1233c6b2"
+        },
+        "candidate": {
+          "bytes": 3256873,
+          "sha256": "19755dad46cdfd18e6c3d25580cc8115b17e8bd9a4aeb06830b40ee34f13bb8c"
+        }
+      },
+      "off": {
+        "base": [
+          [7, 1, 0, 0, 0, 1, 0, 0, 0, 0],
+          [7, 1, 0, 0, 0, 1, 0, 0, 0, 0]
+        ],
+        "candidate": [
+          [7, 1, 0, 0, 0, 1, 0, 0, 0, 0],
+          [7, 1, 0, 0, 0, 1, 0, 0, 0, 0]
+        ],
+        "menuSteps": 15,
+        "identicalMenuTrace": true,
+        "matchingFiles": {
+          "/save/th16.cfg": [
+            100,
+            "b7dce163c095691dd9a0284a90fb1a20eee137ea171bfc19c2404d705c739625"
+          ]
+        },
+        "sockets": 0,
+        "reads": 0
+      },
+      "live": {
+        "title": "test-th16",
+        "current": {
+          "stage": 1,
+          "difficulty": 1,
+          "character": 0,
+          "variant": 0,
+          "mode": 0,
+          "spell": -1,
+          "section": 0,
+          "phase": 0
+        },
+        "positions": [174, 35, 239],
+        "host": [7, 1, 0, 0, 0, 1, 0, 0, 0, 0],
+        "guest": [7, 1, 0, 0, 0, 1, 0, 0, 0, 0],
+        "afterOff": []
+      },
+      "optInDuringRun": {
+        "waitingForRun": true,
+        "sent": 0
+      }
+    },
+    "th17": {
+      "wasm": {
+        "base": {
+          "bytes": 3846320,
+          "sha256": "8fe4463792150123d376ca70ab7f75c11f205e0aa72fa7086fc11ead486c950e"
+        },
+        "candidate": {
+          "bytes": 3852177,
+          "sha256": "97886cea16215e64b834be0160fce037b90215c540bcde740b7824a2d451681c"
+        }
+      },
+      "off": {
+        "base": [
+          [1, 7, 1, 1, 0, 159, 0, 483, 0, 2, 3, 100, 0, 0, 0, 0],
+          [1, 159, 0, 1116143616, 1137180672, 1, 0, 0, 2, 100, 3, 41932, 6, 5, 0, 0]
+        ],
+        "candidate": [
+          [1, 7, 1, 1, 0, 159, 0, 483, 0, 2, 3, 100, 0, 0, 0, 0],
+          [1, 159, 0, 1116143616, 1137180672, 1, 0, 0, 2, 100, 3, 41932, 6, 5, 0, 0]
+        ],
+        "menuSteps": 10,
+        "identicalMenuTrace": true,
+        "matchingFiles": {
+          "/save/scoreth17.dat": [
+            26650,
+            "f6a28792ca6e10c16632cfc59eb0283b0387a7740b3ac4b37ed8045a4f299b47"
+          ],
+          "/save/th17.cfg": [
+            100,
+            "d51b01c78964675b5a3fa6cb2bb906f41bd8f00359025122360c6ba369ec8ec7"
+          ]
+        },
+        "sockets": 0,
+        "reads": 0
+      },
+      "live": {
+        "title": "test-th17",
+        "current": {
+          "stage": 1,
+          "difficulty": 1,
+          "character": 0,
+          "variant": 0,
+          "mode": 0,
+          "spell": -1,
+          "section": 0,
+          "phase": 0
+        },
+        "positions": [159, 35, 224],
+        "host": [1, 224, 0, -1051197440, 1137180672, 1, 0, 0, 2, 100, 3, 28384, 10, 7, 0, 0],
+        "guest": [1, 224, 0, -1051197440, 1137180672, 1, 0, 0, 2, 100, 3, 28384, 10, 7, 0, 0],
+        "afterOff": []
+      },
+      "optInDuringRun": {
+        "waitingForRun": true,
+        "sent": 0
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import {installStartupBranding,finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th15.mjs';
+window.eaglerSoloRuntime = () => ({game, canvas, core:core, loader:new URL('./th15.mjs', import.meta.url).href});
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {scanCodes} from './keyboard.mjs';
 // BEGIN GENERATED LOCAL REPLAY

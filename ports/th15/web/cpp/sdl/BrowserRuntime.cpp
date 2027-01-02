@@ -270,3 +270,7 @@ EMSCRIPTEN_KEEPALIVE const int* th15_probe_pause_state(){using namespace th15::s
 }
 
 #include "LocalReplay.inc"
+
+#if !TH15_MULTIPLAYER
+#include "ReplayStream.inc"
+#endif

@@ -8,6 +8,7 @@ namespace th15 {
 // One recording/playback owner survives stage factories. Snapshots are taken
 // before startup and refreshed after the original stage reset sequence.
 class SessionReplay {
+    friend struct ReplayAccess;
  GameConfig& settings;Rng& game;Rng& visual;Replay file;ReplayRecording recording;
  std::unique_ptr<ReplayPlayback> playback;std::array<ReplayStageSnapshot,8> snapshots;
  i32 selected=0;bool initialized=false;bool fail(const std::string&);

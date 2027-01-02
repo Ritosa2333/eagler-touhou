@@ -17,7 +17,6 @@ export function createAccountServices({env = process.env, onRetract, onStored, f
   const roomNamespace = env.ACCOUNT_CHAT_ROOM_NAMESPACE || '';
   const file = env.EAGLER_NETPLAY_COMPETITION_OUTBOX || env.EAGLER_NETPLAY_TH09_OUTBOX;
   const chatEnabled = env.EAGLER_NETPLAY_ACCOUNT_CHAT !== '0';
-  if (!chatEnabled && !file) return {identity};
   if (!secret || secret.length < 32) throw Error('Set CHAT_BRIDGE_SECRET');
   if (roomNamespace && !/^[a-z][a-z0-9-]{0,15}$/.test(roomNamespace)) throw Error('Invalid chat room namespace');
   const storageRoom = room => roomNamespace ? roomNamespace + ':' + room : room;
@@ -59,6 +58,7 @@ export function createAccountServices({env = process.env, onRetract, onStored, f
   const chat = chatEnabled ? createChat({call, stop, ticketKey, scopedInput, onRetract}) : undefined;
   return {
     identity, chat, competition,
+    soloStatus: ({userId, sessionId}) => call('status', {userId, sessionId}, 'solo'),
     close() {
       stop.abort();
       outbox?.close();

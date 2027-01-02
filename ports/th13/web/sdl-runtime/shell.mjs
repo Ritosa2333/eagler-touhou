@@ -1,5 +1,6 @@
 import {installStartupBranding, finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th13-sdl.mjs';
+window.eaglerSoloRuntime = () => ({game, canvas, core:core, loader:new URL('./th13-sdl.mjs', import.meta.url).href});
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {installContextAttributes} from './context-attributes.mjs';
 import {installLanguagePack} from './language-pack.mjs';

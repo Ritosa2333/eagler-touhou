@@ -1621,3 +1621,5 @@ EMSCRIPTEN_KEEPALIVE unsigned char* th13_debug_read_pixels(int x, int y, int w, 
     return buffer.data();
 }
 }
+
+#include "ReplayStream.inc"

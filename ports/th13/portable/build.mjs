@@ -56,6 +56,7 @@ const allHeaders = [
                   resolve(workspace, 'portable/input'),
                   resolve(workspace, '../../common/include/eagler/input')),
   resolve(workspace, '../../common/include/eagler/text/RuntimeFontRaster.hpp'),
+  ...headerInputs(resolve(workspace, '../../common/include/eagler/replay')),
   resolve(workspace, '../../common/include/eagler/audio/WebSfx.hpp'),
 ];
 await printRuntimeInputs({workspace, root, sources: sources.map(p => resolve(root, p)), headers: allHeaders, flags});

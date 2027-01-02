@@ -11,6 +11,7 @@ struct ReplayStage {u16 number=0,seed=0;u32 offset=0,frames=0,payload_size=0;};
 // Original t15r version 3. A tick stores held/pressed/released independently.
 // Stage headers preserve the original chapter/checkpoint state for restoration.
 class Replay {
+    friend struct ReplayAccess;
     std::vector<u8> bytes;std::array<ReplayStage,8> stages{};std::array<std::vector<ReplayTouch>,8> touches;u32 count=0,selected=0,cursor=0,touch_cursor=0;ReplayInput input{};std::string failure;
 public:
     bool open(const u8*,u32);bool select(u32);ReplayInput tick(bool active=true);

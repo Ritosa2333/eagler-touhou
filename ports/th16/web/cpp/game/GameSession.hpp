@@ -42,6 +42,7 @@
 namespace th16 {
 
 class GameSession {
+    friend struct ReplayAccess;
 public:
     // 资源装入后的回调（浏览器端建纹理；无头端空）
     using OnResourceLoaded = std::function<bool(AnmResource&)>;

@@ -742,3 +742,7 @@ EMSCRIPTEN_KEEPALIVE const int* th17_probe_pause_state(){using namespace th17::s
 #if TH17_MULTIPLAYER
 #include "RoomReplayWorkspace.inc"
 #endif
+
+#if !TH17_MULTIPLAYER
+#include "ReplayStream.inc"
+#endif
