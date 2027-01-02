@@ -130,15 +130,22 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
  if(!network.Pump(true)){last_error=network.Error();return false;}
  if(network.StagePlaybackReady()){
   const auto begin=emscripten_get_now();auto& playback=network.StagePlayback();
-  // Reconstruction and delayed live inputs share a bounded catch-up budget.
-  // Historical Play consumes one native tick per presentation.
   const bool fast_forwarding=playback.FastForwarding();
+  const unsigned budget=fast_forwarding?240:1;
+  unsigned ticks=0;
+  bool present=false;
   const bool ok=playback.Step([&](const Netplay::SpectatorStageEvent& cp){
     app->audio_device.spectator_silent(true);
     mp_menu_edges={};
     return cp.schema==multiplayer::SpectatorStageState::Schema&&multiplayer::SpectatorReplayStart::Restore(*app,network.Setup(),mp_menu,cp.frame,cp.state,last_error);
-   },[&](const auto& input,bool historical){return mp_apply_confirmed(input,historical||fast_forwarding);},
-   [&]{return app->pending_load||emscripten_get_now()-begin>=4;},fast_forwarding?240:1);
+   },[&](const auto& input,bool historical){
+    present=++ticks==budget||input.frame+1>=playback.Target()||
+            emscripten_get_now()-begin>=Netplay::FrameBudget::CatchupBudgetNs/1'000'000.;
+    app->graphics.logical_drawing=!present;
+    const bool advanced=mp_apply_confirmed(input,historical);
+    app->graphics.logical_drawing=false;
+    return advanced;
+   },[&]{return present||app->pending_load;},budget);
   app->audio_device.spectator_silent(playback.Paused()||playback.Seeking());
   if(!ok&&last_error.empty())last_error="TH15 native spectator restoration failed";
   return ok;
