@@ -1,0 +1,26 @@
+{
+  "seed": 994402280,
+  "fullDeclaredObservationCoverage": true,
+  "strictCoverageProof": "workspace\\hisami-r187-b02-fresh-five-20261229\\independent-bullet-coverage-994402280.json",
+  "strictCoverageProofSha256": "6b15243cb806a2e7e196148c76864b8fa5951fe02bf1127d02dc9e0fb1e832b1",
+  "checksRetained": {
+    "nativeDirectorEvidenceStable": true,
+    "nativeDirectorEvidenceBytesUnchanged": true,
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "noBulletGeometryDifferences": false,
+    "everyZeroIsObservedInactiveInitializationBoundary": true,
+    "allNativeBoundaryRowsPresent": true,
+    "allNativeFirstFollowingRowsPresent": true,
+    "negativeControlsRejectActiveOrUnboundedChanges": true,
+    "sourceAndCoreHarnessFrozen": true,
+    "sameFrozenWasm": true,
+    "noActiveGameplayDifferences": true,
+    "noCardsOrOverrideOrFailure": true,
+    "nativeTraceBytesUnchanged": true,
+    "onlyIncompleteEofStrictlyAfterValidatedWindowExcluded": true
+  },
+  "scope": "Observation coverage required in full; geometry differences independently reviewed with unchanged tolerance, strict geometry failure retained."
+}

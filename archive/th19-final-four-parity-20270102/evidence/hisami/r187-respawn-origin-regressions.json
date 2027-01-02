@@ -1,0 +1,76 @@
+{
+  "stage": "respawn-origin-regressions-reviewed",
+  "rows": [
+    {
+      "seed": 687138199,
+      "through": 36000,
+      "tag": "third-full36000",
+      "report": "workspace\\hisami-r187-seed687138199-third-full36000-20270101\\captures\\th19-web-naYnjB\\report.json",
+      "primary": null,
+      "cpu": null,
+      "position": null,
+      "roundClock": null,
+      "overToleranceFrames": 0,
+      "firstOverTolerance": null,
+      "regressionOnly": true,
+      "coreAccepted": true
+    },
+    {
+      "seed": 1292789428,
+      "through": 36000,
+      "tag": "fourth-full36000",
+      "report": "workspace\\hisami-r187-seed1292789428-fourth-full36000-20270101\\captures\\th19-web-37G6Ml\\report.json",
+      "primary": null,
+      "cpu": null,
+      "position": null,
+      "roundClock": null,
+      "overToleranceFrames": 0,
+      "firstOverTolerance": null,
+      "regressionOnly": true,
+      "coreAccepted": true
+    },
+    {
+      "seed": 381822429,
+      "through": 36000,
+      "tag": "fifth-full36000",
+      "report": "workspace\\hisami-r187-seed381822429-fifth-full36000-20270101\\captures\\th19-web-xhAE4L\\report.json",
+      "primary": null,
+      "cpu": null,
+      "position": null,
+      "roundClock": null,
+      "overToleranceFrames": 0,
+      "firstOverTolerance": null,
+      "regressionOnly": true,
+      "coreAccepted": true
+    },
+    {
+      "seed": 769049387,
+      "through": 36000,
+      "tag": "first-full36000",
+      "report": "workspace\\hisami-r187-seed769049387-first-full36000-20270101\\captures\\th19-web-l1lJqK\\report.json",
+      "primary": null,
+      "cpu": null,
+      "position": null,
+      "roundClock": null,
+      "overToleranceFrames": 0,
+      "firstOverTolerance": null,
+      "regressionOnly": true,
+      "coreAccepted": true
+    },
+    {
+      "seed": 315235847,
+      "through": 36000,
+      "tag": "second-full36000",
+      "report": "workspace\\hisami-r187-seed315235847-second-full36000-20270101\\captures\\th19-web-vf1oAs\\report.json",
+      "primary": null,
+      "cpu": null,
+      "position": null,
+      "roundClock": null,
+      "overToleranceFrames": 0,
+      "firstOverTolerance": null,
+      "regressionOnly": true,
+      "coreAccepted": true
+    }
+  ],
+  "updatedAt": "2027-01-01T23:49:43.590068+00:00"
+}

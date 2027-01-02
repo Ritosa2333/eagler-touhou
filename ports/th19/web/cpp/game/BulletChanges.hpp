@@ -61,7 +61,7 @@ struct BulletChanges {
                 redirect_angle=c.floats[0]>-999990.f?c.floats[0]:angle;
                 // 4f1460 modes5/6 sample a signed random turn ONCE at activation.
                 // 4f0ad8 maps5 to relative turn,6 to live aimed turn.
-                if(c.integers[2]==5||c.integers[2]==6)redirect_angle=(AnmVm::rand_unit()*2.f-1.f)*c.floats[0];
+                if(c.integers[2]==5||c.integers[2]==6)redirect_angle=AnmVm::rand_signed_unit(c.floats[0],true);
                 redirects=0;}
             if(slot!=4||c.integers[0]>0){
                 actions[slot]={c,0,true};

@@ -1,0 +1,60 @@
+{
+  "accepted": true,
+  "character": 16,
+  "batch": "workspace\\chiyari-r42-b05-fresh-five-20261229",
+  "freshFiveFirstAttempt": true,
+  "allOriginalCaptureAttemptsOne": true,
+  "allFiveSeedsNew": true,
+  "framesEach": 36000,
+  "sourceAndHarnessStillFrozen": true,
+  "runtimeStillFrozen": true,
+  "wasmSha256": "31621c9227b848dc860f8c4799e25acfe005c5f38a843866e388659891062aab",
+  "results": [
+    {
+      "seed": 1528266555,
+      "secondary": 349512769,
+      "nativeAttempt": 1,
+      "frames": 36000,
+      "acceptedAsGameplay": true,
+      "review": "workspace\\chiyari-r42-b05-fresh-five-20261229\\independent-gameplay-review-v11-1528266555.json"
+    },
+    {
+      "seed": 1302781611,
+      "secondary": 1339424758,
+      "nativeAttempt": 1,
+      "frames": 36000,
+      "acceptedAsGameplay": true,
+      "review": "workspace\\chiyari-r42-b05-fresh-five-20261229\\independent-gameplay-review-v11-1302781611.json"
+    },
+    {
+      "seed": 94206448,
+      "secondary": 1937575657,
+      "nativeAttempt": 1,
+      "frames": 36000,
+      "acceptedAsGameplay": true,
+      "review": "workspace\\chiyari-r42-b05-fresh-five-20261229\\independent-gameplay-review-v11-94206448.json"
+    },
+    {
+      "seed": 237098822,
+      "secondary": 1494044264,
+      "nativeAttempt": 1,
+      "frames": 36000,
+      "acceptedAsGameplay": true,
+      "review": "workspace\\chiyari-r42-b05-fresh-five-20261229\\independent-gameplay-review-v11-237098822.json"
+    },
+    {
+      "seed": 1083436747,
+      "secondary": 231852653,
+      "nativeAttempt": 1,
+      "frames": 36000,
+      "acceptedAsGameplay": true,
+      "review": "workspace\\chiyari-r42-b05-fresh-five-20261229\\independent-gameplay-review-v11-1083436747.json"
+    }
+  ],
+  "verifiedAt": "2026-12-30T13:11:35.353792+00:00",
+  "relatedRegressionProofs": [
+    "r42-historical20-acceptance.json",
+    "r42-shared-biten-five-acceptance.json"
+  ],
+  "uploaded": false
+}

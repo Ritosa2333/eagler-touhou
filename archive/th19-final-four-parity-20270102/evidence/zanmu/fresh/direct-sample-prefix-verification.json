@@ -1,0 +1,107 @@
+{
+  "checkedAt": "2027-01-01T04:16:36.696457+08:00",
+  "batchComplete": false,
+  "rows": [
+    {
+      "seed": 2107148675,
+      "samples": 36001,
+      "checks": {
+        "allFrames0Through36000": true,
+        "nativeRoundWaveSeedNotInjected": true,
+        "noRuntimeFailure": true,
+        "continuousNaturalRounds": true,
+        "fixture18vs18": true,
+        "noCardsEveryFrame": true,
+        "primaryRngEveryFrame": true,
+        "cpuEveryObservedFrame": true,
+        "positionEveryObservedFrame": true,
+        "roundClockEveryFrame": true,
+        "finalBothRng": true
+      },
+      "nativeBoundaryLoadingCadenceRetained": {
+        "2": 9,
+        "3": 8
+      },
+      "nativeStageDelaysRetained": {
+        "2": 0,
+        "3": 0
+      }
+    },
+    {
+      "seed": 1043739643,
+      "samples": 36001,
+      "checks": {
+        "allFrames0Through36000": true,
+        "nativeRoundWaveSeedNotInjected": true,
+        "noRuntimeFailure": true,
+        "continuousNaturalRounds": true,
+        "fixture18vs18": true,
+        "noCardsEveryFrame": true,
+        "primaryRngEveryFrame": true,
+        "cpuEveryObservedFrame": true,
+        "positionEveryObservedFrame": true,
+        "roundClockEveryFrame": true,
+        "finalBothRng": true
+      },
+      "nativeBoundaryLoadingCadenceRetained": {
+        "2": 12,
+        "3": 10
+      },
+      "nativeStageDelaysRetained": {
+        "2": 0,
+        "3": 0
+      }
+    },
+    {
+      "seed": 1117073513,
+      "samples": 36001,
+      "checks": {
+        "allFrames0Through36000": true,
+        "nativeRoundWaveSeedNotInjected": true,
+        "noRuntimeFailure": true,
+        "continuousNaturalRounds": true,
+        "fixture18vs18": true,
+        "noCardsEveryFrame": true,
+        "primaryRngEveryFrame": true,
+        "cpuEveryObservedFrame": true,
+        "positionEveryObservedFrame": true,
+        "roundClockEveryFrame": true,
+        "finalBothRng": true
+      },
+      "nativeBoundaryLoadingCadenceRetained": {
+        "2": 10,
+        "3": 9
+      },
+      "nativeStageDelaysRetained": {
+        "2": 0,
+        "3": 0
+      }
+    },
+    {
+      "seed": 897662488,
+      "samples": 36001,
+      "checks": {
+        "allFrames0Through36000": true,
+        "nativeRoundWaveSeedNotInjected": true,
+        "noRuntimeFailure": true,
+        "continuousNaturalRounds": true,
+        "fixture18vs18": true,
+        "noCardsEveryFrame": true,
+        "primaryRngEveryFrame": true,
+        "cpuEveryObservedFrame": true,
+        "positionEveryObservedFrame": true,
+        "roundClockEveryFrame": true,
+        "finalBothRng": true
+      },
+      "nativeBoundaryLoadingCadenceRetained": {
+        "2": 10,
+        "3": 9
+      },
+      "nativeStageDelaysRetained": {
+        "2": 0,
+        "3": 0
+      }
+    }
+  ],
+  "scope": "Direct report sample audit, not only gate flags. Initial seeds intentionally identical; no later RNG/wave/input/state injection. Native loading cadence used solely for presentation scheduling."
+}

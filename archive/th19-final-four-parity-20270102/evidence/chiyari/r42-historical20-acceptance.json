@@ -1,0 +1,151 @@
+{
+  "accepted": true,
+  "regressionOnly": true,
+  "freshFiveFirstAttempt": false,
+  "framesEach": 36000,
+  "total": 20,
+  "sameFrozenSource": true,
+  "results": [
+    {
+      "group": "b04",
+      "seed": 1598027255,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b04-regression-1598027255-full-web36000-20261229"
+    },
+    {
+      "group": "b01",
+      "seed": 447020760,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b01-regression-447020760-full-web36000-20261229"
+    },
+    {
+      "group": "b01",
+      "seed": 1762563219,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b01-regression-1762563219-full-web36000-20261229"
+    },
+    {
+      "group": "b01",
+      "seed": 326795814,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b01-regression-326795814-full-web36000-20261229"
+    },
+    {
+      "group": "b01",
+      "seed": 1387356439,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b01-regression-1387356439-full-web36000-20261229"
+    },
+    {
+      "group": "b01",
+      "seed": 1814090196,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b01-regression-1814090196-full-web36000-20261229"
+    },
+    {
+      "group": "b02",
+      "seed": 734199638,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b02-regression-734199638-full-web36000-20261229"
+    },
+    {
+      "group": "b02",
+      "seed": 827374789,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b02-regression-827374789-full-web36000-20261229"
+    },
+    {
+      "group": "b02",
+      "seed": 1470631951,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b02-regression-1470631951-full-web36000-20261229"
+    },
+    {
+      "group": "b02",
+      "seed": 1940677707,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b02-regression-1940677707-full-web36000-20261229"
+    },
+    {
+      "group": "b02",
+      "seed": 259254592,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b02-regression-259254592-full-web36000-20261229"
+    },
+    {
+      "group": "b03",
+      "seed": 1857558100,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b03-regression-1857558100-full-web36000-20261229"
+    },
+    {
+      "group": "b03",
+      "seed": 1603438273,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b03-regression-1603438273-full-web36000-20261229"
+    },
+    {
+      "group": "b03",
+      "seed": 1617669534,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b03-regression-1617669534-full-web36000-20261229"
+    },
+    {
+      "group": "b03",
+      "seed": 1923758903,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b03-regression-1923758903-full-web36000-20261229"
+    },
+    {
+      "group": "b03",
+      "seed": 873461087,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b03-regression-873461087-full-web36000-20261229"
+    },
+    {
+      "group": "b04",
+      "seed": 419871281,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b04-regression-419871281-full-web36000-20261229"
+    },
+    {
+      "group": "b04",
+      "seed": 1881148194,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b04-regression-1881148194-full-web36000-20261229"
+    },
+    {
+      "group": "b04",
+      "seed": 295756932,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b04-regression-295756932-full-web36000-20261229"
+    },
+    {
+      "group": "b04",
+      "seed": 336181066,
+      "accepted": true,
+      "regressionOnly": true,
+      "batch": "workspace\\chiyari-r42-b04-regression-336181066-full-web36000-20261229"
+    }
+  ],
+  "verifiedAt": "2026-12-30T12:30:26.944072+00:00"
+}

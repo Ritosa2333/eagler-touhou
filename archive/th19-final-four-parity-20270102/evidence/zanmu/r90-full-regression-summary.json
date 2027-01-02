@@ -1,0 +1,22 @@
+{
+  "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+  "acceptedFolders": [
+    "workspace\\zanmu-r90-b02-seed-2139918529-web36000-20270101",
+    "workspace\\zanmu-r90-b02-seed-1331739575-web36000-20270101",
+    "workspace\\zanmu-r90-recaptured-web36000-20261229",
+    "workspace\\zanmu-r90-b02-seed-1218500555-web36000-20270101",
+    "workspace\\zanmu-r90-b02-seed-888367519-web36000-20270101",
+    "workspace\\zanmu-r90-b02-seed-393704537-web36000-20270101",
+    "workspace\\zanmu-r90-old-seed-273230825-web36000-20261231",
+    "workspace\\zanmu-r90-old-seed-1119056586-web36000-20261231",
+    "workspace\\zanmu-r90-old-seed-1079586778-web36000-20261231",
+    "workspace\\zanmu-r90-old-seed-818359953-web36000-20261231",
+    "workspace\\zanmu-r90-old-seed-1190279434-web36000-20261231",
+    "workspace\\zanmu-r90-shared-respawn-biten-default-regression-20261229",
+    "workspace\\zanmu-r90-shared-respawn-chiyari-default-regression-20261229",
+    "workspace\\zanmu-r90-shared-rectangle-saki-default-regression-a2-20261229"
+  ],
+  "regressionOnly": true,
+  "notFreshFiveAcceptance": true,
+  "updatedAt": "2027-01-01T03:33:30.899253+08:00"
+}

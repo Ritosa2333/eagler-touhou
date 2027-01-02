@@ -116,6 +116,15 @@ bool EclVm::game_object(const EclInstruction& ins){
                     l.y=(s.absolute_origin?s.absolute_y:e.y)+s.y+std::sin(s.angle)*s.muzzle_radius;l.angle=s.angle;
                     if(s.type==2){if(e.animation_files.size()<2)return false;l.curve_file=e.animation_files[1];}
                     if(!l.curve.initialize(l.x,l.y,s.angle,s.speed,s.warning,s.changes))return false;
+                    // Native1324 publishes clock0 at birth; CPU1417 and contact1417
+                    // both retain clock93, rather than predicting the next path node.
+                    l.curve_cached_geometry=world_->reward_mode==2&&world_->charge_region.character==17&&!l.curve.dynamic;
+                    // Native newborn dynamic curves have already integrated node0 at
+                    // published clock0 (527ef0); later visits retain that extra history.
+                    if(world_->reward_mode==2&&world_->charge_region.character==17&&l.curve.dynamic){
+                        l.curve.tick(l.width,world_->player_x,world_->player_y);
+                        l.curve.time=0;l.curve.dynamic_birth_advanced=true;
+                    }
                     // ECL changes, including the cancellation lock, apply on first tick.
                     if(world_->lasers.size()<512)world_->lasers.push_back(std::move(l));
                     if(s.sound>=0)world_->sound_events.push_back(s.sound);break;}
@@ -453,7 +462,7 @@ bool EclVm::game_object(const EclInstruction& ins){
                 // 0x4fea17 also constructs directly bound wolf93/otter98 emitters.
                 // A later replacement/removal cannot erase its constructor draws.
                 const auto* constructorScripts=e.anm_slot==1&&sid==107?world_->effect_scripts:
-                    e.anm_slot==2&&((sid>=265&&sid<=270)||sid==93||sid==98)?world_->enemy_scripts:nullptr;
+                    e.anm_slot==2&&((sid>=265&&sid<=270)||sid==93||sid==98||sid==106)?world_->enemy_scripts:nullptr;
                 // Native 0x4fe980 executes the Seiran EX emitter constructor
                 // immediately, including a binding replaced in this ECL visit.
                 const int userFile=e.anm_slot-2;
@@ -464,6 +473,12 @@ bool EclVm::game_object(const EclInstruction& ins){
                 // the native constructor, before the same-frame ANM visit.
                 const bool yachieDisableBody=sid==15&&userFile>=0&&userFile<int(e.animation_files.size())&&e.animation_files[userFile]=="pl10b.anm";
                 if(!constructorScripts&&yachieDisableBody&&world_->resolve_animation_scripts)
+                    constructorScripts=world_->resolve_animation_scripts(e.animation_files[userFile]);
+                // 4fe980 initializes pure body106 at script time0 before
+                // its first standalone manager visit. Without that visit,
+                // scaleTime(6) retargets from the penultimate growth sample.
+                const bool pureSpiritBody=sid==106&&userFile>=0&&userFile<int(e.animation_files.size())&&e.animation_files[userFile]=="enemy.anm";
+                if(!constructorScripts&&pureSpiritBody&&world_->resolve_animation_scripts)
                     constructorScripts=world_->resolve_animation_scripts(e.animation_files[userFile]);
                 const bool orinBody=e.age>0&&sid==19&&userFile>=0&&userFile<int(e.animation_files.size())&&e.animation_files[userFile]=="pl07b.anm";
                 // Saki disable19 samples its shrinking scale in the constructor
@@ -476,9 +491,15 @@ bool EclVm::game_object(const EclInstruction& ins){
                     if(script!=constructorScripts->end()){
                         AnmVm vm;vm.bind_entry(script->second.stream,script->second.len,constructorScripts);
                         vm.initialize_constructor();
+                        // The first arrival Aura visit can reenter Disable on
+                        // the newborn body. This guarded replacement retains
+                        // script time0; ordinary initial/existing hosts advance.
+                        if(pureSpiritBody&&e.spirit_aura_exit&&e.age==0&&
+                           e.arrival_motion==Enemy::ArrivalMotion::FirstUpdate)
+                            vm.clock_after_execution=true;
                         // 0x50a831 reads the replacement body's constructor scale
                         // before culling, not the preceding body's cached extent.
-                        if(slot==0&&(orinBody||yachieDisableBody||sakiDisableBody)&&world_->publish_enemy_constructor_bounds)
+                        if(slot==0&&(orinBody||yachieDisableBody||sakiDisableBody||pureSpiritBody)&&world_->publish_enemy_constructor_bounds)
                             world_->publish_enemy_constructor_bounds(e,vm,e.animation_files[userFile]);
                         world_->initialized_enemy_animations[(u64(host_id)<<4)|u32(slot)]=std::move(vm);
                     }

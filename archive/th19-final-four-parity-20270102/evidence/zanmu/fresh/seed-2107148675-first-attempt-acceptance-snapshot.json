@@ -1,0 +1,29 @@
+{
+  "seed": 2107148675,
+  "secondary": 89704729,
+  "firstAttemptGameplayPass": true,
+  "nativeAttempt": 1,
+  "frames": 36000,
+  "rawBulletDifferenceFrames": 0,
+  "overToleranceFrames": 0,
+  "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+  "sourceAndHarnessFrozen": true,
+  "independentReview": "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-gameplay-review-v11-2107148675.json",
+  "coreChecks": {
+    "fullCoverage": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionEveryFrameExact": true,
+    "roundEveryFrameExact": true,
+    "roundAndPriorBothRngExact": true,
+    "finalBothRngExact": true,
+    "naturalRoundCoverage": true,
+    "noAbilityCardsThroughout": true,
+    "noOverrideOrFailure": true,
+    "sameFrozenWasm": true
+  },
+  "batchPassedAtSnapshot": 1,
+  "batchTotal": 5,
+  "batchComplete": false,
+  "checkedAt": "2027-01-01T03:47:07.779988+08:00"
+}

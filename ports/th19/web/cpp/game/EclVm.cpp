@@ -441,11 +441,11 @@ bool EclVm::step_self(){
             }
             case 79: {float a=pop_float();push_float(std::sin(a));ip_+=ins.size;continue;}
             case 80: {float a=pop_float();push_float(std::cos(a));ip_+=ins.size;continue;}
-            case 81: { // 0x56a3b2: output x/y from angle and radius.
+            case 81: { // 0x56a3b2: x87 fsincos multiplies radius before float storage.
                 float a=param_f32(ins,2),r=param_f32(ins,3);constexpr float pi=3.14159274101257324219f;
                 if(a>pi){for(int n=0;n<34&&a>pi;++n)a-=2*pi;}else if(a<-pi){for(int n=0;n<34&&a<-pi;++n)a+=2*pi;}
-                if(param_stack_ref(ins,0))set_var_float(i32(read_f32(param_off(0))),std::cos(a)*r);
-                if(param_stack_ref(ins,1))set_var_float(i32(read_f32(param_off(1))),std::sin(a)*r);
+                if(param_stack_ref(ins,0))set_var_float(i32(read_f32(param_off(0))),float(std::cos(double(a))*double(r)));
+                if(param_stack_ref(ins,1))set_var_float(i32(read_f32(param_off(1))),float(std::sin(double(a))*double(r)));
                 ip_+=ins.size;continue;
             }
             case 85: case 86: { // EXE ECL 85/86: length squared / length.

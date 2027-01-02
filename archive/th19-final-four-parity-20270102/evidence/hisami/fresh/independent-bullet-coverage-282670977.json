@@ -1,0 +1,64 @@
+{
+  "seed": 282670977,
+  "webCapture": "workspace\\hisami-r187-b02-fresh-five-20261229\\captures\\th19-web-aFxLqO",
+  "nativeCapture": "workspace\\hisami-r187-b02-fresh-five-20261229\\native-282670977\\present-_uxiy99n",
+  "wasmSha256": "2e3b746d211d027a4e1aaceb41196013e4a312815bafce682d75571ba8c14f1e",
+  "fullDeclaredBulletCoverage": true,
+  "checks": {
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "roundZeroSamplesEmpty": true,
+    "nativeRoundZeroRowsPresent": true,
+    "nativeFirstFollowingEmpty": true,
+    "nativeTraceBytesUnchanged": true,
+    "onlyIncompleteEofStrictlyAfterValidatedWindowExcluded": true
+  },
+  "roundZeroFrames": [
+    0,
+    12724,
+    26620
+  ],
+  "expectedComparedFrames": 35998,
+  "nativeFrameCount": 35998,
+  "webFrameCount": 35998,
+  "strictAuditUnchanged": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 16572,
+    "overToleranceFrames": 1,
+    "firstOverTolerance": {
+      "frame": 24406,
+      "side": 1,
+      "native": [
+        12,
+        2,
+        69.94071197509766,
+        246.6001739501953
+      ],
+      "web": [
+        12,
+        2,
+        69.94071197509766,
+        393.3731994628906
+      ],
+      "delta": 146.7730255126953
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 146.7730255126953,
+    "overToleranceFrameNumbers": [
+      24406
+    ]
+  },
+  "coverageReaderVersion": "bounded-tail-v2",
+  "coverageReaderSha256": "5a69e33684213784eb664a77d1f31da8ca8eabd2ceeb0c3c15628513f07ae086",
+  "coverageReviewToolUpdated": true,
+  "gameplayOrCaptureOrBulletComparatorModified": false,
+  "rawNativeFileModified": false,
+  "nativeReadEvidence": {
+    "nativeTraceSha256": "583685ce19635a280d747d0312fe3a2a6ab07f451f7718adb88e6f0dfda43bec",
+    "ignoredOutOfRangeIncompleteTail": [],
+    "lines": 39881
+  },
+  "time": "2027-01-02T00:10:00.588616+00:00"
+}

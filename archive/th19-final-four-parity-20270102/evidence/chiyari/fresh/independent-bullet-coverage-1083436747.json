@@ -1,0 +1,46 @@
+{
+  "seed": 1083436747,
+  "webCapture": "workspace\\chiyari-r42-b05-fresh-five-20261229\\captures\\th19-web-z6h8wF",
+  "nativeCapture": "workspace\\chiyari-r42-b05-fresh-five-20261229\\native-1083436747\\present-_csp8x36",
+  "wasmSha256": "31621c9227b848dc860f8c4799e25acfe005c5f38a843866e388659891062aab",
+  "fullDeclaredBulletCoverage": true,
+  "checks": {
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "roundZeroSamplesEmpty": true,
+    "nativeRoundZeroRowsPresent": true,
+    "nativeFirstFollowingEmpty": true,
+    "nativeTraceBytesUnchanged": true,
+    "onlyIncompleteEofStrictlyAfterValidatedWindowExcluded": true
+  },
+  "roundZeroFrames": [
+    0,
+    9035,
+    17721
+  ],
+  "expectedComparedFrames": 35998,
+  "nativeFrameCount": 35998,
+  "webFrameCount": 35998,
+  "strictAuditUnchanged": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 8232,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.004058837890625,
+    "overToleranceFrameNumbers": []
+  },
+  "coverageReaderVersion": "bounded-tail-v2",
+  "coverageReaderSha256": "5a69e33684213784eb664a77d1f31da8ca8eabd2ceeb0c3c15628513f07ae086",
+  "coverageReviewToolUpdated": true,
+  "gameplayOrCaptureOrBulletComparatorModified": false,
+  "rawNativeFileModified": false,
+  "nativeReadEvidence": {
+    "nativeTraceSha256": "14186c43a15140b582a1d023a2822925c0fe3d4a46b463b4687bdea7cbde18de",
+    "ignoredOutOfRangeIncompleteTail": [],
+    "lines": 37113
+  },
+  "time": "2026-12-30T13:09:59.179085+00:00"
+}

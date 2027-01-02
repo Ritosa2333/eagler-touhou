@@ -1,0 +1,8 @@
+{
+  "accepted": true,
+  "passed": 5,
+  "total": 5,
+  "wasmSha256": "2e3b746d211d027a4e1aaceb41196013e4a312815bafce682d75571ba8c14f1e",
+  "sourceAndHarnessFrozen": true,
+  "firstAttempt": true
+}

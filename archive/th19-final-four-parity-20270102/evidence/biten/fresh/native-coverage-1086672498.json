@@ -1,0 +1,31 @@
+{
+  "seed": 1086672498,
+  "secondary": 965724246,
+  "nativeCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\native-1086672498\\present-0g9r1n31",
+  "nativeCoveragePassed": true,
+  "coverageThrough": 36000,
+  "uniqueFrameStates": 36001,
+  "originalRounds": [
+    1,
+    2,
+    3
+  ],
+  "missingFrames": [],
+  "frameGaps": [],
+  "nativeTraceSha256": "699eb85549788b1b56907d27c4e8aa371b84b5db35248057e2cad9932d80d8a1",
+  "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "cpuSelection": {
+    "mode": 2,
+    "matchup": 2,
+    "difficulty": 3,
+    "characters": [
+      14,
+      14
+    ],
+    "cards": [
+      0,
+      0
+    ]
+  },
+  "webGameplayPass": false
+}

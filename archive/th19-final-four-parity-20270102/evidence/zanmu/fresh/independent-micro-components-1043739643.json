@@ -1,0 +1,90 @@
+{
+  "seed": 1043739643,
+  "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      12092,
+      12093
+    ],
+    [
+      12095,
+      12097
+    ],
+    [
+      12099,
+      12102
+    ],
+    [
+      23856,
+      23856
+    ],
+    [
+      23858,
+      23863
+    ],
+    [
+      23866,
+      23936
+    ],
+    [
+      23940,
+      23942
+    ],
+    [
+      23944,
+      23948
+    ],
+    [
+      26860,
+      26866
+    ],
+    [
+      31413,
+      31413
+    ],
+    [
+      31961,
+      31978
+    ]
+  ],
+  "bulletWindows": [],
+  "roundBoundaries": [
+    13258,
+    27175
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "workspace\\zanmu-r90-b03-fresh-five-20261229\\captures\\th19-web-Vizrsc\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-31T19:53:49.090052+00:00"
+}

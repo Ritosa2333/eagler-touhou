@@ -1,0 +1,86 @@
+{
+  "seed": 135982858,
+  "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      8714,
+      8776
+    ],
+    [
+      8778,
+      8836
+    ],
+    [
+      22304,
+      22308
+    ],
+    [
+      26454,
+      26459
+    ],
+    [
+      26461,
+      26461
+    ],
+    [
+      27430,
+      27430
+    ],
+    [
+      28320,
+      28320
+    ],
+    [
+      28323,
+      28340
+    ],
+    [
+      28342,
+      28353
+    ],
+    [
+      28357,
+      28358
+    ]
+  ],
+  "bulletWindows": [],
+  "roundBoundaries": [
+    15331,
+    28792
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "workspace\\zanmu-r90-b03-fresh-five-20261229\\captures\\th19-web-3qKFN4\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-31T20:22:35.729929+00:00"
+}

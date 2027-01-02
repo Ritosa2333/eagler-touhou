@@ -1,0 +1,59 @@
+{
+  "seed": 596579965,
+  "webCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-pr6nOi",
+  "nativeCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\native-596579965\\present-oh8hsrl9",
+  "wasmSha256": "f7bbd1e5bc846415d6809e1defe6ec72742aeff7c57818f1823f401d4deddc44",
+  "fullDeclaredBulletCoverage": false,
+  "checks": {
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "roundZeroSamplesEmpty": false,
+    "nativeRoundZeroRowsPresent": true,
+    "nativeFirstFollowingEmpty": true,
+    "nativeTraceBytesUnchanged": true,
+    "onlyIncompleteEofStrictlyAfterValidatedWindowExcluded": true
+  },
+  "roundZeroFrames": [
+    0,
+    14915,
+    29890
+  ],
+  "expectedComparedFrames": 35998,
+  "nativeFrameCount": 35998,
+  "webFrameCount": 35998,
+  "strictAuditUnchanged": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "coverageReaderVersion": "bounded-tail-v2",
+  "coverageReaderSha256": "5a69e33684213784eb664a77d1f31da8ca8eabd2ceeb0c3c15628513f07ae086",
+  "coverageReviewToolUpdated": true,
+  "gameplayOrCaptureOrBulletComparatorModified": false,
+  "rawNativeFileModified": false,
+  "nativeReadEvidence": {
+    "nativeTraceSha256": "01d84e48b80ff5b9b057122e638cd21b19d7881a7da19c40e7fc023be2bfd8a5",
+    "ignoredOutOfRangeIncompleteTail": [
+      {
+        "line": 37848,
+        "byteOffset": 190246828,
+        "byteLength": 8192,
+        "present": 38898,
+        "segment": 2,
+        "frame": 6251,
+        "lastValidatedSegment": 2,
+        "lastValidatedRoundFrame": 6110,
+        "strictlyAfterValidatedWindow": true,
+        "rawFragmentSha256": "e9688fa31b671df374c02c0cc767fcbd30d5957d2fa2087c6c576ae10ede5e5f"
+      }
+    ],
+    "lines": 37848
+  },
+  "time": "2026-12-30T01:04:31.520218+00:00"
+}

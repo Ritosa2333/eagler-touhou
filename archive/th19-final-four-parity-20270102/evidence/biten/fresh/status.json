@@ -1,0 +1,292 @@
+[
+  {
+    "seed": 1410784956,
+    "secondary": 2129029020,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\native-1410784956\\present-n09er_qw",
+    "nativeCoverageValidated": true,
+    "webCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-WoqH1A",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalRoundCoverage": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 9922,
+        "web": 1250364161,
+        "original": 1853684620
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": {
+        "frame": 9922,
+        "web": 1250364161,
+        "original": 1853684620
+      },
+      "report": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-WoqH1A\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true
+    },
+    "independentGameplayReview": "workspace\\biten-r48-b03-fresh-five-20261229\\independent-gameplay-review-v11-1410784956.json"
+  },
+  {
+    "seed": 1086672498,
+    "secondary": 965724246,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\native-1086672498\\present-0g9r1n31",
+    "nativeCoverageValidated": true,
+    "webCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-U2WnV9",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalRoundCoverage": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 2424,
+        "web": 1865214077,
+        "original": 371576688
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": {
+        "frame": 2424,
+        "web": 1865214077,
+        "original": 371576688
+      },
+      "report": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-U2WnV9\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true
+    },
+    "independentGameplayReview": "workspace\\biten-r48-b03-fresh-five-20261229\\independent-gameplay-review-v11-1086672498.json"
+  },
+  {
+    "seed": 748996913,
+    "secondary": 1021962375,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\native-748996913\\present-hzfrzx85",
+    "nativeCoverageValidated": true,
+    "webCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-utTOSR",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalRoundCoverage": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 30672,
+        "web": 1484307130,
+        "original": 1432998084
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": {
+        "frame": 30672,
+        "web": 1484307130,
+        "original": 1432998084
+      },
+      "report": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-utTOSR\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true
+    },
+    "independentGameplayReview": "workspace\\biten-r48-b03-fresh-five-20261229\\independent-gameplay-review-v11-748996913.json"
+  },
+  {
+    "seed": 596579965,
+    "secondary": 1193620847,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\native-596579965\\present-oh8hsrl9",
+    "nativeCoverageValidated": true,
+    "webCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-pr6nOi",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalRoundCoverage": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 7370,
+        "web": 559661073,
+        "original": 1769621687
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": {
+        "frame": 7370,
+        "web": 559661073,
+        "original": 1769621687
+      },
+      "report": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-pr6nOi\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true
+    },
+    "independentGameplayReview": "workspace\\biten-r48-b03-fresh-five-20261229\\independent-gameplay-review-v11-596579965.json"
+  },
+  {
+    "seed": 669965562,
+    "secondary": 1844374226,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\native-669965562\\present-8q3l8akw",
+    "nativeCoverageValidated": true,
+    "webCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-h1TES7",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalRoundCoverage": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 15771,
+        "web": 866263351,
+        "original": 1494423979
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": {
+        "frame": 15771,
+        "web": 866263351,
+        "original": 1494423979
+      },
+      "report": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-h1TES7\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true
+    },
+    "independentGameplayReview": "workspace\\biten-r48-b03-fresh-five-20261229\\independent-gameplay-review-v11-669965562.json"
+  }
+]

@@ -69,6 +69,9 @@ Enemy& GameWorld::spawn_enemy(const std::string& sub_name,float x,float y,i32 li
     e.hitbox_w=e.hitbox_h=e.contact_w=e.contact_h=24.f;
     // 0x50bf6f initializes the timer before the first ECL update.
     e.invulnerability_time=2.f;
+    // The native contact timer starts at zero. Manager visits advance it
+    // independently of whether the constructor guard permits motion.
+    if(reward_mode==2&&sub_name=="ExAttack2")e.contact_clock=0;
     // Includes load before the character root: wave*.ecl declares only slot 2,
     // while every plXX.ecl declares slots 2 and 3. Preserve declaration indices
     // and extend the table; stopping at the first declaration loses plXXb.anm.
@@ -136,15 +139,16 @@ bool GameWorld::receive_charge_attack(int tier,float x,float y,const std::vector
             auto& actor=enemies[i];
             // Mamizou ExtraAttack publishes its stationary (0,160) controller
             // during construction; CPU must not read that placement as motion.
-            if(i==first&&(charge_region.character==9||charge_region.character==10)&&actor.vm&&
+            if(i==first&&(charge_region.character==9||charge_region.character==10||charge_region.character==17)&&actor.vm&&
                std::string_view(actor.vm->current_sub_name())=="ExtraAttack"){
+                if(charge_region.character==17)actor.set_absolute_position(snapEnemyCoordinate(actor.x),snapEnemyCoordinate(actor.y));
                 actor.previous_x=actor.x;actor.previous_y=actor.y;
                 actor.combined_dx=actor.combined_dy=0.f;
             }
             actor.script_initialized_this_tick=false;
             // The initial ExAttack2 volley moves during charge registration.
             // Later volleys enter through the ordinary enemy-manager guards.
-            if(i!=first&&actor.vm&&std::string_view(actor.vm->current_sub_name())=="ExAttack2"&&(charge_region.character==4||charge_region.character==5)){
+            if(i!=first&&actor.vm&&std::string_view(actor.vm->current_sub_name())=="ExAttack2"&&(charge_region.character==4||charge_region.character==5||charge_region.character==18)){
                 actor.hold_after_birth_update=true;
                 continue;
             }
@@ -192,15 +196,16 @@ void GameWorld::initialize_pending_charge_attacks(bool automatic_only){
             auto& actor=enemies[i];
             // Mamizou ExtraAttack publishes its stationary (0,160) controller
             // during construction; CPU must not read that placement as motion.
-            if(i==first&&(charge_region.character==9||charge_region.character==10)&&actor.vm&&
+            if(i==first&&(charge_region.character==9||charge_region.character==10||charge_region.character==17)&&actor.vm&&
                std::string_view(actor.vm->current_sub_name())=="ExtraAttack"){
+                if(charge_region.character==17)actor.set_absolute_position(snapEnemyCoordinate(actor.x),snapEnemyCoordinate(actor.y));
                 actor.previous_x=actor.x;actor.previous_y=actor.y;
                 actor.combined_dx=actor.combined_dy=0.f;
             }
             actor.script_initialized_this_tick=false;
             // The initial ExAttack2 volley moves during charge registration.
             // Later volleys enter through the ordinary enemy-manager guards.
-            if(i!=first&&actor.vm&&std::string_view(actor.vm->current_sub_name())=="ExAttack2"&&(charge_region.character==4||charge_region.character==5)){
+            if(i!=first&&actor.vm&&std::string_view(actor.vm->current_sub_name())=="ExAttack2"&&(charge_region.character==4||charge_region.character==5||charge_region.character==18)){
                 actor.hold_after_birth_update=true;
                 continue;
             }
@@ -213,6 +218,19 @@ void GameWorld::initialize_pending_charge_attacks(bool automatic_only){
         if(enemies[first].active && enemies[first].attack_entry==Enemy::AttackEntry::StepScript &&
            first+1<enemies.size())
             std::rotate(enemies.begin()+first,enemies.begin()+first+1,enemies.end());
+        // Charge allocation may precede an arriving flight, while the
+        // automatic boss is linked after that arrival and the queued C3.
+        // Preserve ECL constructor timing, then publish that registration order.
+        if(charge_region.character==18){
+            auto controller=std::find_if(enemies.begin(),enemies.end(),[id](const Enemy& e){return e.id==id;});
+            if(controller!=enemies.end()&&controller->vm&&
+               std::string_view(controller->vm->current_sub_name())=="ExtraAttack")
+                std::stable_partition(enemies.begin(),enemies.end(),[id](const Enemy& e){
+                    if(e.id<=id||!e.vm)return true;
+                    const std::string_view sub=e.vm->current_sub_name();
+                    return sub!="Boss"&&sub!="Boss00"&&sub!="BossAttack"&&sub!="BossStartInit";
+                });
+        }
     }
 }
 // ECL1037 -> character vtable+0x28 -> ExtraInf arrival callback.
@@ -255,7 +273,7 @@ bool GameWorld::queue_extra_attack(int character,float x,float y,int variant,con
         f.duration=(AnmVm::random_checkpoint(true)&65535u)%60u+70u;
         f.tangent_start=AnmVm::rand_signed_unit(100.f,true);
         f.tangent_end=AnmVm::rand_signed_unit(100.f,true);
-    }else if(reward_mode==2&&(character==10||character==11||character==12||character==13||character==15)){
+    }else if(reward_mode==2&&(character==10||character==11||character==12||character==13||character==14||character==15||character==16||character==17||character==18)){
         // Saki 423a40 also samples low-word70..129, then two primary tangents.
         // 0x421ae0 low-word duration, then 421c30/421ca6 primary tangents.
         // Suika 426750/4268a0/426916 uses the same primary duration/tangents.
@@ -302,7 +320,8 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
     static constexpr int costs[]={100,90,90,80},ranCosts[]={75,65,65,55},aunnCosts[]={50,45,45,40},animalCosts[]={80,70,70,60};
     const int cost=(character==3?ranCosts:character==4?aunnCosts:(character==9||character==14)?animalCosts:costs)[std::clamp(difficulty,0,3)];int sent=0;
     // 0x50e08c raises the VS limit after dispatch at 60, 120 and 180 seconds.
-    const size_t initialCapacity=character==3?30:character==11?20:32;
+    // Residual Zanmu EX reservations start at 16 (native manager+0x38).
+    const size_t initialCapacity=character==18?16:(character==3||character==14)?30:character==11?20:32;
     const size_t capacity=reward_mode!=2?20:versus_frame<=3600?initialCapacity:
         versus_frame<=7200?2*initialCapacity:versus_frame<=10800?4*initialCapacity:999;
     if(traceOpeningRng&&result_phase)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"result-ex-budget\",\"credit\":%d,\"reserved\":%u,\"capacity\":%u}\n",battle_frame,pending_native_attack_credit,unsigned(native_extra_reservations.size()),unsigned(capacity));
@@ -392,6 +411,38 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
                 ++native_extra_sequence;++sent;continue;
             }
             if(!target.queue_extra_attack(character,tx,ty,0,source))break;
+        }else if(reward_mode==2&&character==14){
+            // 428865/4289ed: primary signed arc, then unit48 upward jitter.
+            constexpr float pi=3.1415927410125732f;
+            const float angle=AnmVm::rand_signed_unit(1.f,true)*(pi/6.f)-pi/2.f;
+            const float dx=float(std::cos(double(angle)))*128.f;
+            const float dy=float(std::sin(double(angle)))*128.f;
+            const float tx=std::clamp(target.player_x+dx,-152.f,152.f);
+            const float ty=(target.player_y+dy)-AnmVm::rand_unit(true)*48.f;
+            if(result_phase){++native_extra_sequence;++sent;continue;}
+            if(!target.queue_extra_attack(character,tx,ty,0,source))break;
+        }else if(reward_mode==2&&character==18){
+            // 42e850 samples the destination on the shared primary stream;
+            // its ExtraInf constructor is the common 426750 flight.
+            const unsigned phase=native_extra_sequence%3;
+            float tx,ty;
+            if(phase==0){tx=AnmVm::rand_signed_unit(128.f,true);ty=AnmVm::rand_unit(true)*32.f;}
+            else {const float offset=AnmVm::rand_unit(true)*16.f;tx=phase==1?-159.f+offset:159.f-offset;ty=AnmVm::rand_unit(true)*160.f+100.f;}
+            if(result_phase){++native_extra_sequence;++sent;continue;}
+            if(!target.queue_extra_attack(character,tx,ty,0,source))break;
+        }else if(reward_mode==2&&character==17){
+            // 42cc59/42ccc1 use shared primary, signed140 X then unit224 Y.
+            // The virtual dispatch constructs the common426750 flight.
+            const float tx=AnmVm::rand_signed_unit(140.f,true);
+            const float ty=AnmVm::rand_unit(true)*224.f;
+            if(result_phase){++native_extra_sequence;++sent;continue;}
+            if(!target.queue_extra_attack(character,tx,ty,0,source))break;
+        }else if(reward_mode==2&&character==16){
+            // 42b8d9/42b941: shared-primary destination before ExtraInf.
+            const float tx=AnmVm::rand_signed_unit(150.f,true);
+            const float ty=448.f-AnmVm::rand_unit(true)*260.f;
+            if(result_phase){++native_extra_sequence;++sent;continue;}
+            if(!target.queue_extra_attack(character,tx,ty,0,source))break;
         }else if(reward_mode==2&&character==15){
             // 42a4cf/42a537: destination draws use the shared primary stream,
             // relative to the receiving player before the ExtraInf constructor.
@@ -440,7 +491,7 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
         }
         if(character==14)target.sound_events.push_back(44);
         auto&flight=target.extra_flights.back();flight.credit_birth=true;flight.source_x=attack_credit_x;flight.source_y=attack_credit_y;
-        if(character!=0&&character!=1&&character!=8&&character!=9&&!(reward_mode==2&&(character==2||character==3||character==4||character==11||character==12||character==13||character==15)))native_extra_reservations.push_back(flight.duration+240);
+        if(character!=0&&character!=1&&character!=8&&character!=9&&!(reward_mode==2&&(character==2||character==3||character==4||character==11||character==12||character==13||character==14||character==15||character==16||character==17||character==18)))native_extra_reservations.push_back(flight.duration+240);
         ++native_extra_sequence;++sent;
     }
     for(auto&t:native_extra_reservations)if(t>0&&--t==0)--native_extra_reserved_count;
@@ -724,6 +775,7 @@ bool GameWorld::dispatch_enemy_death(Enemy& e,bool opponent_animation_queue,bool
             if(script!=deathScripts->end()){
                 death.animation.bind_entry(script->second.stream,script->second.len,deathScripts);
                 death.animation.rot_z=heading;death.animation.initialize_constructor();
+
             }
         }
         deaths.push_back(std::move(death));
@@ -765,7 +817,8 @@ bool GameWorld::dispatch_enemy_death(Enemy& e,bool opponent_animation_queue,bool
             // A birth-tick ECL525 clear precedes the first body publication.
             // Both 0x51c8c0's bullet scan and the enemy damage descriptor retain
             // the guarded registration origin, before this tick's ECL motion.
-            if(reward_mode==2&&e.age==1&&e.body_half_width==0&&e.body_half_height==0){
+            if(reward_mode==2&&e.age==1&&
+               (!e.body_manager_published||(e.body_half_width==0&&e.body_half_height==0))){
                 c.x=c.area_x=e.previous_x;c.y=c.area_y=e.previous_y;
             }
             c.duration=e.spirit_params[2];c.damage=e.spirit_params[0];
@@ -812,7 +865,10 @@ void GameWorld::advance_enemy_protection(Enemy& e){
         // A dispatched attack already ran the constructor update at 0x50c012.
         if(!(e.arrival_motion==Enemy::ArrivalMotion::Hold&&int(e.invulnerability_time)==1&&
              (e.status_flags&0x780000u)==0x180000u)&&
-           ((e.spawn_hold!=1&&!(reward_mode==2&&e.spawn_hold==2&&int(e.invulnerability_time)==1))||
+           // Purified registrations hold motion/ECL, but their protection
+           // timer still advances (retail default4175:1 ->4176:0).
+           (((e.spawn_hold!=1||(reward_mode==2&&(e.status_flags&0x800000u)))&&
+             !(reward_mode==2&&e.spawn_hold==2&&int(e.invulnerability_time)==1))||
             e.attack_entry==Enemy::AttackEntry::StepScript)&&
            (int(e.invulnerability_time)>0||int(e.contact_protection_time)>0)){
             const bool slowed=!(e.status_flags&0x700000u)&&e.sprite>=0&&!(e.flags&0x20)&&charge_region.slows(e.x,e.y,e.hitbox_w*.5f);
@@ -920,11 +976,13 @@ void GameWorld::cancel_all_bullets(){
     if(reward_mode==2)std::sort(occupied.begin(),occupied.end(),[](const Bullet* a,const Bullet* b){return a->native_slot<b->native_slot;});
     for(auto* bullet:occupied)cancel_bullet(*bullet,reward_mode==2);
 }
-int GameWorld::cancel_bullets_shape(const std::function<bool(float,float,float)>& contact,bool inlineAnimation){
- int count=0;for(auto&b:bullets){
+int GameWorld::cancel_bullets_shape(const std::function<bool(float,float,float)>& contact,bool inlineAnimation,bool fullContactRadius){
+ // 4ee492 visits the live list newest first before constructing cancel VMs.
+ int count=0;for(size_t index=0;index<bullets.size();++index){
+ auto&b=bullets[reward_mode==2&&inlineAnimation?bullets.size()-1-index:index];
   if((b.state!=1&&b.state!=2)||b.cancel_lock!=0)continue;
   // 0x4ee58b passes half the type contact radius to the ellipse query.
-  const float radius=inlineAnimation?nativeBulletContactRadius(b.kind)*.5f:b.hit_width;
+  const float radius=inlineAnimation?nativeBulletContactRadius(b.kind)*(fullContactRadius?1.f:.5f):b.hit_width;
   if(!contact(b.x,b.y,radius))continue;
   if(inlineAnimation){cancel_bullet(b,true);++count;continue;}
   retire_bullet(b);++count;++cancelled_bullets;
@@ -1057,9 +1115,11 @@ int GameWorld::cancel_lasers_region(const std::function<bool(float,float)>& insi
         // pending visit would retire, before it can emit cancellation feedback.
         if(reward_mode==2&&curve_motion_pending_&&base.curved&&!base.curve.dynamic&&
            base.motion_frame!=battle_frame+1&&base.curve_clear_cache_frame!=battle_frame){
-            bool visible=base.curve.time+1<=30;
+            // Copied static fragments retain their own 30-tick bounds grace.
+            // Match CurveLaserPath::tick before an early circle-clear visit.
+            bool visible=base.curve.time+1<=30||base.curve.fragment_bounds_grace>0;
             auto nextNodes=base.curve.nodes;
-            base.curve.sample_nodes(base.curve.time+1,nextNodes);
+            base.curve.sample_nodes(base.curve.time+int(!base.curve_cached_geometry),nextNodes);
             for(const auto& p:nextNodes){
                 if(visible)break;
                 visible=p.x+base.width>-148&&p.x-base.width<148&&p.y+base.width>0&&p.y-base.width<448;
@@ -1079,13 +1139,19 @@ int GameWorld::cancel_lasers_region(const std::function<bool(float,float)>& insi
             // that pass, never newborn curves or later ECL callbacks.
             if(reward_mode==2&&curve_motion_pending_&&!rectangleSample&&
                !base.curve.dynamic&&base.motion_frame!=battle_frame+1&&base.curve_clear_cache_frame!=battle_frame)
-                base.curve.sample_nodes(base.curve.time+1,nodes);
+                // Published pl17 paths already represent this visit (6728 trim-mask identity).
+                base.curve.sample_nodes(base.curve.time+int(!base.curve_cached_geometry),nodes);
             // A contact cut from 527d99 samples the current path, like an ECL clear.
             const bool currentCurveCut=ecl_clear||(laser_id&&rectangleSample);
-            if(currentCurveCut&&reward_mode==2&&!base.curve.dynamic&&base.curve.time>0&&base.curve_clear_cache_frame!=battle_frame)
+            // Late pl17 ECL clears reuse the path already published by Remaining.
+            // Its clock now points past those nodes; only a pending visit needs resampling.
+            if(currentCurveCut&&reward_mode==2&&!base.curve.dynamic&&base.curve.time>0&&base.curve_clear_cache_frame!=battle_frame&&
+               (!base.curve_cached_geometry||curve_motion_pending_))
                 {
                     // Early ECL clears visit the moving curve before this tick's remaining manager pass.
-                    const int sampleTime=base.curve.time+int(ecl_clear&&curve_motion_pending_&&base.motion_frame==battle_frame);
+                    // Published pl17 static geometry already accounts for this visit,
+                    // just as in the pending circle-clear path above (527bb0).
+                    const int sampleTime=base.curve.time+int(ecl_clear&&curve_motion_pending_&&base.motion_frame==battle_frame&&!base.curve_cached_geometry);
                     base.curve.sample_nodes(sampleTime,nodes);
                 }
             std::vector<bool> cut(nodes.size());bool touched=false;
@@ -1096,13 +1162,22 @@ int GameWorld::cancel_lasers_region(const std::function<bool(float,float)>& insi
             }
             if(!touched)continue;
             if(traceOpeningRng)std::printf("ENEMYDBG {\"event\":\"curve-cut-phase\",\"frame\":%d,\"id\":%u,\"ecl\":%d,\"pending\":%d,\"motion\":%d,\"clock\":%d,\"cacheFrame\":%d,\"headY\":%.9g}\n",battle_frame,base.id,int(ecl_clear),int(curve_motion_pending_),base.motion_frame,base.curve.time,base.curve_clear_cache_frame,nodes[0].y);
-            const bool beforeCpu=collecting_discharge_geometry_&&ecl_clear&&!base.curve.dynamic;
+            const bool beforeCpu=collecting_discharge_geometry_&&ecl_clear;
             if(beforeCpu&&std::find(cpu_discharge_fragments.begin(),cpu_discharge_fragments.end(),base.id)==cpu_discharge_fragments.end()&&
                std::none_of(cpu_discharge_curves.begin(),cpu_discharge_curves.end(),[&](const auto& l){return l.id==base.id;})){
                 cpu_discharge_curves.push_back(base);
                 // CPU samples the already registered geometry before the next curve-manager tick.
             }
-            if(reward_mode==2&&!base.curve.dynamic&&!rectangleSample){
+            // 6311 native retains pre-cut rectangles for this contact visit,
+            // including pl17 dynamic fragments after a BombInf circle cut.
+            // 527d99 can cut the path midway through 527bb0's rectangle visit.
+            // The remaining graze queries still use that visit's original rectangles.
+            const bool contactRectangleCut=laser_id&&rectangleSample&&!curve_motion_pending_;
+            if(contactRectangleCut){
+                base.curve_in_contact_cut_frame=battle_frame;
+                lasers[i].curve_in_contact_cut_frame=battle_frame;
+            }
+            if(reward_mode==2&&(!base.curve.dynamic||charge_region.character==17)&&(!rectangleSample||contactRectangleCut)){
                 const int contactFrame=battle_frame+(curve_motion_pending_?1:0);
                 if(base.curve_cut_contact_frame!=contactFrame){
                     base.curve_cut_contact_cache=nodes;
@@ -1124,19 +1199,27 @@ int GameWorld::cancel_lasers_region(const std::function<bool(float,float)>& insi
                 // shifting its node cache. A second clear in this tick sees
                 // the old head cache; manager movement refreshes it later.
                 if(retainOriginal&&!base.curve.dynamic){
-                    lasers[i].curve.nodes.assign(nodes.begin(),nodes.begin()+(k-begin));
+                    // 5253fa removes the leading cut prefix first. 525610 marks
+                    // a short first run retired without replacing that remaining
+                    // count; another circle in this tick still visits those nodes.
+                    lasers[i].curve.nodes.assign(nodes.begin(),nodes.begin()+(nodes.size()-begin));
                     lasers[i].curve.time=base.curve.time-int(begin);
                     lasers[i].curve_clear_cache_frame=battle_frame;
                 }
-                if(k-begin<4)continue;
+                if(k-begin<4){
+                    if(retainOriginal)lasers[i].curve_short_run_retired=true;
+                    continue;
+                }
                 auto part=base;
                 if(retainOriginal&&!base.curve.dynamic)
                     part.curve.nodes.assign(nodes.begin(),nodes.begin()+(k-begin));
                 else part.curve.nodes.assign(nodes.begin()+begin,nodes.begin()+k);
                 if(!base.curve.dynamic){part.curve.time-=int(begin);part.curve_clear_cache_frame=battle_frame;}
+                if(!base.curve.dynamic&&base.curve_cached_geometry&&curve_motion_pending_)part.curve_pending_cut_cache=retainOriginal;
                 if(retainOriginal)lasers[i]=part;
                 else{
-                    part.id=next_id++;part.cancel_lock=0;part.curve_changes_initialized=true;
+                    // 525553 copies the curve payload, not the retired controller flags.
+                    part.id=next_id++;part.active=true;part.cancel_lock=0;part.curve_changes_initialized=true;part.curve_short_run_retired=false;
                     // A copied curve run starts a new controller's graze timer.
                     part.graze_clock=0;
                     if(reward_mode==2&&laser_id&&rectangleSample&&!base.curve.dynamic&&!curve_motion_pending_){
@@ -1147,10 +1230,16 @@ int GameWorld::cancel_lasers_region(const std::function<bool(float,float)>& insi
                     }
                     // Copied static controllers retain the path clock but start their own bounds timer.
                     part.curve.fragment_bounds_grace=30;
-                    part.curve_cut_contact_cache.clear();part.curve_cut_contact_frame=-1;
+                    part.curve_cut_contact_cache.clear();part.curve_cut_contact_frame=-1;part.curve_in_contact_cut_frame=-1;
                     if(beforeCpu)cpu_discharge_fragments.push_back(part.id);
                     lasers.push_back(std::move(part));
                 }
+            }
+            // With no uncut run, the retired controller has no later contact
+            // visit. Keep an already-running contact callback's rectangles only.
+            if(firstRun&&charge_region.character==17&&lasers[i].curve_in_contact_cut_frame!=battle_frame){
+                lasers[i].curve_cut_contact_cache.clear();
+                lasers[i].curve_cut_contact_frame=-1;
             }
             // Player clears precede ECL callbacks in this same native manager visit.
             // Keep retired geometry available for the later circle until the next visit.
@@ -1530,14 +1619,29 @@ int GameWorld::purify_orin(float x,float y,float radius){
 int GameWorld::convert_zanmu(float x,float y,float radius,int&ordinary_count){
     // 0x42e850: snapshot originals; created purified spirits cannot convert again.
     struct Spawn{float x,y;const char* sub;};std::vector<Spawn> pending;
-    for(auto&e:enemies){const auto f=e.status_flags;
+    // 0x42ec64/0x40eab0 follows the native newest-first registration list.
+    // This order assigns GhostPure2b to every third ordinary conversion.
+    const size_t originalCount=enemies.size();
+    for(size_t visit=0;visit<originalCount;++visit){
+        auto& e=enemies[reward_mode==2?originalCount-1-visit:visit];const auto f=e.status_flags;
         if(!e.active||!(f&(0x10000000u|0x700000u))||(f&(0x200u|0x800000u)))continue;
         float dx=e.x-x,dy=e.y-y;if(dx*dx+dy*dy>=radius*radius)continue;
         const char*sub="GhostPure2G";
         if(f&0x10000000u){sub=ordinary_count%3==0?"GhostPure2b":"GhostPure2";++ordinary_count;}
         pending.push_back({e.x,e.y,sub});e.status_flags|=0x200;e.active=false;
     }
-    for(const auto&p:pending)spawn_enemy(p.sub,p.x,p.y,100,0,0);
+    for(const auto&p:pending){
+        auto& child=spawn_enemy(p.sub,p.x,p.y,100,0,0);
+        // 50be30/50c012 executes the purified spirit's initial ECL
+        // synchronously. Retain the constructor guard for its manager visits.
+        if(reward_mode==2&&child.vm){
+            child.vm->step();
+            // 0x50d410 uses the same registration guard as ECL births.
+            // After the first integrated visit, the next manager visit only
+            // clears that guard; motion and ECL both retain their publication.
+            child.hold_after_birth_update=true;
+        }
+    }
     return int(pending.size());
 }
 // ECL624(2), 0x4fbff0: strict 32-unit radius, age >20, last host ID.
@@ -1723,14 +1827,17 @@ int GameWorld::tick_enemy_graze(const Enemy& e,float px,float py,float radius){
 }
 int GameWorld::tick_enemy_graze(const Enemy& e,float px,float py,float radius,float contact_x,float contact_y){
     const int contact=visit_enemy_contact?visit_enemy_contact(e,contact_x,contact_y):0;
+    if(traceOpeningRng&&e.contact_clock>=0)std::printf("ENEMYDBG {\"event\":\"contact-clock\",\"frame\":%d,\"id\":%u,\"age\":%d,\"clock\":%d,\"position\":[%.9g,%.9g]}\n",battle_frame,e.id,e.age,e.contact_clock,contact_x,contact_y);
     // 0x50a277: graze follows this actor's contact visit, before the next ECL.
     if(!e.active||!(e.flags&0x200)||(e.flags&0x22)||(e.status_flags&0x400)||
-       e.contact_protection_time>=1||e.age%6)return contact;
+       e.contact_protection_time>=1||(e.contact_clock>=0?e.contact_clock:e.age)%6)return contact;
     const float dx=px-contact_x,dy=py-contact_y;
     const auto overlaps=[&](float r){return (e.flags&0x1000)
         ? nativeEnemyRectangleContact(dx,dy,e.contact_angle,e.contact_w,e.contact_h,r)
         : nativeCircleContact(dx,dy,r,e.contact_w*.5f);};
-    const float grazeRadius=radius+std::max(40.f,e.contact_w*.5f/2.5f);
+    // Rectangle contacts use 0x54961d's player radius + 30, unlike
+    // the circular actor path's 40-or-size margin (0x5492xx).
+    const float grazeRadius=radius+((e.flags&0x1000)?30.f:std::max(40.f,e.contact_w*.5f/2.5f));
     if(!overlaps(radius)&&overlaps(grazeRadius)){
         extern bool traceOpeningRng;
         if(traceOpeningRng)std::printf("ENEMYCONTACT {\"frame\":%d,\"id\":%u,\"age\":%d,\"hold\":%u,\"position\":[%.9g,%.9g],\"player\":[%.9g,%.9g],\"flags\":[%u,%u]}\n",battle_frame,e.id,e.age,unsigned(e.spawn_hold),contact_x,contact_y,px,py,e.flags,e.status_flags);
@@ -1756,7 +1863,12 @@ void GameWorld::finish_laser_graze(bool player_contacts,float player_radius,bool
         const auto span=laser.contact_span();
         // 0x527bb0 visits the sampled curve rectangles and rewards once per
         // eight controller ticks, after the two registration guards.
-        if(laser.curved&&laser.active&&(charge_region.character==2||charge_region.character==4)){
+        // pl17 may retire a circle-trimmed path before its registered contact
+        // callback. The callback still owns this frame's prepared rectangles.
+        // 525406/5255e3 retire runs below four nodes before the next contact
+        // pass. Only an in-progress contact cut retains those short-run rectangles.
+        const bool retainedCurveContact=charge_region.character==17&&laser.curve_cut_contact_frame==battle_frame&&!laser.curve_cut_contact_cache.empty()&&((!laser.curve_short_run_retired&&laser.curve.nodes.size()>=4)||laser.curve_in_contact_cut_frame==battle_frame);
+        if(laser.curved&&(laser.active||retainedCurveContact)&&(charge_region.character==2||charge_region.character==4||charge_region.character==17)){
             if(laser.split_registration_frame==battle_frame)continue;
             if(charge_region.character==2&&laser.age<2)continue;
             const auto& curveRegion=charge_region;
@@ -1776,8 +1888,8 @@ void GameWorld::finish_laser_graze(bool player_contacts,float player_radius,bool
                 if(distance<16.f)continue;
                 hasRectangles=true;
                 const float c=std::cos(node.angle),sn=std::sin(node.angle);
-                const float cx=node.x+c*node.speed*.5f+std::cos(laser.angle)*node.speed*.5f;
-                const float cy=node.y+sn*node.speed*.5f+std::sin(laser.angle)*node.speed*.5f;
+                const float cx=node.x+float(std::cos(double(node.angle))*double(node.speed*.5f))+float(std::cos(double(laser.angle))*double(node.speed*.5f));
+                const float cy=node.y+float(std::sin(double(node.angle))*double(node.speed*.5f))+float(std::sin(double(laser.angle))*double(node.speed*.5f));
                 const float length=node.speed*1.1f;
                 const float width=laser.width*.5f*(laser.source.type==2?.55f:1.1f);
                 // 527d5d handles a later hit without clearing an earlier graze (local -4).
@@ -1922,6 +2034,22 @@ void GameWorld::advance_guarded_enemy_scripts(bool first_async_only,const Charge
     for(size_t i=enemies.size();i>0;--i){
         auto& enemy=enemies[i-1];
         const auto& activeRegion=visit_region&&!enemy.extra_credit_birth?*visit_region:charge_region;
+        // Native raw8663 visits the guarded clear controller before older EX VMs.
+        // Reuse this step at the ordinary held visit; retain both birth guards.
+        if(!first_async_only&&enemy.active&&enemy.spawn_hold==2&&enemy.vm&&
+           !enemy.script_advanced_before_cpu&&
+           std::string_view(enemy.vm->current_sub_name())=="Ecl_EtBreak2_ni"&&
+           enemy.vm->current_time()==0&&
+           !(result_pause_id&&enemy.id<=result_pause_id&&battle_frame>=result_pause_frame)){
+            const auto firstCancel=bullet_cancels.size();
+            enemy.vm->step();
+            // These roots are linked by the guarded enemy callback, before SHT.
+            // Player early-circle roots use a later registration phase instead.
+            for(size_t j=firstCancel;j<bullet_cancels.size();++j)
+                bullet_cancels[j].preserve_registration=true;
+            enemies[i-1].script_advanced_before_cpu=true;
+            continue;
+        }
         if(!first_async_only&&enemy.active&&enemy.spawn_hold==2&&enemy.vm&&
            std::string_view(enemy.vm->current_sub_name()).rfind("BossCard1_at",0)==0&&
            std::find(enemy.animation_files.begin(),enemy.animation_files.end(),"pl09b.anm")!=enemy.animation_files.end()&&
@@ -1942,6 +2070,16 @@ void GameWorld::advance_guarded_enemy_scripts(bool first_async_only,const Charge
            !(result_pause_id&&enemy.id<=result_pause_id&&battle_frame>=result_pause_frame)){
             enemy.vm->step();
             enemies[i-1].script_advanced_before_cpu=true;
+            continue;
+        }
+        // Native 6226 visits newborn pl17 ExAttackFunc at its guarded pre-CPU
+        // visit, before CPU draw and the opposite-field Wave03f random turn.
+        if(!first_async_only&&activeRegion.character==17&&enemy.active&&enemy.spawn_hold==2&&enemy.vm&&
+           !enemy.script_advanced_before_cpu&&!enemy.vm->children.empty()&&
+           std::string_view(enemy.vm->children.front()->current_sub_name())=="ExAttackFunc"&&
+           enemy.vm->children.front()->current_time()<0&&
+           !(result_pause_id&&enemy.id<=result_pause_id&&battle_frame>=result_pause_frame)){
+            enemy.vm->step();enemies[i-1].script_advanced_before_cpu=true;
             continue;
         }
         if(!enemy.active||enemy.spawn_hold||(result_pause_id&&enemy.id<=result_pause_id&&battle_frame>=result_pause_frame))continue;
@@ -2217,6 +2355,20 @@ void GameWorld::advance_canceling_bullet(Bullet& b){
 void GameWorld::advance_vs_projectiles(){
     cpu_discharge_curves.clear();
     cpu_discharge_fragments.clear();
+    // 525610 marks a short contact-cut run retired without reducing its remaining
+    // node count. 4f9c7d/5279d0 still exports that cache to the next CPU callback;
+    // the later laser-manager visit reclaims the controller (R160 frame11968).
+    for(const auto& laser:lasers){
+        if(laser.active||!laser.curved||laser.curve.dynamic||!laser.curve_cached_geometry||
+           !laser.curve_short_run_retired||laser.curve_in_contact_cut_frame<0||
+           laser.curve_in_contact_cut_frame!=laser.curve_clear_frame)continue;
+        auto published=laser;published.active=true;
+        cpu_discharge_curves.push_back(std::move(published));
+    }
+    // A late ECL clear and the next early player clear share battle_frame,
+    // but not a laser-manager visit. Only repeated clears within this new visit
+    // may reuse the unshifted cache left by 5252ca; the prior visit must expire.
+    for(auto& laser:lasers)laser.curve_clear_cache_frame=-1;
     curve_motion_pending_=true;
     // 0x4f9b17 walks the newest-first active list before CPU collection.
     // Retiring each slot in that same pass preserves the native free-list order.
@@ -2277,7 +2429,9 @@ void GameWorld::advance_lasers(LaserPass pass,int motion_frame){
         auto& laser=lasers[reward_mode==2&&pass!=LaserPass::Remaining?lasers.size()-1-visit:visit];
         // A retired curve must not re-enter its path tick and become active again.
         if(!laser.active)continue;
-        const bool beforeCpu=reward_mode==2&&(laser.straight||laser.fixed());
+        // Dynamic pl17 curves sample the previous player position at the CPU visit.
+        const bool beforeCpu=reward_mode==2&&(laser.straight||laser.fixed()||
+            (charge_region.character==17&&laser.curved&&laser.curve.dynamic));
         if(beforeCpu!=(pass!=LaserPass::Remaining))continue;
         if(pass==LaserPass::NewStraight&&!laser.straight&&!laser.fixed())continue;
         // The post-contact pending controller survives the next CPU and BombInf
@@ -2318,7 +2472,8 @@ void GameWorld::advance_lasers(LaserPass pass,int motion_frame){
         lasers.push_back(std::move(laser));
     }
     lasers.erase(std::remove_if(lasers.begin(),lasers.end(),[&](const auto& laser){
-        return !laser.active&&!(laser.curved&&laser.curve_clear_frame==motion_frame&&reward_mode==2);
+        const bool retainedCurveContact=charge_region.character==17&&laser.curve_cut_contact_frame==motion_frame&&!laser.curve_cut_contact_cache.empty()&&((!laser.curve_short_run_retired&&laser.curve.nodes.size()>=4)||laser.curve_in_contact_cut_frame==motion_frame);
+        return !laser.active&&!(laser.curved&&reward_mode==2&&(laser.curve_clear_frame==motion_frame||retainedCurveContact));
     }),lasers.end());
 }
 void GameWorld::finish_new_lasers(){
@@ -2364,7 +2519,9 @@ void GameWorld::register_native_extra_release(){
     // 0x50d6a3: only 100 post-arrival clocks exist. C2 uses the same
     // arrival callback without first reserving a slot, so the count is signed.
     // Arrival is followed by the native sender clock in the same frame.
-    if(native_extra_reservations.size()<100)native_extra_reservations.push_back(239);
+    // Native Zanmu manager+0x40 retains an arrival for 300 clocks.
+    const int releaseClock=charge_region.character==18?299:239;
+    if(native_extra_reservations.size()<100)native_extra_reservations.push_back(releaseClock);
 }
 void GameWorld::prepare_tsukasa_birth_strengthening(float x,float y,float width,float height,float angle){
     if(reward_mode!=2)return;
@@ -2414,7 +2571,7 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
     for(auto it=extra_flights.rbegin();it!=extra_flights.rend();++it){
         auto& flight=*it;
         if(traceOpeningRng&&battle_frame>=28510&&battle_frame<=28530)std::printf("ENEMYDBG {\"event\":\"extra-arrival-pending-input\",\"frame\":%d,\"flight\":%u,\"character\":%d,\"age\":%d,\"duration\":%d,\"registered\":%d,\"newerThan\":%u,\"position\":[%.9g,%.9g],\"source\":[%.9g,%.9g]}\n",battle_frame,flight.id,flight.character,flight.age,flight.duration,int(flight.arrival_registered),newer_than,flight.x,flight.y,flight.source_x,flight.source_y);
-        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5&&flight.character!=6&&flight.character!=7&&flight.character!=8&&flight.character!=9&&flight.character!=10&&flight.character!=11&&flight.character!=12&&flight.character!=13&&flight.character!=15)||flight.age<flight.duration||flight.id<=newer_than)continue;
+        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5&&flight.character!=6&&flight.character!=7&&flight.character!=8&&flight.character!=9&&flight.character!=10&&flight.character!=11&&flight.character!=12&&flight.character!=13&&flight.character!=14&&flight.character!=15&&flight.character!=16&&flight.character!=17&&flight.character!=18)||flight.age<flight.duration||flight.id<=newer_than)continue;
         extern bool traceOpeningRng;
         if(traceOpeningRng)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"extra-flight-arrival\",\"flight\":%u,\"age\":%d,\"duration\":%d,\"script\":%d,\"source\":[%.9g,%.9g],\"target\":[%.9g,%.9g]}\n",battle_frame,flight.id,flight.age,flight.duration,flight.script,flight.source_x,flight.source_y,flight.x,flight.y);
         if(!result_phase&&!flight.arrival_registered){
@@ -2445,7 +2602,7 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
                 enemies[actorIndex].attack_entry=Enemy::AttackEntry::StepScript;
             }
 
-            if(flight.character==11||flight.character==12||flight.character==13||flight.character==15){
+            if(flight.character==11||flight.character==12||flight.character==13||flight.character==14||flight.character==15||flight.character==16||flight.character==17||flight.character==18){
                 auto& actor=enemies[actorIndex];
                 actor.absolute_base_x=snapEnemyCoordinate(flight.x);
                 actor.absolute_base_y=snapEnemyCoordinate(flight.y);
@@ -2456,6 +2613,9 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
                 // the first async random delay waits until the next tick.
                 actor.script_advanced_before_cpu=true;
                 actor.attack_entry=Enemy::AttackEntry::StepScript;
+                // The native registration visit precedes the first BombInf
+                // clear query; motion and ECL retain their existing clocks.
+                if(flight.character==18)actor.extra_clear_after_frame=battle_frame+1;
                 if(traceOpeningRng)std::printf("ENEMYDBG {\"event\":\"saki-arrival-aura-compare\",\"frame\":%d,\"id\":%u,\"retained\":%d,\"currentContainsZero\":%d,\"priorContainsZero\":%d,\"priorRegion\":[%.9g,%.9g,%.9g,%.9g,%.9g,%d]}\n",battle_frame,actor.id,int(actor.arrival_slow_motion),int(charge_region.slows(0.f,0.f,actor.hitbox_w*.5f)),int(birth_region&&birth_region->slows(0.f,0.f,actor.hitbox_w*.5f)),birth_region?birth_region->x:0.f,birth_region?birth_region->y:0.f,birth_region?birth_region->radius:0.f,birth_region?birth_region->minor:0.f,birth_region?birth_region->angle:0.f,birth_region?int(birth_region->held):0);
             }
             // EX arrival visits player contact before the shared counter-flight callback.
@@ -2472,6 +2632,9 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
             // Mamizou ExtraInf visits player contact synchronously at arrival,
             // before older enemies can draw their next ExAttackFunc delay.
             if(flight.character==9)visit_birth_contact(enemies[actorIndex]);
+            // Zanmu's EX constructor contacts before the charging Aura callback.
+            // A constructor hit retires that Aura at its last published position.
+            if(flight.character==18)visit_birth_contact(enemies[actorIndex]);
             if(flight.character==4||flight.character==5||flight.character==6){
                 sound_events.push_back(62);
                 auto& actor=enemies[actorIndex];
@@ -2585,13 +2748,13 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
     ++battle_frame;
     for(auto&f:extra_flights){
         // 0x53d177 checks Marisa's flight age before 0x53d270 advances it.
-        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5||f.character==6||f.character==7||f.character==8||f.character==9||f.character==10||f.character==11||f.character==12||f.character==13||f.character==15)){
+        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5||f.character==6||f.character==7||f.character==8||f.character==9||f.character==10||f.character==11||f.character==12||f.character==13||f.character==14||f.character==15||f.character==16||f.character==17||f.character==18)){
             extern bool traceOpeningRng;
             if(traceOpeningRng&&f.character==3)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"flight-clock\",\"id\":%u,\"age\":%d,\"duration\":%d,\"target\":[%.9g,%.9g]}\n",battle_frame,f.id,f.age,f.duration,f.x,f.y);
             // Ran/Orin/Yachie ECL arrivals register after this frame's native flight pass.
             // 0x419e4f attack-credit flights register before it and tick at birth.
             // Keep these phases distinct even when the target world ticks later.
-            if((f.character!=3&&f.character!=7&&f.character!=8&&f.character!=9&&f.character!=10&&f.character!=11&&f.character!=12&&f.character!=13&&f.character!=15)||f.credit_birth||f.birth_frame!=extra_frame)++f.age;
+            if((f.character!=3&&f.character!=7&&f.character!=8&&f.character!=9&&f.character!=10&&f.character!=11&&f.character!=12&&f.character!=13&&f.character!=14&&f.character!=15&&f.character!=16&&f.character!=17&&f.character!=18)||f.credit_birth||f.birth_frame!=extra_frame)++f.age;
             continue;
         }
         // Orin 0x41cf3a checks the flight timer before 0x41d00c advances it.
@@ -2761,6 +2924,15 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             apply_damage(spirit);
             continue;
         }
+        // The constructor guard above returns before 0x50a051. Retail
+        // keeps contactAge unchanged while clearing status bit4; ordinary
+        // held visits below still advance it without integrating motion.
+        // spawn_hold==2 emulates that same bit4-clearing visit for
+        // ECL-born children whose status guard has already been normalized.
+        // HoldScriptUpdated reuses the pre-CPU guarded entry and returns
+        // before contact below; it is not a second native timer visit.
+        if(update<initial_count&&spirit.contact_clock>=0&&spirit.spawn_hold!=2&&
+           spirit.arrival_motion!=Enemy::ArrivalMotion::HoldScriptUpdated)++spirit.contact_clock;
         if(spirit.spawn_hold){
             // VS accounts for the prepass displacement on the birth tick.
             // Advance ECL once on the first held tick, as 0x4f9df5 does.
@@ -2812,9 +2984,15 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
            !(reward_mode==2&&charge_region.character==11&&spirit.age==0&&
              (spirit.status_flags&0x700000u)==0x500000u)&&
            (spirit.status_flags&0x700000u)&&!(spirit.status_flags&0x80000u)&&
-           spirit.vm&&!spirit.callbacks[0].empty()&&in_aura){
+           spirit.vm&&in_aura){
             const auto callback=spirit.callbacks[0];
-            if(spirit.vm->start(callback.c_str())){
+            // 0x5090d1 tests the callback buffer address, even for an empty
+            // name. Its failed context entry retires the spirit without rewards.
+            if(reward_mode==2&&callback.empty()){
+                spirit.active=false;
+                continue;
+            }
+            if(!callback.empty()&&spirit.vm->start(callback.c_str())){
                 spirit.status_flags|=0x80000u;spirit.spirit_aura_exit=true;
                 // 0x509030 runs the conversion callback before the arrival's
                 // first displacement, replacing the flight velocity immediately.
@@ -2889,9 +3067,12 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
         }
         // Integrate field-local movement.
         Enemy& e=enemies[i];
-        // Registration contacts sample the constructor position before its first displacement.
+        // Constructor contacts keep their original position. The ANM-follow
+        // angle is published after contact for the following enemy visit;
+        // ordinary contact coordinates still use this visit's displacement.
         const bool birthContactBeforeMotion=reward_mode==2&&e.age==0&&!reuse_birth_motion;
         const float birthContactX=e.x,birthContactY=e.y;
+        const float contactAngleBeforeMotion=e.contact_angle;
         initialize_enemy_death_effect(e);
         if(e.active){
             extern bool traceOpeningRng;
@@ -2994,7 +3175,9 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             if(body.file>=2&&body.file-2<int(e.animation_files.size())&&
                e.animation_files[body.file-2]=="pl14b.anm"&&
                (body.script==13||body.script==15)&&!(e.flags&2))
-                e.contact_angle=std::atan2(e.y-e.previous_y,animation_dx);
+                // 0x508af8 reads EnemyInf+0x80/+0x84, before the
+                // second combined-position grid can change the displacement.
+                e.contact_angle=std::atan2(e.combined_dy,e.combined_dx);
             // 0x50c540: ECL504 bounds clamp the combined enemy position.
             if(e.status_flags&2u){
                 e.x=std::clamp(e.x,e.bound_x-e.bound_w*.5f,e.bound_x+e.bound_w*.5f);
@@ -3015,6 +3198,8 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             if(e.sprite>=0||reward_mode==2){
                 // 0x50a8d9: once the body has entered, retire it when its
                 // full sprite leaves the field unless ECL protects that axis.
+                // Registered purified births now retain the native held visit,
+                // so the viewport reads the same published position as CPU.
                 const bool outsideX=e.x+e.body_half_width< -148.f||e.x-e.body_half_width>148.f;
                 const bool outsideY=e.y+e.body_half_height<0.f||e.y-e.body_half_height>448.f;
                 if(!outsideX&&!outsideY)e.status_flags|=1u;
@@ -3023,8 +3208,10 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             // ECL 1039 also marks wave fairies eligible for conversion.
             // Keep those actors on the ordinary bounds and ECL flag path.
             if(e.spirit_aura_exit||(e.status_flags&0x700000u)){
-                const bool orinExtra=reward_mode==2&&std::find(e.animation_files.begin(),e.animation_files.end(),"pl07b.anm")!=e.animation_files.end();
-                if(!orinExtra&&(e.x < -240||e.x>240||e.y < -32||e.y>480))e.active=false;
+                // VS retirement already follows the native entered-body gate
+                // above. A purified actor born wholly outside may never enter;
+                // do not let the story fallback rectangle bypass that gate.
+                if(reward_mode!=2&&(e.x < -240||e.x>240||e.y < -32||e.y>480))e.active=false;
                 if(e.vm&&e.vm->finished()&&(e.status_flags&0x80000u))e.active=false;
             }
             // 50923f/509244 returns on viewport retirement before 509274
@@ -3055,8 +3242,11 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             updated.spawn_hold=1;
         }
         if(reward_mode==2&&enemy_graze_enabled&&!updated.extra_birth_graze_visited){
+            const float publishedAngle=updated.contact_angle;
+            updated.contact_angle=contactAngleBeforeMotion;
             if(birthContactBeforeMotion)tick_enemy_graze(updated,player_x,player_y,enemy_graze_radius,birthContactX,birthContactY);
             else tick_enemy_graze(updated,player_x,player_y,enemy_graze_radius);
+            updated.contact_angle=publishedAngle;
         }
         updated.extra_birth_graze_visited=false;
     }

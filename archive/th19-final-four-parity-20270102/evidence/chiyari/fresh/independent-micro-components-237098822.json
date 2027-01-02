@@ -1,0 +1,83 @@
+{
+  "seed": 237098822,
+  "wasmSha256": "31621c9227b848dc860f8c4799e25acfe005c5f38a843866e388659891062aab",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35997,
+    "strictDifferentFrames": 8668,
+    "overToleranceFrames": 2,
+    "firstOverTolerance": {
+      "frame": 16005,
+      "side": 0,
+      "native": [
+        25,
+        0,
+        48.5008430480957,
+        216.84283447265625
+      ],
+      "web": [
+        25,
+        0,
+        48.5008430480957,
+        156.8113555908203
+      ],
+      "delta": 60.03147888183594
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 424.1353225708008,
+    "overToleranceFrameNumbers": [
+      16005,
+      32063
+    ]
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      8540,
+      8544
+    ],
+    [
+      18823,
+      18828
+    ]
+  ],
+  "bulletWindows": [
+    [
+      16005,
+      16005
+    ],
+    [
+      32063,
+      32063
+    ]
+  ],
+  "roundBoundaries": [
+    8853,
+    19137,
+    25397
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "workspace\\chiyari-r42-b05-fresh-five-20261229\\captures\\th19-web-XYnvpG\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-30T13:06:58.823212+00:00"
+}

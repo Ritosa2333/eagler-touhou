@@ -59,7 +59,12 @@ struct PlayerBomb {
    target_radius=144+48*e;target_width=48+16*e;
   }
   if(ch==13){target_radius=96+48*e;target_width=30;count=3;}
-  if(ch==14){target_radius=320+48*e;target_width=30;}
+  if(ch==14){
+   target_radius=320+48*e;target_width=30;
+   // 4270bf..427126 samples Player+20f4 for the initial seven-degree angle.
+   const float step=(3.141592741f/180.f)*7.f;
+   angle=initial_dx<-.1f?-step:initial_dx>.1f?step:0.f;
+  }
   if(ch==15){
    // BombEnoko retains the launch movement's seven-degree tilt before its
    // first callback eases toward this update's horizontal displacement.
@@ -67,8 +72,8 @@ struct PlayerBomb {
    target_radius=128+48*e;target_width=30;count=3;
   }
   if(ch==16){target_radius=144+48*e;target_width=30;}
-  if(ch==17){target_radius=192+256*e;target_width=30;}
-  if(ch==18){target_radius=192+256*e;target_width=96+128*e;angle=-1.570796327f;}
+  if(ch==17){target_radius=192+256*e;target_width=30;tilt=initial_dx<-.1f?-.122173048f:initial_dx>.1f?.122173048f:0.f;angle=tilt;}
+  if(ch==18){target_radius=192+256*e;target_width=96+128*e;const float step=(3.141592741f/180.f)*7.f;tilt=initial_dx<-.1f?-step:initial_dx>.1f?step:0.f;angle=tilt-1.570796327f;}
   radius=ch>=9?24:1;width=ch>=9?30:1;
   if(ch==10)width=24;
   if(ch==11||ch==18)width=24;
@@ -85,22 +90,32 @@ struct PlayerBomb {
    const int ch=character;
    // Rescued Saki and Enoko read the retained pending-hit displacement on
    // their activation callback; normal Enoko activation still eases normally.
-   const float dx=(ch==11||ch==15)&&frame==0&&std::isfinite(rescued_start_motion)?rescued_start_motion:
-       (ch==11||ch==15)&&std::isfinite(horizontal_motion)?horizontal_motion:px-last_px;last_px=px;
+   const float dx=(ch==11||ch==15||ch==17||ch==18)&&frame==0&&std::isfinite(rescued_start_motion)?rescued_start_motion:
+       (ch==11||ch==15||ch==17||ch==18)&&std::isfinite(horizontal_motion)?horizontal_motion:px-last_px;last_px=px;
    if(ch==11||ch==15||ch==16||ch==17||ch==18)tilt+=( (dx<-.1f?-.122173048f:dx>.1f?.122173048f:0)-tilt)*.1f;
    if(ch==0||ch==4||ch==12||ch>=13){x=px;y=py;}
    // 42489b -> 4d4a00 snaps BombYuuma before clear and damage registration.
-   if(ch==12){x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;}
+   // 42b03e/42b047 also integrate and grid BombChiyari before circle queries.
+   if(ch==12||ch==16||ch==18){x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;}
    if(ch==11){
     // 4230f4 -> 4d4a00 publishes the BombSaki position on the centi-grid.
     x=std::floor((px+64*std::sin(tilt))*100.f)/100.f;
     y=std::floor((py-64*std::cos(tilt))*100.f)/100.f;
    }
    if(ch==15){x=px+128*std::sin(tilt);y=py-128*std::cos(tilt);}
-   if(ch==17){x=px-96*std::sin(tilt);y=py+96*std::cos(tilt);}
+   // 42c486/42c48d: rotate the offset, then publish on the native centi-grid.
+   if(ch==17){x=std::floor((px-96*std::sin(tilt))*100.f)/100.f;y=std::floor((py+96*std::cos(tilt))*100.f)/100.f;}
    if(ch==11||ch==15||ch==16||ch==17)angle=tilt;
    if(ch==18)angle=tilt-1.570796327f;
-   if(ch==14)angle+=.01745329252f;
+   if(ch==14){
+    // 427478 advances and wraps the polygon angle; 4275f3 publishes
+    // the translated centre on the centi-grid before contact registration.
+    constexpr float pi=3.141592741f;
+    angle+=pi/180.f;
+    while(angle>pi)angle-=2.f*pi;
+    while(angle < -pi)angle+=2.f*pi;
+    x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;
+   }
    if(ch!=1&&ch!=2&&ch!=3){back_x=px;back_y=py;}
    if(ch==7){
     // Native BombOrin increments its clock before the acceleration gate.

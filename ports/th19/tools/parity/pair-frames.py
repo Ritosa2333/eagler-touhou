@@ -15,6 +15,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--frames", nargs="+", type=int, required=True)
     parser.add_argument("--font", type=Path)
+    parser.add_argument("--observation-note", help="Additional verified observation not represented by the standard core-state fields")
     parser.add_argument("--bullet-coordinate-tolerance", type=float, default=0.)
     args = parser.parse_args()
     report = json.loads((args.web_capture / "report.json").read_text(encoding="utf8"))
@@ -111,6 +112,8 @@ def main():
         status = "、".join(errors) + "不一致" if errors else "玩法状态一致"
         if row["animationRng"][1] != row["originalRng"][1]:
             status += " · 动画 RNG 单列"
+        if args.observation_note:
+            status = args.observation_note + (" · " + status if errors else "")
         canvas = Image.new("RGB", (1944, 920), "#131925")
         draw = ImageDraw.Draw(canvas)
         frame_label = f"累计 {frame} 帧 · 第 {native_round} 轮 {native_frame} 帧" if report.get("continuous") else f"第 {frame} 帧"
@@ -140,7 +143,9 @@ def main():
             for sample in report["samples"] if sample["frame"] <= frame
         )
         condition = f"受控出怪表诊断 seed={report['diagnosticRoundWaveSeed']} · " if report.get("diagnosticRoundWaveSeed") else ""
-        draw.text((16, 892), f"{condition}同一模拟帧 · 截至本帧累计玩法差异 {different_frames} 帧 · 原始截图按 4:3 等比例显示", font=font, fill="#b2bfce")
+        footer = (f"{condition}同一模拟帧 · 随机/输入/坐标/敌弹差异 {different_frames} 帧；额外差异见顶部附注" if args.observation_note else
+                  f"{condition}同一模拟帧 · 截至本帧累计玩法差异 {different_frames} 帧 · 原始截图按 4:3 等比例显示")
+        draw.text((16, 892), footer, font=font, fill="#b2bfce")
         destination = args.output / f"frame-{frame}.png"
         canvas.save(destination)
         evidence.append({"frame": frame, "status": status, "differentFramesThroughCurrent": different_frames, "image": destination.name,

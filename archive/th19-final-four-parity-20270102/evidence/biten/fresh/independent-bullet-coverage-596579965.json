@@ -1,0 +1,162 @@
+{
+  "seed": 596579965,
+  "fullDeclaredBulletCoverage": true,
+  "checks": {
+    "nativeDirectorEvidenceStable": true,
+    "nativeDirectorEvidenceBytesUnchanged": true,
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "noBulletGeometryDifferences": true,
+    "everyZeroIsObservedInactiveInitializationBoundary": true,
+    "allNativeBoundaryRowsPresent": true,
+    "allNativeFirstFollowingRowsPresent": true,
+    "negativeControlsRejectActiveOrUnboundedChanges": true,
+    "sourceAndCoreHarnessFrozen": true,
+    "sameFrozenWasm": true,
+    "noActiveGameplayDifferences": true,
+    "noCardsOrOverrideOrFailure": true,
+    "nativeTraceBytesUnchanged": true,
+    "onlyIncompleteEofStrictlyAfterValidatedWindowExcluded": true
+  },
+  "strictOriginalRoundZeroSamplesEmpty": false,
+  "roundZeroFrames": [
+    0,
+    14915,
+    29890
+  ],
+  "expectedComparedFrames": 35998,
+  "nativeFrameCount": 35998,
+  "webFrameCount": 35998,
+  "strictAuditUnchanged": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "boundaries": [
+    {
+      "frame": 0,
+      "round": 1,
+      "accepted": true,
+      "retainedControls": [
+        0,
+        0
+      ],
+      "followingControls": [
+        0,
+        0
+      ],
+      "nextWaveSeed": 839918031,
+      "nativeWaveSeed": null
+    },
+    {
+      "frame": 14915,
+      "round": 2,
+      "accepted": true,
+      "retainedControls": [
+        0,
+        0
+      ],
+      "followingControls": [
+        0,
+        0
+      ],
+      "nextWaveSeed": 1483820193,
+      "nativeWaveSeed": null
+    },
+    {
+      "frame": 29890,
+      "round": 3,
+      "accepted": true,
+      "retainedControls": [
+        17,
+        0
+      ],
+      "followingControls": [
+        0,
+        0
+      ],
+      "nextWaveSeed": 1313896213,
+      "nativeWaveSeed": null
+    }
+  ],
+  "negativeControlTests": {
+    "rejectBoundaryBullet": true,
+    "rejectBoundaryElapsed": true,
+    "rejectBoundaryShot": true,
+    "rejectUnobservedControlValue": true,
+    "rejectUnexpectedShotClock": true,
+    "rejectFollowingControl": true,
+    "rejectFollowingPosition": true,
+    "rejectFollowingRng": true,
+    "rejectActiveBoundarySnapshot": true,
+    "rejectMissingNativeReset": true,
+    "rejectFollowingNativeBullet": true,
+    "rejectChangedWaveSeed": true,
+    "rejectInitialActiveFlags": true,
+    "rejectInitialClock": true,
+    "rejectInitialRng": true,
+    "rejectInitialWaveMutation": true,
+    "rejectInitialEnemy": true,
+    "rejectInitialNativeBullet": true,
+    "rejectActiveDeferredConstructionBoundary": true
+  },
+  "wasmSha256": "f7bbd1e5bc846415d6809e1defe6ec72742aeff7c57818f1823f401d4deddc44",
+  "report": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-pr6nOi\\report.json",
+  "nativeReadEvidence": {
+    "nativeTraceSha256": "01d84e48b80ff5b9b057122e638cd21b19d7881a7da19c40e7fc023be2bfd8a5",
+    "ignoredOutOfRangeIncompleteTail": [
+      {
+        "line": 37848,
+        "byteOffset": 190246828,
+        "byteLength": 8192,
+        "present": 38898,
+        "segment": 2,
+        "frame": 6251,
+        "lastValidatedSegment": 2,
+        "lastValidatedRoundFrame": 6110,
+        "strictlyAfterValidatedWindow": true,
+        "rawFragmentSha256": "e9688fa31b671df374c02c0cc767fcbd30d5957d2fa2087c6c576ae10ede5e5f"
+      }
+    ],
+    "lines": 37848
+  },
+  "deferredWaveEvidence": [
+    {
+      "frame": 14915,
+      "round": 2,
+      "source": "workspace\\biten-r48-b03-fresh-five-20261229\\native-596579965\\present-oh8hsrl9\\native-enemy-motion.jsonl",
+      "firstNativeObservedFrame": 120,
+      "observations": 60,
+      "observedDirectorStates": [
+        1483820193
+      ],
+      "waveFinalState": 1483820193,
+      "matchesFollowingWebWave": true,
+      "rawNativeZeroPreserved": true
+    },
+    {
+      "frame": 29890,
+      "round": 3,
+      "source": "workspace\\biten-r48-b03-fresh-five-20261229\\native-596579965\\present-oh8hsrl9\\native-enemy-motion.jsonl",
+      "firstNativeObservedFrame": 120,
+      "observations": 70,
+      "observedDirectorStates": [
+        1313896213
+      ],
+      "waveFinalState": 1313896213,
+      "matchesFollowingWebWave": true,
+      "rawNativeZeroPreserved": true
+    }
+  ],
+  "nativeDirectorEvidenceSha256": "856481f7f33a2d882d648a1cc7feb266552a2351a7924f53c83b031a4e70608b",
+  "coverageReaderVersion": "inactive-round-zero-v4-delayed-native-director",
+  "coverageReaderSha256": "a65d22a7cbf74fed8882b536cb4cee1fa26199058e478047fc156b6fda3fc69e",
+  "scope": "Read-only coverage supplement. No active frame is excluded. Zero-frame native snapshots contain no player/bullet observations; initial segment-zero flags4 previous0 with matching seed and first inactive snapshot, or subsequent zero-clock empty-bullet initialization; delayed construction requires unchanged raw native director snapshots with one stable observed table state at frame<=120 matching the following web wave, an inactive flags4/previous0 boundary, and native first-frame RNG/reset agreement with observed next-frame reset, matching wave seed and full subsequent gameplay may retain prior inert fields. Original stricter failure retained separately; no game, input, RNG, wave or trace edits.",
+  "time": "2026-12-30T01:04:42.480277+00:00"
+}

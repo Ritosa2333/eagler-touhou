@@ -1,6 +1,6 @@
 # 文档总表
 
-共 618 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 622 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -378,6 +378,8 @@
 | 历史记录 | [archive/th19-character-grid-20261106/README.md](../archive/th19-character-grid-20261106/README.md) | Character-grid entrance |
 | 历史记录 | [archive/th19-development-20261104/README.md](../archive/th19-development-20261104/README.md) | TH19 源码交付来源 |
 | 历史记录 | [archive/th19-enoko-cancel-20261107/README.md](../archive/th19-enoko-cancel-20261107/README.md) | Enoko trap cancellation |
+| 历史记录 | [archive/th19-enoko-native-parity-20261229/README.md](../archive/th19-enoko-native-parity-20261229/README.md) | 三头慧之子：新五组首跑玩法 5/5 |
+| 历史记录 | [archive/th19-final-four-parity-20270102/README.md](../archive/th19-final-four-parity-20270102/README.md) | 兽王园四角色逐帧对齐验收 |
 | 历史记录 | [archive/th19-gameplay-20261105/README.md](../archive/th19-gameplay-20261105/README.md) | TH19 1.10c gameplay verification |
 | 历史记录 | [archive/th19-gameplay-20261105/multiplayer-splash.md](../archive/th19-gameplay-20261105/multiplayer-splash.md) | Multiplayer recording and splash damage |
 | 历史记录 | [archive/th19-gameplay-20261105/replay-audit.md](../archive/th19-gameplay-20261105/replay-audit.md) | Original ReplayInf evidence |
@@ -481,14 +483,13 @@
 | 历史记录 | [archive/th19-sanae-one-pass-20261125/README.md](../archive/th19-sanae-one-pass-20261125/README.md) | 早苗五个全新种子一轮通过 |
 | 历史记录 | [archive/th19-seiran-native-mechanisms-20261130/README.md](../archive/th19-seiran-native-mechanisms-20261130/README.md) | 清兰：全新随机五组首跑通过 |
 | 历史记录 | [archive/th19-shot-impact-20261106/README.md](../archive/th19-shot-impact-20261106/README.md) | TH19 projectile impacts |
+| 历史记录 | [archive/th19-suika-native-parity-20261229/README.md](../archive/th19-suika-native-parity-20261229/README.md) | 伊吹萃香 R32：新随机五组首跑玩法 5/5 |
 | 历史记录 | [archive/th19-touch-charge-20261105/README.md](../archive/th19-touch-charge-20261105/README.md) | TH19 蓄力触屏按钮 |
 | 历史记录 | [archive/th19-tsukasa-parity-20261206/README.md](../archive/th19-tsukasa-parity-20261206/README.md) | 管牧典：全新五组同构建首跑玩法 5/5 |
 | 历史记录 | [archive/th19-tsukasa-strengthening-20261106/README.md](../archive/th19-tsukasa-strengthening-20261106/README.md) | 管牧典 EX 弹幕强化 |
 | 历史记录 | [archive/th19-versus-settings-20261105/README.md](../archive/th19-versus-settings-20261105/README.md) | TH19 专属输入与对局设置验收 |
 | 历史记录 | [archive/th19-yachie-native-parity-20261226/README.md](../archive/th19-yachie-native-parity-20261226/README.md) | 吉吊八千慧 B18：新增五组首跑玩法验收 |
 | 历史记录 | [archive/th19-yuuma-native-parity-20261228/README.md](../archive/th19-yuuma-native-parity-20261228/README.md) | 饕餮尤魔原版机制与新五组首跑验收 |
-| 历史记录 | [archive/th19-suika-native-parity-20261229/README.md](../archive/th19-suika-native-parity-20261229/README.md) | 伊吹萃香默认与新五组首跑玩法验收 |
-| 历史记录 | [archive/th19-enoko-native-parity-20261229/README.md](../archive/th19-enoko-native-parity-20261229/README.md) | 三头慧之子默认、历史回归与新五组首跑验收 |
 | 历史记录 | [archive/thprac-information-touch-20261027/README.md](../archive/thprac-information-touch-20261027/README.md) | THPrac 信息窗触控归属 |
 | 历史记录 | [archive/turn-fallback-20261028/README.md](../archive/turn-fallback-20261028/README.md) | TURN 选择同步 |
 | 历史记录 | [docs/history/INDEX.md](history/INDEX.md) | 旧文档去向 |

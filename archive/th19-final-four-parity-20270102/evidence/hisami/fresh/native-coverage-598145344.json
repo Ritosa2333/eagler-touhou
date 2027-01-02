@@ -1,0 +1,33 @@
+{
+  "seed": 598145344,
+  "secondary": 1673329835,
+  "nativeCapture": "workspace\\hisami-r187-b02-fresh-five-20261229\\native-598145344\\present-a7hqt4w6",
+  "nativeCoveragePassed": true,
+  "coverageThrough": 36000,
+  "uniqueFrameStates": 36001,
+  "originalRounds": [
+    1,
+    2,
+    3
+  ],
+  "missingFrames": [],
+  "frameGaps": [],
+  "nativeTraceSha256": "73119dbc2f3099134d701ad158177ad5bac3879bb383bbe99814076a18b93c9c",
+  "observerSha256": "57d91481c52aff295dbb7c25144b2b239b318649593380ab76a5d5654b175579",
+  "cpuSelection": {
+    "mode": 2,
+    "matchup": 2,
+    "difficulty": 3,
+    "characters": [
+      17,
+      17
+    ],
+    "cards": [
+      0,
+      0
+    ]
+  },
+  "webGameplayPass": false,
+  "nativeNormalization": "curve-descriptor-radius-zero-on-write",
+  "normalizedSourceExecutableSha256": "85f1e65bdeb400aad8329395824318f332adf41d7672cad0f75af3067fb69db5"
+}

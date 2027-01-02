@@ -1,0 +1,46 @@
+{
+  "seed": 1410784956,
+  "webCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\captures\\th19-web-WoqH1A",
+  "nativeCapture": "workspace\\biten-r48-b03-fresh-five-20261229\\native-1410784956\\present-n09er_qw",
+  "wasmSha256": "f7bbd1e5bc846415d6809e1defe6ec72742aeff7c57818f1823f401d4deddc44",
+  "fullDeclaredBulletCoverage": false,
+  "checks": {
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "roundZeroSamplesEmpty": false,
+    "nativeRoundZeroRowsPresent": true,
+    "nativeFirstFollowingEmpty": true,
+    "nativeTraceBytesUnchanged": true,
+    "onlyIncompleteEofStrictlyAfterValidatedWindowExcluded": true
+  },
+  "roundZeroFrames": [
+    0,
+    14800,
+    29885
+  ],
+  "expectedComparedFrames": 35998,
+  "nativeFrameCount": 35998,
+  "webFrameCount": 35998,
+  "strictAuditUnchanged": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "coverageReaderVersion": "bounded-tail-v2",
+  "coverageReaderSha256": "5a69e33684213784eb664a77d1f31da8ca8eabd2ceeb0c3c15628513f07ae086",
+  "coverageReviewToolUpdated": true,
+  "gameplayOrCaptureOrBulletComparatorModified": false,
+  "rawNativeFileModified": false,
+  "nativeReadEvidence": {
+    "nativeTraceSha256": "27a3b8ec9f8452bcda3200b737bff0db647a973167ab982a5013ecc30a94ffbf",
+    "ignoredOutOfRangeIncompleteTail": [],
+    "lines": 38245
+  },
+  "time": "2026-12-30T00:46:58.695384+00:00"
+}

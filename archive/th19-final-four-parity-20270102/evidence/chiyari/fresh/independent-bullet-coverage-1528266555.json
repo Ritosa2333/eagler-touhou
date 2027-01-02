@@ -1,0 +1,71 @@
+{
+  "seed": 1528266555,
+  "webCapture": "workspace\\chiyari-r42-b05-fresh-five-20261229\\captures\\th19-web-tP2eIB",
+  "nativeCapture": "workspace\\chiyari-r42-b05-fresh-five-20261229\\native-1528266555\\present-z_dpjed7",
+  "wasmSha256": "31621c9227b848dc860f8c4799e25acfe005c5f38a843866e388659891062aab",
+  "fullDeclaredBulletCoverage": true,
+  "checks": {
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "roundZeroSamplesEmpty": true,
+    "nativeRoundZeroRowsPresent": true,
+    "nativeFirstFollowingEmpty": true,
+    "nativeTraceBytesUnchanged": true,
+    "onlyIncompleteEofStrictlyAfterValidatedWindowExcluded": true
+  },
+  "roundZeroFrames": [
+    0,
+    9189,
+    17270,
+    29422
+  ],
+  "expectedComparedFrames": 35997,
+  "nativeFrameCount": 35997,
+  "webFrameCount": 35997,
+  "strictAuditUnchanged": {
+    "framesCompared": 35997,
+    "strictDifferentFrames": 10350,
+    "overToleranceFrames": 7,
+    "firstOverTolerance": {
+      "frame": 5342,
+      "side": 0,
+      "native": [
+        27,
+        0,
+        177.58628845214844,
+        -12.921961784362793
+      ],
+      "web": [
+        27,
+        0,
+        177.5863037109375,
+        -34.714622497558594
+      ],
+      "delta": 21.7926607131958
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 168.0995101928711,
+    "overToleranceFrameNumbers": [
+      5342,
+      5974,
+      14994,
+      15615,
+      21905,
+      31603,
+      35903
+    ]
+  },
+  "coverageReaderVersion": "bounded-tail-v2",
+  "coverageReaderSha256": "5a69e33684213784eb664a77d1f31da8ca8eabd2ceeb0c3c15628513f07ae086",
+  "coverageReviewToolUpdated": true,
+  "gameplayOrCaptureOrBulletComparatorModified": false,
+  "rawNativeFileModified": false,
+  "nativeReadEvidence": {
+    "nativeTraceSha256": "89daab6d5086750b6785604b33d370c005338758e9af204c768ffbdd96711fd7",
+    "ignoredOutOfRangeIncompleteTail": [],
+    "lines": 37715
+  },
+  "time": "2026-12-30T12:55:10.369496+00:00"
+}

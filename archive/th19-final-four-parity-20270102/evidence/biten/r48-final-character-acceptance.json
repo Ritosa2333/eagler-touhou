@@ -1,0 +1,46 @@
+{
+  "character": 14,
+  "name": "孙美天",
+  "accepted": true,
+  "revision": "r48",
+  "wasmSha256": "f7bbd1e5bc846415d6809e1defe6ec72742aeff7c57818f1823f401d4deddc44",
+  "default": "workspace\\biten-r48-web36000-20261229\\final-gate.json",
+  "historicalTen": [
+    "workspace\\biten-r48-b01-regression-20261229\\final-gate.json",
+    "workspace\\biten-r48-b02-regression-20261229\\final-gate.json"
+  ],
+  "freshFirstFive": "workspace\\biten-r48-b03-fresh-five-20261229\\final-gate.json",
+  "freshPairs": [
+    [
+      1410784956,
+      2129029020
+    ],
+    [
+      1086672498,
+      965724246
+    ],
+    [
+      748996913,
+      1021962375
+    ],
+    [
+      596579965,
+      1193620847
+    ],
+    [
+      669965562,
+      1844374226
+    ]
+  ],
+  "firstFivePassed": 5,
+  "allFramesPerSeed": 36000,
+  "sourceAndHarnessFrozen": true,
+  "noChangesDuringFreshBatch": true,
+  "uploaded": false,
+  "nextCharacters": [
+    16,
+    18,
+    17
+  ],
+  "verifiedAt": "2026-12-30T01:12:44.374453+00:00"
+}

@@ -1,0 +1,1268 @@
+[
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/final-gate.json",
+    "export": "evidence/biten/fresh/final-gate.json",
+    "sourceSha256": "d20deb06d27bba994adc8a1e96b0e4bcfd75b669838993ed728c08a64725e44c",
+    "exportSha256": "73f99c7ef89e9f02a8be60d95ef5d8541bfc0f070853546c9f9c569a055688fa"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-bullet-coverage-1086672498.json",
+    "export": "evidence/biten/fresh/independent-bullet-coverage-1086672498.json",
+    "sourceSha256": "643e5a5c8302cd7e49ff5e7ae1a7a360a3fe383ea1219a7c985c2dff4cc7d10c",
+    "exportSha256": "e439ee352a2fffcfbbfe7be56328e5ff2e961a9e7564ccb48f9754fb3cf5312a"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-bullet-coverage-1410784956.json",
+    "export": "evidence/biten/fresh/independent-bullet-coverage-1410784956.json",
+    "sourceSha256": "738ce7e0c4dc414d1521002b8093417eb1bb7a39ff2468807b8255ed2a78c967",
+    "exportSha256": "d63cce891036a3cf171aa887add539381325f39e51396bb68b08f0cda3bc4700"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-bullet-coverage-596579965.json",
+    "export": "evidence/biten/fresh/independent-bullet-coverage-596579965.json",
+    "sourceSha256": "af958c5563335534af98085f6b6d65b9e21d922463f46d5d8e04d492c9718cca",
+    "exportSha256": "1d30e8faca0e54e3357b101df76f95ed276d1e3981d82a01b35ccdcb729d7b55"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-bullet-coverage-669965562.json",
+    "export": "evidence/biten/fresh/independent-bullet-coverage-669965562.json",
+    "sourceSha256": "ba8c34f16decf9563ebc7a6b19ba52c3256e03ef54b705e54cc6a7ee3b6a7bf9",
+    "exportSha256": "a6905dae67710c0f062eab7622298aad27343933b14e332e468f4969b89b7cc0"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-bullet-coverage-748996913.json",
+    "export": "evidence/biten/fresh/independent-bullet-coverage-748996913.json",
+    "sourceSha256": "0e0079cd1374c616c1f8100c8741205596ac0a69f2d9241c4b487da20c7a5933",
+    "exportSha256": "6164515af0f3bc292b08a95e8a55519fa9933b1704b6353c731f602df6b1f4c9"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-bullet-coverage-strict-1410784956.json",
+    "export": "evidence/biten/fresh/independent-bullet-coverage-strict-1410784956.json",
+    "sourceSha256": "7d70a49a7cf3415cd6f14ccf3ac6dbf255c4356ad00d2d3c4053d1db73cffa1f",
+    "exportSha256": "f13b4eb976161210c3959f92d36ba4eb99373a68df73f72b528c0ef0aa6901e7"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-bullet-coverage-strict-596579965.json",
+    "export": "evidence/biten/fresh/independent-bullet-coverage-strict-596579965.json",
+    "sourceSha256": "922deee99c8d5daf1f492cd076aaaccb6d342f691559639b555b0f792c0718b8",
+    "exportSha256": "13d9e19beea7f03b347fbd5271951249ec53124ca6ca2635d825e7f215bb471f"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-gameplay-review-v11-1086672498.json",
+    "export": "evidence/biten/fresh/independent-gameplay-review-v11-1086672498.json",
+    "sourceSha256": "46780c8aa3f912bb18abe53ed75f031ed0acc278351cbd92ac3f5e2982ee8867",
+    "exportSha256": "72fb5bed1953c82419bdbd1708e39546330bce7ea56eeaee86a753715493d109"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-gameplay-review-v11-1410784956.json",
+    "export": "evidence/biten/fresh/independent-gameplay-review-v11-1410784956.json",
+    "sourceSha256": "b4afeb9c3498edd087fce64118b7d56f79a1e746fe04a696149c06f0253eb672",
+    "exportSha256": "8e8ae89f213b0f264f93ca51796f2339577ef694b7a7e00096ef11b78ec17e46"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-gameplay-review-v11-596579965.json",
+    "export": "evidence/biten/fresh/independent-gameplay-review-v11-596579965.json",
+    "sourceSha256": "c7a54876b1d855847747333ae63fd9a06d52b091b839af7f87a3bc7fa3e4ece8",
+    "exportSha256": "89f18e09c440d5d651fb5091a4335e1207737d605abde606800aacde17092f3a"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-gameplay-review-v11-669965562.json",
+    "export": "evidence/biten/fresh/independent-gameplay-review-v11-669965562.json",
+    "sourceSha256": "2c61f46f81948def29a9649e0eba27fd3416a4f24ccd5f4bd712c5b336cde502",
+    "exportSha256": "127a2d5e547cac553a8effa80013ef0e6cff94eae33c1c85e7f845a55fe66232"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-gameplay-review-v11-748996913.json",
+    "export": "evidence/biten/fresh/independent-gameplay-review-v11-748996913.json",
+    "sourceSha256": "9dba9b0f42af6c4db8f504a57c90654badfa553e006be37249cf9b727e3f222d",
+    "exportSha256": "9ec9d9fff1c3e59bf4db867cb497771f543b449567f9a76e7d360d9cfc0845ff"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-micro-components-1086672498.json",
+    "export": "evidence/biten/fresh/independent-micro-components-1086672498.json",
+    "sourceSha256": "cc4010dba11e5d8136d6c0dfc5df168d8a749ba80880d3ea8c6df119a2d10c9c",
+    "exportSha256": "ce045e0641e761256afea3ab6dbf55ca53c8b8177e97ce8769cc217fa1ab1175"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-micro-components-1410784956.json",
+    "export": "evidence/biten/fresh/independent-micro-components-1410784956.json",
+    "sourceSha256": "a940ddc5b3e97a22f51f51da434445d219d78d89dcf332d3d184cd42e557523d",
+    "exportSha256": "960e0c0992f4e8c4d376d03fec91d487e609d2ea8f586a263656d8880a3a577b"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-micro-components-596579965.json",
+    "export": "evidence/biten/fresh/independent-micro-components-596579965.json",
+    "sourceSha256": "2a44df23eb7ead729134fdfe5185a297a90a1a2d4640e88e477b94d3ab9295f1",
+    "exportSha256": "b50cfa33fe49e93488c8854fc74b49f409335ffc8371a3b11c09d5c27c03c89a"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-micro-components-669965562.json",
+    "export": "evidence/biten/fresh/independent-micro-components-669965562.json",
+    "sourceSha256": "40e14a90780f8636dde6720468d7bc1286200fede53c988178ba95e9edad082b",
+    "exportSha256": "5d49af6b80ab31046dba5201a6ebed86f147d887bd3024771f38f908627e62c1"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/independent-micro-components-748996913.json",
+    "export": "evidence/biten/fresh/independent-micro-components-748996913.json",
+    "sourceSha256": "2d33cad10a0ec000942626b5e6c657a556742ea5c0866367b481171091a53a6c",
+    "exportSha256": "61d8c165ecb0b59db5821329825f84a89a4960c8f0b0992e67d5668398bbb20e"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/native-coverage-1086672498.json",
+    "export": "evidence/biten/fresh/native-coverage-1086672498.json",
+    "sourceSha256": "28bd9b4fdeefb79c1503b211f703d15f410cbe5eb0575b058ee8bfa1ce557e27",
+    "exportSha256": "e248e75ab21edd20de991bcbb3c19e9a10f893339684694b1dc7c291146edfc8"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/native-coverage-1410784956.json",
+    "export": "evidence/biten/fresh/native-coverage-1410784956.json",
+    "sourceSha256": "250f4c9f09ac2bbc0aaa0779386060eb5d36132e0d121778cb0cc26791d5af0c",
+    "exportSha256": "d5514c02cbcaa04c7bf8ac9d5ba141775b6234ee6931e1c8dfb42f63de9fd74b"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/native-coverage-596579965.json",
+    "export": "evidence/biten/fresh/native-coverage-596579965.json",
+    "sourceSha256": "2d056d0ae6fb2eed381d4641fc62a568b40129c0fea4abe0b0238e42c0c26d74",
+    "exportSha256": "940e882945593c207fe82843f618741ec52775c7d0986189be4772ee4cad5543"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/native-coverage-669965562.json",
+    "export": "evidence/biten/fresh/native-coverage-669965562.json",
+    "sourceSha256": "66cb72c9a11bcd5e190e745b93ad47aa47369ada1043fae80716b129f81f4156",
+    "exportSha256": "57ff46d51c197a3e2891a884756bc1ea263a2f30fcf1e4c4f8a9af42a4450095"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/native-coverage-748996913.json",
+    "export": "evidence/biten/fresh/native-coverage-748996913.json",
+    "sourceSha256": "1f55e50ed95cc8c7a7d1b3061fd0a2c6c3d24276d9dd035b0930becc68e8a985",
+    "exportSha256": "54cffbb4f75493c0bc4ad2caeeba56115eba816197632473d6a6c554103a1f92"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/plan.json",
+    "export": "evidence/biten/fresh/plan.json",
+    "sourceSha256": "4603192d0cccf598ba49cbff9c4f1aafa614726d200c97a80e2c24f00dd39b57",
+    "exportSha256": "8b27376a6cc2d207958079f3ab3a0a329be9729ee0040ddca71d75ebdc70d755"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/results.json",
+    "export": "evidence/biten/fresh/results.json",
+    "sourceSha256": "fd46f1b1f9e1d657cd6f3b67c7b18d44f019ef71129855a5388e5bfeb382043b",
+    "exportSha256": "99c4b8d91ec8e640d445be304ef7b8e3c50a9777e75a7ed195c312ed7bcd4355"
+  },
+  {
+    "source": "biten-r48-b03-fresh-five-20261229/status.json",
+    "export": "evidence/biten/fresh/status.json",
+    "sourceSha256": "41f492fe17eed68a278f3a642cea315e9d450f96ac793cca7fc9f5a3346182f4",
+    "exportSha256": "85a1d12f5b90b917147b9d2cbe0f2fce927b6359a89ca11d82dcd4affe1bcbfa"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-669965562/frame-120.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-669965562/frame-120.png",
+    "sourceSha256": "aa2cfd04a49c5adf809a18b035f4637d2103437d497d7fa863382571d742e9d8",
+    "exportSha256": "aa2cfd04a49c5adf809a18b035f4637d2103437d497d7fa863382571d742e9d8"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-669965562/frame-16686.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-669965562/frame-16686.png",
+    "sourceSha256": "bcfe34fff9571d5ee330c35b24c7931422f64ff8c4da2fc76a373d78d7d0219c",
+    "exportSha256": "bcfe34fff9571d5ee330c35b24c7931422f64ff8c4da2fc76a373d78d7d0219c"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-669965562/frame-33502.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-669965562/frame-33502.png",
+    "sourceSha256": "50a0d59426456a8601f7a005f346bb472dfed0f9caa2ad55b481ff1aa13b316d",
+    "exportSha256": "50a0d59426456a8601f7a005f346bb472dfed0f9caa2ad55b481ff1aa13b316d"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-596579965/frame-120.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-596579965/frame-120.png",
+    "sourceSha256": "1ffb54ca0b8e0a57a6a327c5e57f231d9bbf23f8a7b08710b2a5d30b7fed40b4",
+    "exportSha256": "1ffb54ca0b8e0a57a6a327c5e57f231d9bbf23f8a7b08710b2a5d30b7fed40b4"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-596579965/frame-15515.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-596579965/frame-15515.png",
+    "sourceSha256": "bcb72ceeb9ca9dfc551a00f98e7f4c7968c39bdcd449537f754f25395a076492",
+    "exportSha256": "bcb72ceeb9ca9dfc551a00f98e7f4c7968c39bdcd449537f754f25395a076492"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-596579965/frame-35890.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-596579965/frame-35890.png",
+    "sourceSha256": "6e49c234fa8f97db1e94b6906b10fa5e5b5dc50a7b9b3f2a8dfe3044b20a4865",
+    "exportSha256": "6e49c234fa8f97db1e94b6906b10fa5e5b5dc50a7b9b3f2a8dfe3044b20a4865"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-748996913/frame-120.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-748996913/frame-120.png",
+    "sourceSha256": "6ae4d332445bf8de90d47f3bab76dab60a1ff85ef81351fbd4ff9a83f668252f",
+    "exportSha256": "6ae4d332445bf8de90d47f3bab76dab60a1ff85ef81351fbd4ff9a83f668252f"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-748996913/frame-19537.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-748996913/frame-19537.png",
+    "sourceSha256": "a896f02f67b5205ca650a9e5743047f58c4ce2f0b45796e5912d25c4c550d1f9",
+    "exportSha256": "a896f02f67b5205ca650a9e5743047f58c4ce2f0b45796e5912d25c4c550d1f9"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-748996913/frame-32581.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-748996913/frame-32581.png",
+    "sourceSha256": "e0d7cf75c591031aa4ffed357800a6f8e6593e57447b30f2baed44c13269b12c",
+    "exportSha256": "e0d7cf75c591031aa4ffed357800a6f8e6593e57447b30f2baed44c13269b12c"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-1086672498/frame-120.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-1086672498/frame-120.png",
+    "sourceSha256": "8d33c0b9b23394cdca923ef2019cb168d15ba9792f6ea6f10875210f8a4a489c",
+    "exportSha256": "8d33c0b9b23394cdca923ef2019cb168d15ba9792f6ea6f10875210f8a4a489c"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-1086672498/frame-20375.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-1086672498/frame-20375.png",
+    "sourceSha256": "192575b61fee090dc1deffde18e665127b002855a47d111ee92deedaab7c3222",
+    "exportSha256": "192575b61fee090dc1deffde18e665127b002855a47d111ee92deedaab7c3222"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-1086672498/frame-35915.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-1086672498/frame-35915.png",
+    "sourceSha256": "ef1eb870b69f583b73161ef6cb99b634d8f90c216886fb210064e81b9f94bffe",
+    "exportSha256": "ef1eb870b69f583b73161ef6cb99b634d8f90c216886fb210064e81b9f94bffe"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-1410784956/frame-120.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-1410784956/frame-120.png",
+    "sourceSha256": "41d46edeaca0ebdf2b1c8c41af85062e12799896bc120c625d6d45e083f8084c",
+    "exportSha256": "41d46edeaca0ebdf2b1c8c41af85062e12799896bc120c625d6d45e083f8084c"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-1410784956/frame-15400.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-1410784956/frame-15400.png",
+    "sourceSha256": "0093c161febbe9b328e35172913cf62df12675ee461e171bd595be4709401cc0",
+    "exportSha256": "0093c161febbe9b328e35172913cf62df12675ee461e171bd595be4709401cc0"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/biten-r48-b03-fresh-five-20261229-seed-1410784956/frame-35885.png",
+    "export": "screenshots/biten/biten-r48-b03-fresh-five-20261229-seed-1410784956/frame-35885.png",
+    "sourceSha256": "b1fa32bdf9a125f6585807d12edf248f66135149879fd258f19ac580b6eae4b0",
+    "exportSha256": "b1fa32bdf9a125f6585807d12edf248f66135149879fd258f19ac580b6eae4b0"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/final-gate.json",
+    "export": "evidence/chiyari/fresh/final-gate.json",
+    "sourceSha256": "f021ed4ceff094290e876f3d2778278d1897ca1089a518189be5ce67380170e9",
+    "exportSha256": "b9dd0ce23f60522b1c5cb44d8ca11be3a150e7fad153c20ec2f6df2a348f0da7"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-bullet-coverage-1083436747.json",
+    "export": "evidence/chiyari/fresh/independent-bullet-coverage-1083436747.json",
+    "sourceSha256": "fc409d949e2ef98a7b60e831d7b3961349024ac914ca21d070242b3638db5793",
+    "exportSha256": "5a85e219cbb3542de4572fd5757c261f834ab45e20436204022d3920c6aedabb"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-bullet-coverage-1302781611.json",
+    "export": "evidence/chiyari/fresh/independent-bullet-coverage-1302781611.json",
+    "sourceSha256": "eeea1d6e48ca0b822667e2c8762cafdca791f4aca03e21d004de7dbac00c461c",
+    "exportSha256": "5a9ea7c1ff2df4f719e367e01e0c70ac6b99ade7b0600fc588b36aff71d19f62"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-bullet-coverage-1528266555.json",
+    "export": "evidence/chiyari/fresh/independent-bullet-coverage-1528266555.json",
+    "sourceSha256": "b70aeb477f06fa8de367f487637f3e6179999569b4153d7d335c956995eca910",
+    "exportSha256": "880ae1e0fc609afceebab16a351dbc5658506044faf7ad40df945be605634a0d"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-bullet-coverage-237098822.json",
+    "export": "evidence/chiyari/fresh/independent-bullet-coverage-237098822.json",
+    "sourceSha256": "06fbf3b8d6830800b11af7fd9c51235ccd457e99fb36cffaefdef220c02c72b2",
+    "exportSha256": "d67d92ec5a39106202662e55151491fb51b9a8d7856c7613e272d2dde0d2ca2b"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-bullet-coverage-94206448.json",
+    "export": "evidence/chiyari/fresh/independent-bullet-coverage-94206448.json",
+    "sourceSha256": "4a682b7515d6f60c6ca5aed3eee048ebada08e7de4d4d1cc5e3ab347bf6a55ad",
+    "exportSha256": "9d7dc7f8eed0f49c4f903ed35a1bc888c092e61700f936220805f33dcf605bc4"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-gameplay-review-v11-1083436747.json",
+    "export": "evidence/chiyari/fresh/independent-gameplay-review-v11-1083436747.json",
+    "sourceSha256": "f8e091686f6895ecd3b9bbdacc4baabf3dcc7b0f3e407cb277f82d8b66287d7f",
+    "exportSha256": "32c543b9c42d37797e56fd3b42d75a94074e923b201f4c681ef9d7a35636ff9b"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-gameplay-review-v11-1302781611.json",
+    "export": "evidence/chiyari/fresh/independent-gameplay-review-v11-1302781611.json",
+    "sourceSha256": "9de450b2c9a7096cc45f5f456a85afe1eea5412c2bc799bc541e287fd01688a7",
+    "exportSha256": "8b77ee95336426dfc804cc56680f457efb0f58f49cbcc6278c3d563611e43528"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-gameplay-review-v11-1528266555.json",
+    "export": "evidence/chiyari/fresh/independent-gameplay-review-v11-1528266555.json",
+    "sourceSha256": "a88889945c194ca10747983398ddcd74336f432ba403c5c6d4deb7a79fa13502",
+    "exportSha256": "6c37c78085da24ec4a9345e55b2c274c1cce8bf16a7a18e2b17d3a91383f7418"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-gameplay-review-v11-237098822.json",
+    "export": "evidence/chiyari/fresh/independent-gameplay-review-v11-237098822.json",
+    "sourceSha256": "dd4cf484ff84c011cee2ad3b50f90c8b85e2da75a47a6ea560a9f02687bcd1b0",
+    "exportSha256": "1a21594219512addfeb85e09c1c8a394696f1b62da658cea97b0afaac389ca91"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-gameplay-review-v11-94206448.json",
+    "export": "evidence/chiyari/fresh/independent-gameplay-review-v11-94206448.json",
+    "sourceSha256": "f584fb94e1fdcfac7c933ac6d38bb3eab2bf39a334a8e9473e84554e06d246fd",
+    "exportSha256": "eac40d40976a794e932ab5f003531c875fafbae75879b1d6da2f31fef64d6d88"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-micro-components-1083436747.json",
+    "export": "evidence/chiyari/fresh/independent-micro-components-1083436747.json",
+    "sourceSha256": "870b16e33e6bec1ea2e63ebe4a1fef7e0be392def66d519e4acf194e0352acd0",
+    "exportSha256": "65f6bab6fe427f8abf37491e3b1d76f7a7840f88c8aeb1c638f1bfce7952270e"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-micro-components-1302781611.json",
+    "export": "evidence/chiyari/fresh/independent-micro-components-1302781611.json",
+    "sourceSha256": "96289cf04afda03a3e5a55881de349bdb196e19603ab8c18cbe0ba9430d42be8",
+    "exportSha256": "77e9794e70ff303a907c028fd345a06cd79010a3cefd355819dc1b0a68ecefcc"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-micro-components-1528266555.json",
+    "export": "evidence/chiyari/fresh/independent-micro-components-1528266555.json",
+    "sourceSha256": "d6820d1c6534ce280060515a1cb32be7e7ca977da2698c7f2647fbb4f836b7f6",
+    "exportSha256": "575e2fbd340112c12ced88a9b323d0a484c68af817fda0f6bdbe61fe19bccbac"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-micro-components-237098822.json",
+    "export": "evidence/chiyari/fresh/independent-micro-components-237098822.json",
+    "sourceSha256": "c5596024b35fafdb647d18a831d09e4b48d6c804cdfce8c743fe31270132b532",
+    "exportSha256": "211458ea6513df19063e357cfaba3a36d5a7746b575d67673fad85d9c0c5cc02"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/independent-micro-components-94206448.json",
+    "export": "evidence/chiyari/fresh/independent-micro-components-94206448.json",
+    "sourceSha256": "4af07c18d510bc304aa7ec5d203c392946b4f1ca3730bad7edf1915965820b32",
+    "exportSha256": "ed8f186da06943e0afe71930884c8e73dee0cb8031976591911fb58b9ddadc98"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/native-coverage-1083436747.json",
+    "export": "evidence/chiyari/fresh/native-coverage-1083436747.json",
+    "sourceSha256": "b523ee515f4343c6325aef9ea0ad13abce49094a0842bc16fecd0ef96190ec1f",
+    "exportSha256": "b4ad59987af8cdd4714f48b3ec39431a645f2099d7063105812b28d1847993e9"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/native-coverage-1302781611.json",
+    "export": "evidence/chiyari/fresh/native-coverage-1302781611.json",
+    "sourceSha256": "d6dbf793e033ae7bf29d2efaeb9b023b716bd18e47a7d2c0a193b3b16fd033ae",
+    "exportSha256": "f32994d14e6e7ec1c51f19de4bdcdace60cd91e310ada84e18ba48ee514d8307"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/native-coverage-1528266555.json",
+    "export": "evidence/chiyari/fresh/native-coverage-1528266555.json",
+    "sourceSha256": "bb693c7902c3af8274efeb26a4fd9cb7eb4880d47973431a13369cf747bf8cfc",
+    "exportSha256": "9352d1911e35f444905a78f65bb720a5fccc80233b31097ab84eb43f590b1c56"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/native-coverage-237098822.json",
+    "export": "evidence/chiyari/fresh/native-coverage-237098822.json",
+    "sourceSha256": "6a9a7cacbbf13168706327eb11aeb8769831bff314c8da51a9e43c8440729a93",
+    "exportSha256": "c10394a1fcdaead23cc4056b013ea48938073db50d3efe1c3e997c0c5175a4f2"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/native-coverage-94206448.json",
+    "export": "evidence/chiyari/fresh/native-coverage-94206448.json",
+    "sourceSha256": "80ecee44d94d77db3348422c283b6b363a49297b505914fa92ba5691458158b9",
+    "exportSha256": "4ff93a7333cd92b3c5989a42185d702df46951791ca1627672f2f51ad93f265e"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/plan.json",
+    "export": "evidence/chiyari/fresh/plan.json",
+    "sourceSha256": "344ca0453b74bddf5d17988fff0782f3e8badffb908dd68befc387068efd9d52",
+    "exportSha256": "11ebefc8fb98d293d3ad5a352c620a153eac1a356369cb49d1f523bba94c752a"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/results.json",
+    "export": "evidence/chiyari/fresh/results.json",
+    "sourceSha256": "e640a92fb61b0c6c592a7dc9a123a10abb23442f601e1b16635515ca409271c2",
+    "exportSha256": "201be788e1b3606398f6f3902c354e83796ab934f9c48cb553355743bbd321a6"
+  },
+  {
+    "source": "chiyari-r42-b05-fresh-five-20261229/status.json",
+    "export": "evidence/chiyari/fresh/status.json",
+    "sourceSha256": "13427a1691d9c21c72b11394bf458c21d1113d36f6a1c9eb75ea3039b3856e84",
+    "exportSha256": "e3ae067c85665fd35fd8a7aac3f5cee200399d9a1811e907ccffce4b85b99826"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-1083436747/frame-120.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-1083436747/frame-120.png",
+    "sourceSha256": "949dadc266da3eba5481f3a4b5ed345373d8bfffbd7e1297bb9db285f9b2ba1c",
+    "exportSha256": "949dadc266da3eba5481f3a4b5ed345373d8bfffbd7e1297bb9db285f9b2ba1c"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-1083436747/frame-18021.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-1083436747/frame-18021.png",
+    "sourceSha256": "916bc1af092cf8f057df43dd7f7b93065b48ab1cac7b0c653a56718d167a2705",
+    "exportSha256": "916bc1af092cf8f057df43dd7f7b93065b48ab1cac7b0c653a56718d167a2705"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-1083436747/frame-35721.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-1083436747/frame-35721.png",
+    "sourceSha256": "44251dbc29f21cc0030be4a63ac004645cedc857d22459caea0877c05e8036fa",
+    "exportSha256": "44251dbc29f21cc0030be4a63ac004645cedc857d22459caea0877c05e8036fa"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-237098822/frame-120.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-237098822/frame-120.png",
+    "sourceSha256": "a62f3b558d38be969f2e01a4e7dca63fd66ad7b1df5a8c56984d07a617a2b05a",
+    "exportSha256": "a62f3b558d38be969f2e01a4e7dca63fd66ad7b1df5a8c56984d07a617a2b05a"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-237098822/frame-19257.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-237098822/frame-19257.png",
+    "sourceSha256": "b16bb3041bc139756958a3377fee8a2d23776a456ae0fb8e67d7f395394043d9",
+    "exportSha256": "b16bb3041bc139756958a3377fee8a2d23776a456ae0fb8e67d7f395394043d9"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-237098822/frame-31397.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-237098822/frame-31397.png",
+    "sourceSha256": "9ccf10389b2f19e9ff61cc742d2e2b57f52b13060cf6b93bef462b34bd39b626",
+    "exportSha256": "9ccf10389b2f19e9ff61cc742d2e2b57f52b13060cf6b93bef462b34bd39b626"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-94206448/frame-120.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-94206448/frame-120.png",
+    "sourceSha256": "6d41cd10f2f87058b1412d7092a5fd98da028be220e735f05a7ad50f36bea606",
+    "exportSha256": "6d41cd10f2f87058b1412d7092a5fd98da028be220e735f05a7ad50f36bea606"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-94206448/frame-20030.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-94206448/frame-20030.png",
+    "sourceSha256": "c06a248debab5a54e9895d34a4aa7d35a79f6add0977d76b581181ecf2e26283",
+    "exportSha256": "c06a248debab5a54e9895d34a4aa7d35a79f6add0977d76b581181ecf2e26283"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-94206448/frame-35436.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-94206448/frame-35436.png",
+    "sourceSha256": "40cd4fb51837b30efbed451808a7205b553acb13ce11841b1baad0190d826838",
+    "exportSha256": "40cd4fb51837b30efbed451808a7205b553acb13ce11841b1baad0190d826838"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-1302781611/frame-120.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-1302781611/frame-120.png",
+    "sourceSha256": "b976942e55b085c07c3ffc744e130dff9e1b337c396d4da13992cf52df7a37d2",
+    "exportSha256": "b976942e55b085c07c3ffc744e130dff9e1b337c396d4da13992cf52df7a37d2"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-1302781611/frame-18247.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-1302781611/frame-18247.png",
+    "sourceSha256": "4d5e812f7b0985c62e0cc0c2d3696fb334415666c4528bd581cf1fc553bccf7a",
+    "exportSha256": "4d5e812f7b0985c62e0cc0c2d3696fb334415666c4528bd581cf1fc553bccf7a"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-1302781611/frame-34821.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-1302781611/frame-34821.png",
+    "sourceSha256": "e73623c4171c903fde654997c68da66f0e6ac6719a275cb6e156de456c24b63f",
+    "exportSha256": "e73623c4171c903fde654997c68da66f0e6ac6719a275cb6e156de456c24b63f"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-1528266555/frame-120.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-1528266555/frame-120.png",
+    "sourceSha256": "117dd3dfa6aed20ec97750933e56bba30fddb656eea4833b414a9a573a808b2c",
+    "exportSha256": "117dd3dfa6aed20ec97750933e56bba30fddb656eea4833b414a9a573a808b2c"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-1528266555/frame-17870.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-1528266555/frame-17870.png",
+    "sourceSha256": "80db57984ec1c96e2c4a0361887b14777d4b3f10790e0474d7d8dbee6b0c65cd",
+    "exportSha256": "80db57984ec1c96e2c4a0361887b14777d4b3f10790e0474d7d8dbee6b0c65cd"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/chiyari-r42-b05-fresh-five-20261229-seed-1528266555/frame-35422.png",
+    "export": "screenshots/chiyari/chiyari-r42-b05-fresh-five-20261229-seed-1528266555/frame-35422.png",
+    "sourceSha256": "7077426662ea27dd3db9c6192b5ca133da8d34b069b60ccbfa797509d246fe76",
+    "exportSha256": "7077426662ea27dd3db9c6192b5ca133da8d34b069b60ccbfa797509d246fe76"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/completion-audit.json",
+    "export": "evidence/zanmu/fresh/completion-audit.json",
+    "sourceSha256": "bb9e7bf7096804f12995b4c6436e496b5daad73e321cce589226787a9b640e36",
+    "exportSha256": "5f480829f7d63dcf83106f3028ba4fe0ce8034602275246de75010db488c1177"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/direct-sample-prefix-verification.json",
+    "export": "evidence/zanmu/fresh/direct-sample-prefix-verification.json",
+    "sourceSha256": "71a6487727b890ea2a41c16c5e29e8c0de45145b7a167849e378355e1c2629cc",
+    "exportSha256": "437f55bbb99667959de47764f3a9386077304f445b0bb548e66204f25e9a5b83"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/final-gate.json",
+    "export": "evidence/zanmu/fresh/final-gate.json",
+    "sourceSha256": "8f9e3216b803119ddfee220e70a0098518a008f0a1c5afb59b2e4039c2218fbc",
+    "exportSha256": "9235564599839aa48a0b96c692f850bea24fde3eb2f6f5b2c2084cf4f80665ea"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/fresh-selection-and-start-integrity-proof.json",
+    "export": "evidence/zanmu/fresh/fresh-selection-and-start-integrity-proof.json",
+    "sourceSha256": "d51621143ab38d2baae5032a85d20363ca74dfe462ea69005949c368527f47db",
+    "exportSha256": "6b22dfc8f69654cf7be7cf32ed4e8bb573d8d865380fe85f91f598f372a1a679"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-bullet-coverage-1043739643.json",
+    "export": "evidence/zanmu/fresh/independent-bullet-coverage-1043739643.json",
+    "sourceSha256": "e82f1f4f22703bd43ea0e1e3694ae5614818c151028cb123d4a82473001c71b2",
+    "exportSha256": "912cbf6f7565c43ed964366be7ffd91581c75caae3d19f74ba1048e6c65c2122"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-bullet-coverage-1117073513.json",
+    "export": "evidence/zanmu/fresh/independent-bullet-coverage-1117073513.json",
+    "sourceSha256": "6450fc7183b96f42fff2ba13e4700b3380f23b00c0ef823f36bfd983cda99a52",
+    "exportSha256": "695f2857578a21af45b3c0b816efef3a024ddef396c79f9ce702695ab976a76f"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-bullet-coverage-135982858.json",
+    "export": "evidence/zanmu/fresh/independent-bullet-coverage-135982858.json",
+    "sourceSha256": "e849d71b9efaddf26ad11483636953c60411fc78c82d7f3b2aa1baeb7e5f2d48",
+    "exportSha256": "c32465939a8f29660bc662c882494941dbcd9b7c11389ff896fd3698265622ca"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-bullet-coverage-2107148675.json",
+    "export": "evidence/zanmu/fresh/independent-bullet-coverage-2107148675.json",
+    "sourceSha256": "09655c75d85b8f2b0dedf5223a234eb0bdaf02de811e94cab35973b7ace40676",
+    "exportSha256": "7735e0ae5954c79c81cc6b3f168e50e74027d975fa0fa2d243140346084ec7c8"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-bullet-coverage-897662488.json",
+    "export": "evidence/zanmu/fresh/independent-bullet-coverage-897662488.json",
+    "sourceSha256": "ee0d9025c0f5db58f1402bb8ff5ad8052bf2bbff7fdf3d4e5c333f1537f8d5b0",
+    "exportSha256": "62e9b3132048909abae44632cef33875dd836e8b85ddbfc9399936ca85b370ac"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-gameplay-review-v11-1043739643.json",
+    "export": "evidence/zanmu/fresh/independent-gameplay-review-v11-1043739643.json",
+    "sourceSha256": "e22a2e508d1bd1936886ca5fb38eabaa015ebe07ed40b6cda1963d4d21733137",
+    "exportSha256": "9f132d5f372815e12847b62a02711bc43bdd9bbff0f3aad62091f0f6fa393603"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-gameplay-review-v11-1117073513.json",
+    "export": "evidence/zanmu/fresh/independent-gameplay-review-v11-1117073513.json",
+    "sourceSha256": "8518a26b29b9fb355006ec5552c1071e16c074e42efa8690776e3ee09c100a52",
+    "exportSha256": "f2901207e0356d4e0aee273f7b95775bcdf0131ab4974cb7377f3a1b23305a38"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-gameplay-review-v11-135982858.json",
+    "export": "evidence/zanmu/fresh/independent-gameplay-review-v11-135982858.json",
+    "sourceSha256": "8fbec69495cae34c4369d8653d80bfcc7fc7e03bd78fa8ce36a7da389ecc78ff",
+    "exportSha256": "be18cca75b0e8a84bfb1ab5695cdd80180815ae94d2ea43ae0de3f085ec87f61"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-gameplay-review-v11-2107148675.json",
+    "export": "evidence/zanmu/fresh/independent-gameplay-review-v11-2107148675.json",
+    "sourceSha256": "3044c9bd58132cded2477e12000cb51c7d09e3c66ecc890d619b4db9530c89d5",
+    "exportSha256": "46e03c5c50c9145b0eb023fbe18c351d0a6a5fd6bea2558de7af2dab002f857f"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-gameplay-review-v11-897662488.json",
+    "export": "evidence/zanmu/fresh/independent-gameplay-review-v11-897662488.json",
+    "sourceSha256": "71029da009f6479ea41cf78db383b27ccca1b2b8ce2213c02f614be61bbab672",
+    "exportSha256": "588144b72dec9e663329c97ba5035bb5c8eff15e19c8ef062dbd21c36afa69de"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-micro-components-1043739643.json",
+    "export": "evidence/zanmu/fresh/independent-micro-components-1043739643.json",
+    "sourceSha256": "5accec4d2cd813ab5d6051fb2bd9a325e279dc3658ffa6f8718d21db850f9756",
+    "exportSha256": "649e3229fb4f06572e4ea723b9e13122c0af606c36b03728ea4e02e27f7b9ff5"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-micro-components-1117073513.json",
+    "export": "evidence/zanmu/fresh/independent-micro-components-1117073513.json",
+    "sourceSha256": "75a30ab54fc7cb7dcaec3f9aa98ea1c21a4c3b229959887dfab92d0cea55af61",
+    "exportSha256": "ae59acd50841c7aa3cda93f6e56e142d0d304b5f4bcd002124991aca9681b71f"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-micro-components-135982858.json",
+    "export": "evidence/zanmu/fresh/independent-micro-components-135982858.json",
+    "sourceSha256": "f2457170a2a69214f31cd357901691c37b1d42a6361ae24a780d94200319d9eb",
+    "exportSha256": "6652494c8a1a2797c63d142b17f731e22d250fd8c693fe2f0828cd05fd971795"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-micro-components-2107148675.json",
+    "export": "evidence/zanmu/fresh/independent-micro-components-2107148675.json",
+    "sourceSha256": "61593b0af20675293928013931e59d377622815ae54f72df872ef422b08691b8",
+    "exportSha256": "542107f59fcd736da3c1f3e8db972693e9eb330268020554a31328e5d367b2d6"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/independent-micro-components-897662488.json",
+    "export": "evidence/zanmu/fresh/independent-micro-components-897662488.json",
+    "sourceSha256": "423fca585ee460ccbe01017b052b1dcd097cb08d8969d38e9db446ac862f7477",
+    "exportSha256": "1069b40a3aceae759e56c571e94f558f74fc4dcf395d860ad226d8e5eb8ac547"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/native-coverage-1043739643.json",
+    "export": "evidence/zanmu/fresh/native-coverage-1043739643.json",
+    "sourceSha256": "6380f846a84410bd6093050cb878f2e0c720115fad9d6756666b3855e2286cc1",
+    "exportSha256": "5aef959e33665cd5f943825152b7bca5e1c34f0d42180b133cf60466d7db8234"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/native-coverage-1117073513.json",
+    "export": "evidence/zanmu/fresh/native-coverage-1117073513.json",
+    "sourceSha256": "13387f6f4918158fc46350292571623ec06d54d5a0b053df967be38b71a02c73",
+    "exportSha256": "7b8aefcc1e198e693951cbb09055e3327d3627eb0b7c2632ffc4ecc0483dce2b"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/native-coverage-135982858.json",
+    "export": "evidence/zanmu/fresh/native-coverage-135982858.json",
+    "sourceSha256": "8a08f6daa257e7494f14d265161cf4d2997c01b06b9bbcc039b5da175cbf7434",
+    "exportSha256": "924fe76645d8252d676f0989598ac7e66322adee6f7a47003d8abb8441e704eb"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/native-coverage-2107148675.json",
+    "export": "evidence/zanmu/fresh/native-coverage-2107148675.json",
+    "sourceSha256": "584f2a2ebcd82779541243d77313f792b280a615d0545b2833597e749356ac23",
+    "exportSha256": "2603648dea3148c448dd22336e2d785b425ae9f9fc2c26c5bf6e865d605d8233"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/native-coverage-897662488.json",
+    "export": "evidence/zanmu/fresh/native-coverage-897662488.json",
+    "sourceSha256": "6d2d78d54b0316d75f0c606918091f1f33aac3d92c2bda52b7589129c11f853f",
+    "exportSha256": "a847449d99000debf559003394508dde3a04ec6b6f13953673fe325f5a8241a5"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/plan.json",
+    "export": "evidence/zanmu/fresh/plan.json",
+    "sourceSha256": "8ecfa2b4e03305931d183e04791de0d9997f67de0d5534fd429ccd4b1631d2de",
+    "exportSha256": "c9272f73292de79c2f5c6ba3d8cde630da6cfa291f7b22ab26ffa775afec0bbd"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/results.json",
+    "export": "evidence/zanmu/fresh/results.json",
+    "sourceSha256": "c624918453119933d9751383686a090dcf458e2dca52c3052deda28ee3b83ae2",
+    "exportSha256": "6ce4a378e093c3b186e03bb74b182929ddccc57b14bab6be442396be4f07c0dd"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/seed-1043739643-first-attempt-acceptance-snapshot.json",
+    "export": "evidence/zanmu/fresh/seed-1043739643-first-attempt-acceptance-snapshot.json",
+    "sourceSha256": "6089c2e978724c761562dab3d4ebb528edfaa63cb141a0463d614ad40a04e497",
+    "exportSha256": "fbc99941e46a23d29507c09bc696b469cf10046182637fdca34099a5f11b2cfe"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/seed-1117073513-first-attempt-acceptance-snapshot.json",
+    "export": "evidence/zanmu/fresh/seed-1117073513-first-attempt-acceptance-snapshot.json",
+    "sourceSha256": "5a788876ab4118dd04830537f7d75810978b57d427a0347ca4e40b40ab57b0e5",
+    "exportSha256": "4df60afecf1c5d9e07a46115f34f370cdffc9dc9dbfb3587fad4ce732618287b"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/seed-135982858-first-attempt-acceptance-snapshot.json",
+    "export": "evidence/zanmu/fresh/seed-135982858-first-attempt-acceptance-snapshot.json",
+    "sourceSha256": "cb5c3988fde7e6c1f5f18988d2e9010cb5b0d15cffc491e616910028cbdd8520",
+    "exportSha256": "aa608c86c42f180cc83d799bb8c6a934813d7fee072ddcf62cfa3fd18dd906db"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/seed-2107148675-first-attempt-acceptance-snapshot.json",
+    "export": "evidence/zanmu/fresh/seed-2107148675-first-attempt-acceptance-snapshot.json",
+    "sourceSha256": "5e06cadf9b7179b6334856f37321886ef178e9b737d614d8d70655077a6b0644",
+    "exportSha256": "aeecff4f8aa8236c8ccfce79fefa65f01ee744d7fac6cb553358eaf3c2eb2c7d"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/seed-897662488-first-attempt-acceptance-snapshot.json",
+    "export": "evidence/zanmu/fresh/seed-897662488-first-attempt-acceptance-snapshot.json",
+    "sourceSha256": "77a13214005f3d366e96358af454f26b77029353af5edfbe0a95d05cd1a3fd6c",
+    "exportSha256": "576fd311085615982177dee83771172ae406844cf7b04c03b427380f796bc15e"
+  },
+  {
+    "source": "zanmu-r90-b03-fresh-five-20261229/status.json",
+    "export": "evidence/zanmu/fresh/status.json",
+    "sourceSha256": "f5ad3943ed4fa5b633104eceb08a3a664367d32620e08ce11e815765d06cdc2c",
+    "exportSha256": "45312713a44ae63dbd414888ecd87a7fc16618b0b173adca423b20c7910a1d9f"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-135982858/frame-34792.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-135982858/frame-34792.png",
+    "sourceSha256": "e927561c0529f8976cd5067ce811ee70f64095a00ddc7f7f3774756176403458",
+    "exportSha256": "e927561c0529f8976cd5067ce811ee70f64095a00ddc7f7f3774756176403458"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-135982858/frame-15931.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-135982858/frame-15931.png",
+    "sourceSha256": "2a468eea8914add8965154ab7318153eec11be200129a889df4ecd5f8fccb1cb",
+    "exportSha256": "2a468eea8914add8965154ab7318153eec11be200129a889df4ecd5f8fccb1cb"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-135982858/frame-120.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-135982858/frame-120.png",
+    "sourceSha256": "b2a7e2da603254e222b94d7de4fb820de21f5a1efa4fed5aff96bbbbf40a3711",
+    "exportSha256": "b2a7e2da603254e222b94d7de4fb820de21f5a1efa4fed5aff96bbbbf40a3711"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-897662488/frame-35065.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-897662488/frame-35065.png",
+    "sourceSha256": "214ab470967db7c8114b4b7038ceceec9f441a8fc5a04ee4cd058871f9ce8fef",
+    "exportSha256": "214ab470967db7c8114b4b7038ceceec9f441a8fc5a04ee4cd058871f9ce8fef"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-897662488/frame-20014.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-897662488/frame-20014.png",
+    "sourceSha256": "d0c4d30fb4f3c9dd1213c255fd92cc236e80ba032953cffe9c803835b625190c",
+    "exportSha256": "d0c4d30fb4f3c9dd1213c255fd92cc236e80ba032953cffe9c803835b625190c"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-897662488/frame-120.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-897662488/frame-120.png",
+    "sourceSha256": "2c03fc9c7c1d3b0dd1636adcdccb7c9406df160de3e32f1f94594f3e2be30285",
+    "exportSha256": "2c03fc9c7c1d3b0dd1636adcdccb7c9406df160de3e32f1f94594f3e2be30285"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-1117073513/frame-34674.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-1117073513/frame-34674.png",
+    "sourceSha256": "cc57ac87e71de9aa94cdb50cf15b14275acec77127b5c82bac6946be14ace19d",
+    "exportSha256": "cc57ac87e71de9aa94cdb50cf15b14275acec77127b5c82bac6946be14ace19d"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-1117073513/frame-18323.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-1117073513/frame-18323.png",
+    "sourceSha256": "c1a24dffe9bcde2ea9caabf54553f984ea1a86bbd64370563b7da3bcbea414d0",
+    "exportSha256": "c1a24dffe9bcde2ea9caabf54553f984ea1a86bbd64370563b7da3bcbea414d0"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-1117073513/frame-120.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-1117073513/frame-120.png",
+    "sourceSha256": "f3b9ff6035538da44b75c5f2a847148b989a0edf487a79c0a56b208c527f5b99",
+    "exportSha256": "f3b9ff6035538da44b75c5f2a847148b989a0edf487a79c0a56b208c527f5b99"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-1043739643/frame-33175.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-1043739643/frame-33175.png",
+    "sourceSha256": "23432a0b008d5507b1f6eb0b7441233ed18cae5bd9db20ac770d4fee797a862c",
+    "exportSha256": "23432a0b008d5507b1f6eb0b7441233ed18cae5bd9db20ac770d4fee797a862c"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-1043739643/frame-19258.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-1043739643/frame-19258.png",
+    "sourceSha256": "d916e889a9202fe3cd53595ee2f8424208b7ba95ff27b909ea7de0199e9eb62e",
+    "exportSha256": "d916e889a9202fe3cd53595ee2f8424208b7ba95ff27b909ea7de0199e9eb62e"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-1043739643/frame-120.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-1043739643/frame-120.png",
+    "sourceSha256": "255523e493ee5261c6c43b30f99f13325c82d925487316ab397f233b04757db7",
+    "exportSha256": "255523e493ee5261c6c43b30f99f13325c82d925487316ab397f233b04757db7"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-2107148675/frame-30312.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-2107148675/frame-30312.png",
+    "sourceSha256": "0fed0edbafdd2245314ced1afef23e27e2ca016b01b0f72b179984998b087a0b",
+    "exportSha256": "0fed0edbafdd2245314ced1afef23e27e2ca016b01b0f72b179984998b087a0b"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-2107148675/frame-19590.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-2107148675/frame-19590.png",
+    "sourceSha256": "24cd4e75492ebffc14e358f01705f60e74133dd5674543c97e817adb5254d200",
+    "exportSha256": "24cd4e75492ebffc14e358f01705f60e74133dd5674543c97e817adb5254d200"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/zanmu-r90-b03-fresh-five-20261229-seed-2107148675/frame-120.png",
+    "export": "screenshots/zanmu/zanmu-r90-b03-fresh-five-20261229-seed-2107148675/frame-120.png",
+    "sourceSha256": "1e8d689f8157cd099c11b8047aee2363308ef9bc912bbd10765e49f3210b7162",
+    "exportSha256": "1e8d689f8157cd099c11b8047aee2363308ef9bc912bbd10765e49f3210b7162"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/final-gate.json",
+    "export": "evidence/hisami/fresh/final-gate.json",
+    "sourceSha256": "010cd8d0749ee21b7b78a6bb0917e4bcee9fd8f70c10ce35ea407e592dcee7c1",
+    "exportSha256": "844ef4f51ca37ac8759d04b0831c14eac66ba8645438476481ce391d093acfa8"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-bullet-coverage-1431790287.json",
+    "export": "evidence/hisami/fresh/independent-bullet-coverage-1431790287.json",
+    "sourceSha256": "5f42a30a8f2670c4ed74b64c54ff906c059017221e17fef88deac8453cb64d52",
+    "exportSha256": "9a6f92adb73afc5187317ffce2a7a10f1e977d05493fbafa595e41659747da70"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-bullet-coverage-282670977.json",
+    "export": "evidence/hisami/fresh/independent-bullet-coverage-282670977.json",
+    "sourceSha256": "55bc5bebde9f6ab42e54a9bc58aca82f579a771f4e1cdf6676a8e93a9463d3f7",
+    "exportSha256": "f2585db2279657456debea70aaaa39a20d7039f22e4696c608b09a35e5aae80c"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-bullet-coverage-598145344.json",
+    "export": "evidence/hisami/fresh/independent-bullet-coverage-598145344.json",
+    "sourceSha256": "dc22c5dbff6b3b91875704103a8e2b103cd3d57b7178696ad367ff03fbda47e0",
+    "exportSha256": "81e518521e8c6b095b47398cb2b3c175649824d868bdaa429fb02472b3a671dd"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-bullet-coverage-670021696.json",
+    "export": "evidence/hisami/fresh/independent-bullet-coverage-670021696.json",
+    "sourceSha256": "3c75881395a3986f01d19351c49831fe9b63b628678e189a822d416b0d418b09",
+    "exportSha256": "e5e56b4d0cfe614c012d168a9cfcd7d7f9bfed3c88299bfbff1bbe0b54b76354"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-bullet-coverage-994402280.json",
+    "export": "evidence/hisami/fresh/independent-bullet-coverage-994402280.json",
+    "sourceSha256": "6b15243cb806a2e7e196148c76864b8fa5951fe02bf1127d02dc9e0fb1e832b1",
+    "exportSha256": "7f282dc8901f303c9c79603c0793484649aff2fe1c365360fae1450427d4d72a"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-bullet-coverage-strict-994402280.json",
+    "export": "evidence/hisami/fresh/independent-bullet-coverage-strict-994402280.json",
+    "sourceSha256": "4791f1ccb6344dc5433747087209998a0b7e62eda83fe1a5c17c57a8522fb51e",
+    "exportSha256": "e7bf5bdc02d3bbf97e7e8a712bca88a91ae939c71277d3cd99f3acec01029843"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-gameplay-review-v12-1431790287.json",
+    "export": "evidence/hisami/fresh/independent-gameplay-review-v12-1431790287.json",
+    "sourceSha256": "c4030ecf3c1575d1d4ac49cce8b5980a5def3cbb73392a7d3435b655c5fe0531",
+    "exportSha256": "692e678d208905a30455835331c50875b09509f9912fe591ce6929883af6bff6"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-gameplay-review-v12-282670977.json",
+    "export": "evidence/hisami/fresh/independent-gameplay-review-v12-282670977.json",
+    "sourceSha256": "5822030fa18e5e0a63d85da4ba17a71b70f905cd0be572a95bfb72bb3acf69f6",
+    "exportSha256": "6243666c4aa8211482ba7c991de5c6efeee1289d47a93ef9abd342adfc7c96c5"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-gameplay-review-v12-598145344.json",
+    "export": "evidence/hisami/fresh/independent-gameplay-review-v12-598145344.json",
+    "sourceSha256": "54bcb56972e3b8b99a6107c50ffe034bd3bf0d3059491eba645c7100cd1fb287",
+    "exportSha256": "36a68f2ce6b6197c89d4ea592ccc6f72c6537b3c40f0012e4117fbd3533c1a34"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-gameplay-review-v12-670021696.json",
+    "export": "evidence/hisami/fresh/independent-gameplay-review-v12-670021696.json",
+    "sourceSha256": "8ae8da02d39c9123bb669db0e7804bb71343d88b0c6b8d1aed756ab055cbb2e8",
+    "exportSha256": "c1dc9fc3be1997e4f8186391491824a8402672ff22a0447990e7b93401ed0ad8"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-gameplay-review-v12-994402280.json",
+    "export": "evidence/hisami/fresh/independent-gameplay-review-v12-994402280.json",
+    "sourceSha256": "8ce6c9ec25687a8277d4772751a49e390857f5a9f659608d840b583d6181c855",
+    "exportSha256": "4c03d4d4b80afb01b487f574dd71de1e49f98ec298b82a730409873ac2bed318"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-micro-components-1431790287.json",
+    "export": "evidence/hisami/fresh/independent-micro-components-1431790287.json",
+    "sourceSha256": "b9b421bd9af3679d03e7e1ee60ebc1461aaa2741c98e07362236990ff3cf73b5",
+    "exportSha256": "dad1f758e263bba7570e135bf154c1f2c1ed70d9566b1fabd1fd1251c55de94f"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-micro-components-282670977.json",
+    "export": "evidence/hisami/fresh/independent-micro-components-282670977.json",
+    "sourceSha256": "8e4d09ab694fe1cfee93bd955297f7dfa5e2de2992a28c80a883d1a08d20ca6e",
+    "exportSha256": "5c1dd663164125300d94327b414d91b579f6effa28c1612a0b3513614d9da911"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-micro-components-598145344.json",
+    "export": "evidence/hisami/fresh/independent-micro-components-598145344.json",
+    "sourceSha256": "ca94d980e38f1f956688144456e80d9e3090622b5188237adb2f4259180e0b32",
+    "exportSha256": "34d7e4fed1e8413dd155dce93c03877fd7c53df09a7ee638bc1606ef520295ef"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-micro-components-670021696.json",
+    "export": "evidence/hisami/fresh/independent-micro-components-670021696.json",
+    "sourceSha256": "9674e237787167b1933efb72ec650c0a4fd5fe721c02cde889b1afb4266c6c20",
+    "exportSha256": "a6baa78a3cd81e433cb246e2a81e7be04a3780d20a39140d5b85a5868062c3ac"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-micro-components-observation-v4-994402280.json",
+    "export": "evidence/hisami/fresh/independent-micro-components-observation-v4-994402280.json",
+    "sourceSha256": "69bfe6b8d811e91fca1eeddcc7a753efb5d5856c8ac40ac0d3597a94ec98d730",
+    "exportSha256": "c32f8554f4c6aa57edcf8509b1863a3dd06ca674e0617b25886afc8e9743e3a5"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/independent-observation-coverage-994402280.json",
+    "export": "evidence/hisami/fresh/independent-observation-coverage-994402280.json",
+    "sourceSha256": "27df72f5cb0e70b4e5eb3002841eee73146929af37d4f689b9c94f491d32df60",
+    "exportSha256": "e100655732603faf7323fdaec3cc8d8126f6e1f76422bf8c9dba3dee11994607"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/native-coverage-1431790287.json",
+    "export": "evidence/hisami/fresh/native-coverage-1431790287.json",
+    "sourceSha256": "ac789a181597dacd266f2a2db892c1d70d2652bdc8c24dfe86b1fbdef0fe37a2",
+    "exportSha256": "27e05932eaa7b78aaa02ecb2eb51b600f89dca625e387b0685e97a90b1717743"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/native-coverage-282670977.json",
+    "export": "evidence/hisami/fresh/native-coverage-282670977.json",
+    "sourceSha256": "ae07c8306922264ace90fbf799f542dfd2ee77e2092334d646e05b05c9f0f424",
+    "exportSha256": "4c024913079ab16c693fb08d6638b85c7aefdf1f41393ac8a8311b13302697ab"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/native-coverage-598145344.json",
+    "export": "evidence/hisami/fresh/native-coverage-598145344.json",
+    "sourceSha256": "fed0fb4f347584dfdda0def43ac3978d50535a84dd3cceac8155faba9272524f",
+    "exportSha256": "add39bd0c65d17cd6adf77b510af7dd4f36685016eef47b1bf6af3f449c8e6f6"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/native-coverage-670021696.json",
+    "export": "evidence/hisami/fresh/native-coverage-670021696.json",
+    "sourceSha256": "7e099796d0f9aaacb8bfb391f75875c9c0c97e6fb84598a67d3866f877646df2",
+    "exportSha256": "b1ae8c2e264751017c4a8f0d9cd538c980781f10381eb5d4d26d11e16e637b6c"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/native-coverage-994402280.json",
+    "export": "evidence/hisami/fresh/native-coverage-994402280.json",
+    "sourceSha256": "28dfdc6b7094267f8155a04ad890a0d3f9daf9147be02ec574f3b5edf3311229",
+    "exportSha256": "436bc47fbc08b8beb7cec23b96edff8ce1e40a929579a0cc06edbb0bf4a7fa02"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/plan.json",
+    "export": "evidence/hisami/fresh/plan.json",
+    "sourceSha256": "e19dd3c1bdfd5012d99b86164e8369943fe7000680da9d22f14e0f4dacb6446b",
+    "exportSha256": "3da1dde54d6ae2348ad8a8160c988d9330b24cc40ada9c0dbf2152bc255ded2f"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/results.json",
+    "export": "evidence/hisami/fresh/results.json",
+    "sourceSha256": "a4e8c38057db80cd423191e8aa11f7e0bf6848bc7bb94151eb5857a4a3492287",
+    "exportSha256": "6706db47887e66f8c0655f6307d39db815a0153702c58e84fce77f5c7ddb4487"
+  },
+  {
+    "source": "hisami-r187-b02-fresh-five-20261229/status.json",
+    "export": "evidence/hisami/fresh/status.json",
+    "sourceSha256": "d9836ba8b95fcdd67091dd7ba103e38b8be4df3167549804b0c8553476b4f189",
+    "exportSha256": "8f8043604179c8e6de669b4446e7274c8a85b58304563adbb348af7f8f5d3cc9"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-1431790287/frame-30621.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-1431790287/frame-30621.png",
+    "sourceSha256": "acd4db1371de86f84b33d171fa0c55e9eb5f4434b4016e616eb96d6df7174440",
+    "exportSha256": "acd4db1371de86f84b33d171fa0c55e9eb5f4434b4016e616eb96d6df7174440"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-1431790287/frame-19544.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-1431790287/frame-19544.png",
+    "sourceSha256": "0dcfdf0d83a1413dc739015bec6a5101c870a15f62fdda5ea19716d5d20d0fa3",
+    "exportSha256": "0dcfdf0d83a1413dc739015bec6a5101c870a15f62fdda5ea19716d5d20d0fa3"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-1431790287/frame-120.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-1431790287/frame-120.png",
+    "sourceSha256": "e90f286d47dec7f79309bb44217ac200bc439c62093153e7304a67b8dcea4459",
+    "exportSha256": "e90f286d47dec7f79309bb44217ac200bc439c62093153e7304a67b8dcea4459"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-670021696/frame-34166.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-670021696/frame-34166.png",
+    "sourceSha256": "6debc1f537620d35977f335c124c85af99debaaa0993383dd53deba712c29367",
+    "exportSha256": "6debc1f537620d35977f335c124c85af99debaaa0993383dd53deba712c29367"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-670021696/frame-18654.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-670021696/frame-18654.png",
+    "sourceSha256": "4a5454edaa1bd84c9a5e0cf8d76bb748c4fdb60c02ee61b2f9d10daa132edd55",
+    "exportSha256": "4a5454edaa1bd84c9a5e0cf8d76bb748c4fdb60c02ee61b2f9d10daa132edd55"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-670021696/frame-120.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-670021696/frame-120.png",
+    "sourceSha256": "c943cacecc45f0608cb861c21dc3899eb649e55980beeac9f19d5236141f6d8e",
+    "exportSha256": "c943cacecc45f0608cb861c21dc3899eb649e55980beeac9f19d5236141f6d8e"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-994402280/frame-31980.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-994402280/frame-31980.png",
+    "sourceSha256": "c7a45ca6644fe40f8c86786e83274cb01e1af97f0f3d73001a446d100221f77b",
+    "exportSha256": "c7a45ca6644fe40f8c86786e83274cb01e1af97f0f3d73001a446d100221f77b"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-994402280/frame-16972.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-994402280/frame-16972.png",
+    "sourceSha256": "fb0eeae9e7486e015b127803b9af1a96876ec87d16edfbc184849e81a954b263",
+    "exportSha256": "fb0eeae9e7486e015b127803b9af1a96876ec87d16edfbc184849e81a954b263"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-994402280/frame-120.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-994402280/frame-120.png",
+    "sourceSha256": "a75b9dfa8ff13a9cbeabf6e993d20fd9d966de6b576c567f0d5fd3e2e3a999fc",
+    "exportSha256": "a75b9dfa8ff13a9cbeabf6e993d20fd9d966de6b576c567f0d5fd3e2e3a999fc"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-282670977/frame-32620.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-282670977/frame-32620.png",
+    "sourceSha256": "2ea9f48aaed9ff0522c3a5c2d1fee4bdf405f12f5a5352554ff65bc9723e1799",
+    "exportSha256": "2ea9f48aaed9ff0522c3a5c2d1fee4bdf405f12f5a5352554ff65bc9723e1799"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-282670977/frame-18724.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-282670977/frame-18724.png",
+    "sourceSha256": "da210a967291ed4cc9aa81f98b0e3c45eec0900df03149f423618fe113dd8bba",
+    "exportSha256": "da210a967291ed4cc9aa81f98b0e3c45eec0900df03149f423618fe113dd8bba"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-282670977/frame-120.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-282670977/frame-120.png",
+    "sourceSha256": "328cda671345917d9983ece6484920fd2019c3a218619a029dcccfcae711a20d",
+    "exportSha256": "328cda671345917d9983ece6484920fd2019c3a218619a029dcccfcae711a20d"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-598145344/frame-31493.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-598145344/frame-31493.png",
+    "sourceSha256": "864e57a3d3fa1300259aed6bde8b69f811434a4a3abae9a3d33e1e326042b100",
+    "exportSha256": "864e57a3d3fa1300259aed6bde8b69f811434a4a3abae9a3d33e1e326042b100"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-598145344/frame-18475.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-598145344/frame-18475.png",
+    "sourceSha256": "dd06f8aa703ca6662952dfc429b3b2f67347ec7a97089fb4ba7dcd2e878e8319",
+    "exportSha256": "dd06f8aa703ca6662952dfc429b3b2f67347ec7a97089fb4ba7dcd2e878e8319"
+  },
+  {
+    "source": "eagler-touhou-marisa/archive/th19-marisa-multiseed-20261112/screenshots/hisami-r187-b02-fresh-five-20261229-seed-598145344/frame-120.png",
+    "export": "screenshots/hisami/hisami-r187-b02-fresh-five-20261229-seed-598145344/frame-120.png",
+    "sourceSha256": "fd17f642cea305021b92ebdd56b75e0a5c094b444a1edf937ee6aa189a1d1c6a",
+    "exportSha256": "fd17f642cea305021b92ebdd56b75e0a5c094b444a1edf937ee6aa189a1d1c6a"
+  },
+  {
+    "source": "biten-tools-20261229/default-acceptance.json",
+    "export": "evidence/biten/default-acceptance.json",
+    "sourceSha256": "10f032c240fea2769426822177f12b4949b19fcdc8586334c82e1883f681ad3a",
+    "exportSha256": "9a5abb1be7a27e2183477262f4c185b16cbf70f02c28cee93a000cb18ea1f81c"
+  },
+  {
+    "source": "biten-tools-20261229/r48-final-character-acceptance.json",
+    "export": "evidence/biten/r48-final-character-acceptance.json",
+    "sourceSha256": "8466e4c96673b25867caf1aadb5e3be05f650efd1c19a8b8a534e60278fe0678",
+    "exportSha256": "0708065181a9bc41e24d38c7c7a2b89ea2506971659d2948653adeb87bcd3c4c"
+  },
+  {
+    "source": "chiyari-tools-20261229/default-acceptance.json",
+    "export": "evidence/chiyari/default-acceptance.json",
+    "sourceSha256": "067b23af6830b9e7d4957a0ace3a813b0666af269210ae4c8734c60db025c308",
+    "exportSha256": "c7da1c78d8aa93c622286e08e1d77582d8ae0bb115b80beb2c3e760d203315fe"
+  },
+  {
+    "source": "chiyari-tools-20261229/r42-b05-first-five-acceptance.json",
+    "export": "evidence/chiyari/r42-b05-first-five-acceptance.json",
+    "sourceSha256": "dfff74bd0e1d0407f063954889102ae98b396e2cf300f2cb697b9b7afa612ec7",
+    "exportSha256": "8fa6f91ff0edf893d44682e35174fd91a624d52a48846ad7b485ae3297337708"
+  },
+  {
+    "source": "chiyari-tools-20261229/r42-historical20-acceptance.json",
+    "export": "evidence/chiyari/r42-historical20-acceptance.json",
+    "sourceSha256": "4527a4ce3b96ddb435f649fa1c59d61b639cb34ce88b7ba4ecdc5de0d300093d",
+    "exportSha256": "351ab186fa516f5246c6e410950908cdb04474f43b01e022d7824378a9fce8f7"
+  },
+  {
+    "source": "chiyari-tools-20261229/r42-shared-biten-five-acceptance.json",
+    "export": "evidence/chiyari/r42-shared-biten-five-acceptance.json",
+    "sourceSha256": "2e36d82fab97f4df4280f4ab96c4a780af9ad955acc77578c668e23ccc9e8c95",
+    "exportSha256": "305d6f80871c4d62d16dfd34f10994e4c862745b173267a6f125c74989acabd4"
+  },
+  {
+    "source": "zanmu-tools-20261229/default-acceptance.json",
+    "export": "evidence/zanmu/default-acceptance.json",
+    "sourceSha256": "d67ee10a59885c667b6c6dd51f33e780555e8203494d4411240b775440024faf",
+    "exportSha256": "6c05c4c467cac93462691adc1a9a28408644ae6e8438f90263e0b875afc4b4a0"
+  },
+  {
+    "source": "zanmu-tools-20261229/r90-b03-live-acceptance-audit.json",
+    "export": "evidence/zanmu/r90-b03-live-acceptance-audit.json",
+    "sourceSha256": "0c484eb8dbbbd18d057912bd0d34d65a7c9125e9f3f6c1bc0d9bd09d964e3adc",
+    "exportSha256": "07cbb2f88e0a18f9d9ce68cdf873c88de46c5576d9c30d3b88ad0f301ac341ad"
+  },
+  {
+    "source": "zanmu-tools-20261229/r90-full-regression-summary.json",
+    "export": "evidence/zanmu/r90-full-regression-summary.json",
+    "sourceSha256": "012ee24938be25bd8be505fa57bc7fc6fcbacb703cc53ab7bddf4588c017c193",
+    "exportSha256": "326c35d3e33b4a684c801c935e1a7b440b7f0220bcce40af9f07a6d2acd2e7ad"
+  },
+  {
+    "source": "hisami-tools-20261229/r187-default-acceptance.json",
+    "export": "evidence/hisami/r187-default-acceptance.json",
+    "sourceSha256": "21196b1dfe02ccf05fa5e27c9711252d73f1d2579d601df329006847fc597e11",
+    "exportSha256": "f4a6324f040eb43edf9d370ea0c7b641b3ecf5d5fd70bc74ac283a34ee92d8ec"
+  },
+  {
+    "source": "hisami-tools-20261229/r187-old-five-acceptance.json",
+    "export": "evidence/hisami/r187-old-five-acceptance.json",
+    "sourceSha256": "1aa6aab886974b050af15ce6345c67d93b96a82679429b9cae9041e02f95f627",
+    "exportSha256": "325c19a7a006788fd57247b6fc228474d32b31a98021bd66a605729dcccae144"
+  },
+  {
+    "source": "hisami-tools-20261229/r187-respawn-origin-regressions.json",
+    "export": "evidence/hisami/r187-respawn-origin-regressions.json",
+    "sourceSha256": "91c463bf76b31d44cb2fb256ff90c0f1522218be6f34254d3e51c85a6293b5d2",
+    "exportSha256": "1462443d47b441d1a4bd5410b3ccea298db41bda65b03231d45bf21d5b71482f"
+  },
+  {
+    "source": "hisami-tools-20261229/r187-final-delivery-proof.json",
+    "export": "evidence/hisami/r187-final-delivery-proof.json",
+    "sourceSha256": "9e19b81fdf7f394d77f4de7bf853bf6f4c8f66c1b8c029f2451df06131f6af34",
+    "exportSha256": "c96408bd737b7696173688d528346ff45af8f478f768a155080adae0184effe3"
+  },
+  {
+    "source": "hisami-tools-20261229/r187-product-integration-proof.json",
+    "export": "evidence/hisami/r187-product-integration-proof.json",
+    "sourceSha256": "d610f3d1019c05eb24491af0edc0fd221ddbda066a3493f4c84a7c35e390102f",
+    "exportSha256": "efe6568fd5e9120095b6a1507cf59fa56d95530391952396579f5bb8afe289be"
+  },
+  {
+    "source": "hisami-tools-20261229/native-cpu-radius0-normalization-proof.json",
+    "export": "evidence/hisami/native-cpu-radius0-normalization-proof.json",
+    "sourceSha256": "59eff4052e99a0e71b83a6cb4211d345249319ae882562b669fab0a15babb6e9",
+    "exportSha256": "cf461a566535788cff38cdcd244dffb5312ef1a5c2bdbf2937c5bf360b398191"
+  },
+  {
+    "source": "hisami-tools-20261229/r187-diagnostic-gate.json",
+    "export": "evidence/hisami/r187-diagnostic-gate.json",
+    "sourceSha256": "e0a10c66360bd8d7782366b3a4bb2cc69eb63fb5de8cff4be022c2ec6494f8b7",
+    "exportSha256": "cddeaff9d8bfa0ebc90f71c1296f9f1ac920bb8be8c59dc6db3b2f56d75a9dfc"
+  },
+  {
+    "source": "hisami-tools-20261229/run-hisami-strict-default-a11-candidate-v5.py",
+    "export": "harness/hisami-tools-20261229/run-hisami-strict-default-a11-candidate-v5.py",
+    "sourceSha256": "c13a4c5e22d18bbefcd39f736251ccbcbd67624905d505973d7cdea2dfe3a3e4",
+    "exportSha256": "83f672bfd260a9b0b4dbf647c8488e5a16ed9e2d920effa0b701ed59842c97e1"
+  },
+  {
+    "source": "orin-tools-20261201/audit-bullet-bounded-frames-r336.py",
+    "export": "harness/orin-tools-20261201/audit-bullet-bounded-frames-r336.py",
+    "sourceSha256": "900727a9cf919837d972ecfd2dc041cfd21e965a9d84593daaa8a0f13d68d857",
+    "exportSha256": "e0264b0c1983d4f7d3f38114701f8c0c4f647f2eb7c646e03e4ba91b90a777b7"
+  },
+  {
+    "source": "hisami-tools-20261229/review-covered-gameplay-v11.py",
+    "export": "harness/hisami-tools-20261229/review-covered-gameplay-v11.py",
+    "sourceSha256": "a988415ad1d5d39157b17267614ed127edf21b9d218711cfe1ca3f1a17fe9fb1",
+    "exportSha256": "6c0041780fec0fcd387cd119e67b37946dd210380f4c02812f5c2ca855481991"
+  },
+  {
+    "source": "hisami-tools-20261229/audit-combined-isolated-secondary-tail-v3.py",
+    "export": "harness/hisami-tools-20261229/audit-combined-isolated-secondary-tail-v3.py",
+    "sourceSha256": "a2fa80d346e838230ad6649f9e17b6c11b9cc89390c28f613cd76a210d597300",
+    "exportSha256": "baf6e96c3e46beab835edadb78609da330cb8f0041fade76900ab571b3e56367"
+  },
+  {
+    "source": "hisami-tools-20261229/audit-gameplay-micro-components-observation-v4.py",
+    "export": "harness/hisami-tools-20261229/audit-gameplay-micro-components-observation-v4.py",
+    "sourceSha256": "7e23d030a505f823c96b3c3adda3002629c4cb6b9e7e616196f04366d5310680",
+    "exportSha256": "657be06bd62dddec11589b1e6039a59bc760fed6b6ed541ddd18619d34669918"
+  },
+  {
+    "source": "hisami-tools-20261229/audit-hisami-native-natural-duration-v2.py",
+    "export": "harness/hisami-tools-20261229/audit-hisami-native-natural-duration-v2.py",
+    "sourceSha256": "785413ecf2cb34c2d18d0f63591eac33c26454432ae1b606ca5e72675f8c8036",
+    "exportSha256": "6663294680f9529a5d61a421a212db6495aa503af55c611f8f5f87f764208ea7"
+  },
+  {
+    "source": "hisami-tools-20261229/audit-inactive-round-zero-coverage-v2.py",
+    "export": "harness/hisami-tools-20261229/audit-inactive-round-zero-coverage-v2.py",
+    "sourceSha256": "a1f26c8dc68af73a6b10feb4a9151cb5cb8eb8852482e324834d81c53da6f824",
+    "exportSha256": "880ce17ed1eddb55713d1b6796399158b360d455137f9430d863778b7eb9d8ba"
+  },
+  {
+    "source": "hisami-tools-20261229/audit-inactive-round-zero-coverage-v3.py",
+    "export": "harness/hisami-tools-20261229/audit-inactive-round-zero-coverage-v3.py",
+    "sourceSha256": "658a2f179fd0315aef07278e448e455f55802c458e807a15f4d48dec020689d1",
+    "exportSha256": "39139e9f69e58c524ee20d6721218ffb521423c69a9e73ccc4236c45851fc78b"
+  },
+  {
+    "source": "hisami-tools-20261229/audit-inactive-round-zero-coverage-v4.py",
+    "export": "harness/hisami-tools-20261229/audit-inactive-round-zero-coverage-v4.py",
+    "sourceSha256": "a65d22a7cbf74fed8882b536cb4cee1fa26199058e478047fc156b6fda3fc69e",
+    "exportSha256": "b6a08410290f9dd75d3a804b3a9eff9c2f80da5607a800e5e1422e22407e20f6"
+  },
+  {
+    "source": "hisami-tools-20261229/audit-isolated-census-micro-v5.py",
+    "export": "harness/hisami-tools-20261229/audit-isolated-census-micro-v5.py",
+    "sourceSha256": "318424cb071e35a06c87a91dab92abf12a7dc8753defe274f29d85c07bb7ee08",
+    "exportSha256": "a42440603c62d579b8f4960cd5b3c74e7d5b799eb0aba8191f582b1d1472627f"
+  },
+  {
+    "source": "hisami-tools-20261229/audit-native-continuous-identity-v2.py",
+    "export": "harness/hisami-tools-20261229/audit-native-continuous-identity-v2.py",
+    "sourceSha256": "60c9f3a6b3dad21b3d830bf5ddb6dc6339d48c469834dcc449ab18d4c07c6991",
+    "exportSha256": "f7e6ec52ac0a12b688b3c213b8ede693a2b28c846e6b27d5304995843d1deaf2"
+  },
+  {
+    "source": "hisami-tools-20261229/audit-native-observer-identity-v1.py",
+    "export": "harness/hisami-tools-20261229/audit-native-observer-identity-v1.py",
+    "sourceSha256": "b5ee24c7c28d16299879e6c824bb033e10be60931cdc472faa3e81ff7ebfae5f",
+    "exportSha256": "3142c3ab3a4899b32c012d457baaf791b1d5e209b87bdb3ffa00ba5b4b0a7684"
+  },
+  {
+    "source": "hisami-tools-20261229/audit-suika-native-natural-duration-v2.py",
+    "export": "harness/hisami-tools-20261229/audit-suika-native-natural-duration-v2.py",
+    "sourceSha256": "c4346a865d731b0fddc4191cf624dce04229cd0916957b586caa8589c9698a7d",
+    "exportSha256": "cff70caa22aae09db8672b58aaba27ebb06ee4b914a75b19a0824beaa1fa7606"
+  },
+  {
+    "source": "hisami-tools-20261229/run-hisami-normalized-workflow-v1.py",
+    "export": "harness/hisami-tools-20261229/run-hisami-normalized-workflow-v1.py",
+    "sourceSha256": "4d59eaf1f91cbef592c279e269b636207b534a963fb62e7d8d165d0238ddbd4c",
+    "exportSha256": "34b28c7bd2fb65fdbd5f4e3adf60711230a7930bb2c888b3cbf062cc353a00d6"
+  },
+  {
+    "source": "hisami-tools-20261229/audit-hisami-native-normalized-duration-v1.py",
+    "export": "harness/hisami-tools-20261229/audit-hisami-native-normalized-duration-v1.py",
+    "sourceSha256": "85c1162dac5d9ba4088616d587c5e40dd81b367b30faa5b544f73ad14f35f3fe",
+    "exportSha256": "372233d6af80f0fa52fcd6e5bdba25635a4efad3f4546f0111b6719b8e68b1e1"
+  },
+  {
+    "source": "hisami-tools-20261229/capture-native-cpu-radius0.py",
+    "export": "harness/hisami-tools-20261229/capture-native-cpu-radius0.py",
+    "sourceSha256": "4d0cedfb825310af76cc591003b2d13710aac1f15b216fa5223d20ba8cf887a3",
+    "exportSha256": "4e5842aa78f57b6955969d6184aebdcff5efcdf3c5f58d5b5eff7033912340ba"
+  },
+  {
+    "source": "mamizou-tools-20261206/audit-bullet-coverage-bounded-tail-v2.py",
+    "export": "harness/mamizou-tools-20261206/audit-bullet-coverage-bounded-tail-v2.py",
+    "sourceSha256": "5a69e33684213784eb664a77d1f31da8ca8eabd2ceeb0c3c15628513f07ae086",
+    "exportSha256": "3af97b8f3155289f9458e3390c90000a2ac2ef9931e06bada9d77069a31684fd"
+  },
+  {
+    "source": "mamizou-tools-20261206/audit-gameplay-micro-components-v3.py",
+    "export": "harness/mamizou-tools-20261206/audit-gameplay-micro-components-v3.py",
+    "sourceSha256": "356f1f7f0598d93da40b3cf73bf10c26b84fba35f61d84eba55bb414777fee25",
+    "exportSha256": "8a145675fa463a55fd1f874ea219b95dce4ffea26af62c71e9ef21de589b85d5"
+  },
+  {
+    "source": "mamizou-tools-20261206/audit-secondary-tail-readonly-bounded-v2.py",
+    "export": "harness/mamizou-tools-20261206/audit-secondary-tail-readonly-bounded-v2.py",
+    "sourceSha256": "466dde250d5083dd14f701434fe2db80f1657cad5b7fa0c1ba50847b2fb90c35",
+    "exportSha256": "20c5e861674cc99c7fc0ad0f0473592a38a98209e44dd65b878364e9f788353b"
+  },
+  {
+    "source": "mamizou-tools-20261206/audit-gameplay-micro-components-v3-candidate-input.py",
+    "export": "harness/mamizou-tools-20261206/audit-gameplay-micro-components-v3-candidate-input.py",
+    "sourceSha256": "b5255b1c38334ed9b0b84c64540c829d9390bb402c4c299825af630bbdbd8bf5",
+    "exportSha256": "46def1d78581866aa1b4efae3f5ce5690450704ad6bf5afbc663638e67a3cddb"
+  },
+  {
+    "source": "hisami-tools-20261229/run-hisami-normalized-repair-default-r89-v1.py",
+    "export": "harness/hisami-tools-20261229/run-hisami-normalized-repair-default-r89-v1.py",
+    "sourceSha256": "ce235af305bc612cabac4da278f35736d512c90365fb9c4958c6d08e4160c80a",
+    "exportSha256": "91ae8482586ce5ad77e5a3464b7cc517d9620863d4ae8b45c599badbf3b4fa4a"
+  },
+  {
+    "source": "hisami-tools-20261229/review-covered-gameplay-v12.py",
+    "export": "harness/hisami-tools-20261229/review-covered-gameplay-v12.py",
+    "sourceSha256": "ee4c0e8c3b3cacd8ed9e6ac7c75b8af435d8d20ae1d6c0fe9f48816d1cc86579",
+    "exportSha256": "aff2b1e290d527bb765a59ebcdd36ca86b7d0aae6d78f027d81547e7ad4ed8f6"
+  },
+  {
+    "source": "hisami-tools-20261229/review-native-boundary-snapshot-v5.py",
+    "export": "harness/hisami-tools-20261229/review-native-boundary-snapshot-v5.py",
+    "sourceSha256": "b142652a871cdd3fc1b16c671258336e17233d991956fc9c9c12af2b48eab255",
+    "exportSha256": "552902ef786cdf0c1d3993a370f1931a5268146986bbd203f554e53ca4ca99e4"
+  },
+  {
+    "source": "hisami-tools-20261229/audit-death-option-regression8745-v1.py",
+    "export": "harness/hisami-tools-20261229/audit-death-option-regression8745-v1.py",
+    "sourceSha256": "8db899c3cf7cb781991c054c1091bcbd8f56cd56e733160a85f1f71fd095ba19",
+    "exportSha256": "f37cf4f78d8c77fd50b1df61f8aaa30c81e8421cd4612cf70279fdcb69900dda"
+  },
+  {
+    "source": "hisami-tools-20261229/run-hisami-r187-final-fresh-v3.py",
+    "export": "harness/hisami-tools-20261229/run-hisami-r187-final-fresh-v3.py",
+    "sourceSha256": "76a3bed8d5475e079651efe78ec561595e93900ff0f6c674334542ab109bc017",
+    "exportSha256": "67d2a255671b2e99b7ad39e686017876db67f3724c4c471bacd843be06b91de2"
+  },
+  {
+    "source": "parity-progress/active_batch.py",
+    "export": "progress-site/active_batch.py",
+    "sourceSha256": "55488accb709334529dc0adeddc2d623a076cd3823cd13e1ffb65910d4c30f1d",
+    "exportSha256": "55488accb709334529dc0adeddc2d623a076cd3823cd13e1ffb65910d4c30f1d"
+  },
+  {
+    "source": "parity-progress/hisami_candidate_overlay.py",
+    "export": "progress-site/hisami_candidate_overlay.py",
+    "sourceSha256": "283d9d20822103ab52812984e500a05cf0a05d54567d6de70619cc96141eb26f",
+    "exportSha256": "283d9d20822103ab52812984e500a05cf0a05d54567d6de70619cc96141eb26f"
+  }
+]

@@ -1,0 +1,32 @@
+{
+  "freshPairsAbsentFromAllPriorPlans": true,
+  "freshPrimarySeedsAbsentFromAllPriorPlans": true,
+  "numberOfPriorPairsChecked": 11,
+  "seeds": [
+    [
+      2107148675,
+      89704729
+    ],
+    [
+      1043739643,
+      1474192345
+    ],
+    [
+      1117073513,
+      1098550774
+    ],
+    [
+      897662488,
+      903508251
+    ],
+    [
+      135982858,
+      1752858579
+    ]
+  ],
+  "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+  "sourceAndHarnessFrozenAtAudit": true,
+  "notFinalAcceptance": true,
+  "scope": "Selection/integrity audit only; each seed still needs independent36000 first-attempt acceptance.",
+  "checkedAt": "2027-01-01T03:41:23.911817+08:00"
+}

@@ -1,0 +1,98 @@
+{
+  "seed": 94206448,
+  "wasmSha256": "31621c9227b848dc860f8c4799e25acfe005c5f38a843866e388659891062aab",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35997,
+    "strictDifferentFrames": 10441,
+    "overToleranceFrames": 5,
+    "firstOverTolerance": {
+      "frame": 6555,
+      "side": 0,
+      "native": [
+        27,
+        0,
+        -167.38211059570312,
+        -147.14697265625
+      ],
+      "web": [
+        27,
+        0,
+        -167.38328552246094,
+        -105.5416259765625
+      ],
+      "delta": 41.6053466796875
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 310.11101150512695,
+    "overToleranceFrameNumbers": [
+      6555,
+      15771,
+      19344,
+      28651,
+      34518
+    ]
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      19595,
+      19601
+    ],
+    [
+      29123,
+      29125
+    ]
+  ],
+  "bulletWindows": [
+    [
+      6555,
+      6555
+    ],
+    [
+      15771,
+      15771
+    ],
+    [
+      19344,
+      19344
+    ],
+    [
+      28651,
+      28651
+    ],
+    [
+      34518,
+      34518
+    ]
+  ],
+  "roundBoundaries": [
+    9421,
+    19910,
+    29436
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "workspace\\chiyari-r42-b05-fresh-five-20261229\\captures\\th19-web-PwK4hI\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-30T13:03:17.497592+00:00"
+}

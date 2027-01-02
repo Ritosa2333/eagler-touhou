@@ -1,0 +1,66 @@
+{
+  "accepted": true,
+  "character": "豫母都日狭美",
+  "revision": "R187",
+  "batch": "workspace\\hisami-r187-b02-fresh-five-20261229",
+  "freshFiveFirstAttempt": true,
+  "sourceChangeDuringBatch": false,
+  "harnessChangeDuringBatch": false,
+  "wasmSha256": "2e3b746d211d027a4e1aaceb41196013e4a312815bafce682d75571ba8c14f1e",
+  "default36000Accepted": true,
+  "oldFiveRegressionAccepted": true,
+  "freshFivePassed": 5,
+  "framesPerSeed": 36000,
+  "allCoreChecksExact": true,
+  "nativeAttempts": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "pairedScreenshots": 15,
+  "publicProgressVerified": true,
+  "rows": [
+    {
+      "seed": 598145344,
+      "secondary": 1673329835,
+      "through": 36000,
+      "review": "workspace\\hisami-r187-b02-fresh-five-20261229\\independent-gameplay-review-v12-598145344.json",
+      "rawBulletOverToleranceFrames": []
+    },
+    {
+      "seed": 282670977,
+      "secondary": 341955326,
+      "through": 36000,
+      "review": "workspace\\hisami-r187-b02-fresh-five-20261229\\independent-gameplay-review-v12-282670977.json",
+      "rawBulletOverToleranceFrames": [
+        24406
+      ]
+    },
+    {
+      "seed": 994402280,
+      "secondary": 1764855139,
+      "through": 36000,
+      "review": "workspace\\hisami-r187-b02-fresh-five-20261229\\independent-gameplay-review-v12-994402280.json",
+      "rawBulletOverToleranceFrames": []
+    },
+    {
+      "seed": 670021696,
+      "secondary": 1121979379,
+      "through": 36000,
+      "review": "workspace\\hisami-r187-b02-fresh-five-20261229\\independent-gameplay-review-v12-670021696.json",
+      "rawBulletOverToleranceFrames": []
+    },
+    {
+      "seed": 1431790287,
+      "secondary": 577922745,
+      "through": 36000,
+      "review": "workspace\\hisami-r187-b02-fresh-five-20261229\\independent-gameplay-review-v12-1431790287.json",
+      "rawBulletOverToleranceFrames": []
+    }
+  ],
+  "scope": "Gameplay acceptance under frozen 0.021 tolerance and reviewed non-substantive differences. Test-native CPU curve radius initialized0. Other characters retain historical build acceptance; no latest-build all-character regression claimed.",
+  "commitOrPush": false,
+  "verifiedAt": "2027-01-02T00:37:58.964263+00:00"
+}

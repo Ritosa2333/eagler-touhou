@@ -60,6 +60,7 @@ struct AnmVm {
     const u8* stream=nullptr;u32 stream_len=0;u32 ip=0;i32 time=0;
     // Standalone cancellation roots use the native manager's end-of-tick clock.
     bool clock_after_execution=false;
+    bool child_manager_birth_tick=false;
     bool stop_clock_when_halted=false; // Embedded bullet updater freezes its stopped main clock.
     float clock_fraction=0; // Fractional native script time, including Aura half-speed.
     bool independent_tick=false;

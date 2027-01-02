@@ -1,0 +1,37 @@
+{
+  "accepted": true,
+  "regressionOnly": true,
+  "freshFiveFirstAttempt": false,
+  "rows": [
+    {
+      "seed": 687138199,
+      "accepted": true,
+      "through": 36000,
+      "wasmSha256": "2e3b746d211d027a4e1aaceb41196013e4a312815bafce682d75571ba8c14f1e"
+    },
+    {
+      "seed": 1292789428,
+      "accepted": true,
+      "through": 36000,
+      "wasmSha256": "2e3b746d211d027a4e1aaceb41196013e4a312815bafce682d75571ba8c14f1e"
+    },
+    {
+      "seed": 381822429,
+      "accepted": true,
+      "through": 36000,
+      "wasmSha256": "2e3b746d211d027a4e1aaceb41196013e4a312815bafce682d75571ba8c14f1e"
+    },
+    {
+      "seed": 769049387,
+      "accepted": true,
+      "through": 36000,
+      "wasmSha256": "2e3b746d211d027a4e1aaceb41196013e4a312815bafce682d75571ba8c14f1e"
+    },
+    {
+      "seed": 315235847,
+      "accepted": true,
+      "through": 36000,
+      "wasmSha256": "2e3b746d211d027a4e1aaceb41196013e4a312815bafce682d75571ba8c14f1e"
+    }
+  ]
+}

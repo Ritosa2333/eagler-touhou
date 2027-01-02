@@ -1,0 +1,181 @@
+{
+  "seed": 282670977,
+  "wasmSha256": "2e3b746d211d027a4e1aaceb41196013e4a312815bafce682d75571ba8c14f1e",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 16572,
+    "overToleranceFrames": 1,
+    "firstOverTolerance": {
+      "frame": 24406,
+      "side": 1,
+      "native": [
+        12,
+        2,
+        69.94071197509766,
+        246.6001739501953
+      ],
+      "web": [
+        12,
+        2,
+        69.94071197509766,
+        393.3731994628906
+      ],
+      "delta": 146.7730255126953
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 146.7730255126953,
+    "overToleranceFrameNumbers": [
+      24406
+    ]
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      12411,
+      12415
+    ],
+    [
+      14744,
+      14744
+    ],
+    [
+      14749,
+      14749
+    ],
+    [
+      14754,
+      14754
+    ],
+    [
+      14759,
+      14759
+    ],
+    [
+      14764,
+      14764
+    ],
+    [
+      14769,
+      14769
+    ],
+    [
+      14774,
+      14774
+    ],
+    [
+      14779,
+      14779
+    ],
+    [
+      14784,
+      14784
+    ],
+    [
+      17016,
+      17016
+    ],
+    [
+      17026,
+      17026
+    ],
+    [
+      17036,
+      17036
+    ],
+    [
+      17046,
+      17046
+    ],
+    [
+      25336,
+      25345
+    ],
+    [
+      25348,
+      25367
+    ],
+    [
+      25371,
+      25371
+    ],
+    [
+      25376,
+      25378
+    ],
+    [
+      28844,
+      28844
+    ],
+    [
+      34597,
+      34678
+    ],
+    [
+      34680,
+      34759
+    ],
+    [
+      34761,
+      34933
+    ],
+    [
+      34935,
+      35020
+    ],
+    [
+      35022,
+      35070
+    ],
+    [
+      35072,
+      35074
+    ],
+    [
+      35172,
+      35172
+    ],
+    [
+      35174,
+      35444
+    ],
+    [
+      35446,
+      35446
+    ]
+  ],
+  "bulletWindows": [
+    [
+      24406,
+      24406
+    ]
+  ],
+  "roundBoundaries": [
+    12724,
+    26620
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "workspace\\hisami-r187-b02-fresh-five-20261229\\captures\\th19-web-aFxLqO\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2027-01-02T00:10:05.009296+00:00"
+}

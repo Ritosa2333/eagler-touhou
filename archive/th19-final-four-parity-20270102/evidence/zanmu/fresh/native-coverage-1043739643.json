@@ -1,0 +1,31 @@
+{
+  "seed": 1043739643,
+  "secondary": 1474192345,
+  "nativeCapture": "workspace\\zanmu-r90-b03-fresh-five-20261229\\native-1043739643\\present-otnc6txt",
+  "nativeCoveragePassed": true,
+  "coverageThrough": 36000,
+  "uniqueFrameStates": 36001,
+  "originalRounds": [
+    1,
+    2,
+    3
+  ],
+  "missingFrames": [],
+  "frameGaps": [],
+  "nativeTraceSha256": "64b1f1177881b9f4188fdc3a66aa639d11e83df6b7d61b10cd67ce5779e7c514",
+  "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "cpuSelection": {
+    "mode": 2,
+    "matchup": 2,
+    "difficulty": 3,
+    "characters": [
+      18,
+      18
+    ],
+    "cards": [
+      0,
+      0
+    ]
+  },
+  "webGameplayPass": false
+}

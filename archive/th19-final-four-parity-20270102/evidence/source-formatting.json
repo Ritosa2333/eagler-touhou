@@ -1,0 +1,6 @@
+{
+  "scope": "After acceptance, only whitespace on empty GameWorld.cpp line778 removed for git diff --check; all C++ tokens unchanged. Batch frozen hashes retain original bytes. Git also normalizes CRLF to LF.",
+  "beforeSha256": "31e35376dc96e1b3f998d33ae28ae80abf35c529bc168eabd9bdf8e24d6c4e07",
+  "afterSha256": "e5e351e9e0b2d181cfabbb7dd67fd1bd395c6de7a585e1241019254e59779cf1",
+  "cppTokensUnchanged": true
+}

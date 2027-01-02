@@ -2,11 +2,20 @@
 #include "CpuAvoidance.hpp"
 #include "CpuCharge.hpp"
 #include "CpuTarget.hpp"
+#include <vector>
 namespace th19 {
 // Stateful ordering from 0x4fa3e0. Geometry gathering and obstacle steering
 // are caller-owned: this class does not fabricate missing world observations.
 struct CpuControl {
  CpuCharge charge;
+ // 4f9f2a writes a circle radius into the persistent observation slot;
+ // 4f9f54's rectangle branch replaces only width/height and keeps it.
+ std::vector<float> obstacleRadii;
+ float observeObstacleRadius(std::size_t slot,float radius,bool preserve){
+  if(obstacleRadii.size()<=slot)obstacleRadii.resize(slot+1,0.f);
+  if(!preserve)obstacleRadii[slot]=radius;
+  return obstacleRadii[slot];
+ }
  int savedChoice=0,holdFrames=0,chargeTail=0,specialCounter=0;
  struct Frame {
   int energy=0,currentCharge=0;std::array<int,4> thresholds{};

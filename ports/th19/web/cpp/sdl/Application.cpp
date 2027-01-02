@@ -569,9 +569,10 @@ struct EclField {
 };
 EclField g_ecl_fields[2];
 th19::ScreenShake g_screen_shake;
-int g_battle_report_frame=-1,g_battle_winner=0;int g_stage_deaths[2]{};int g_vs_attack_counts[2][2]{};th19::AnmVm g_battle_reports[2];
+int g_battle_report_frame=-1,g_battle_winner=0,g_battle_report_owner=0;int g_stage_deaths[2]{};int g_vs_attack_counts[2][2]{};th19::AnmVm g_battle_reports[2];
 bool g_freeze_field_animation=false;
 th19::AttackWarning g_attack_warning;th19::AnmVm g_attack_warning_vm;int g_attack_warning_frame=-1;
+std::vector<u32> g_biten_pending_warning_constructors;
 struct RetiringAttackWarning {th19::AnmVm vm;int frame=-1;};
 std::vector<RetiringAttackWarning> g_retiring_attack_warnings;
 void retire_attack_warning_animation(){
@@ -687,7 +688,7 @@ struct ChiyariSkillVisual {int frame=-1;th19::AnmVm vm;float x=0,y=0;};
 
 std::unordered_map<i32,th19::AnmScriptLoc> g_bullet_scripts,g_enemy_scripts;
 std::unordered_map<i32,std::array<float,2>> g_bullet_sprite_sizes;
-struct SkillDamageCircle {float x,y,radius,growth;int remaining,damage;int interval=1;float vx=0,vy=0;bool centi_grid_motion=false;u32 area_order=th19::AnmVm::next_registration;bool pooled_bomb_area=false,awaiting_arrival_area=false;th19::DamageAreaLease purifying_area=false;bool retain_final_node=false;bool transient_bomb_area=false;bool tsukasa_reflection=false;};
+struct SkillDamageCircle {float x,y,radius,growth;int remaining,damage;int interval=1;float vx=0,vy=0;bool centi_grid_motion=false;u32 area_order=th19::AnmVm::next_registration;bool pooled_bomb_area=false,awaiting_arrival_area=false;th19::DamageAreaLease purifying_area=false;bool retain_final_node=false;bool transient_bomb_area=false;bool tsukasa_reflection=false;bool transient_aura_area=false;};
 
 
 
@@ -695,17 +696,26 @@ struct SkillDamageCircle {float x,y,radius,growth;int remaining,damage;int inter
 std::vector<SkillDamageCircle> g_registered_skill_circles[2];
 struct AunnBombArea {
     float x,y,radius,width,angle;
-    bool touches(float px,float py,float extent) const {
-        return radius>0 && th19::nativeEllipseContact(px-x,py-y,radius,width,angle,extent);
+    bool star=false;
+    bool touches(float px,float py,float extent,float rectangleWidth=0,float rectangleHeight=0,float rectangleAngle=0) const {
+        if(star&&radius>0&&rectangleWidth>0)return th19::nativeStarRectangleContactAt(px,py,rectangleAngle,rectangleWidth,rectangleHeight,x,y,radius,width,angle);
+        return radius>0 && (star?th19::nativeStarContactAt(px,py,x,y,radius,width,angle,extent):th19::nativeEllipseContact(px-x,py-y,radius,width,angle,extent));
     }
 };
 AunnBombArea g_aunn_bomb_area[2]{};
 struct SkillDamageRectangle {float x,y,width,height,angle;int damage;};
 std::vector<SkillDamageRectangle> g_registered_skill_rectangles[2];
-struct SkillDamagePolygon {float x,y,radius,angle;int damage;};
+struct SkillDamagePolygon {
+    float x,y,radius,angle;int damage;
+    bool touches(float px,float py,float extent,int sides=6)const{
+        return radius>0&&(sides==6
+            ?th19::nativePolygonContact(px-x,py-y,radius,angle,sides,extent)
+            :th19::nativePolygonContactAt(px,py,x,y,radius,angle,sides,extent));
+    }
+};
 struct PlayerAttackState {
     std::vector<SkillDamagePolygon> yachie_registered_polygons;
-    SkillDamagePolygon yachie_bomb_polygon{};
+    SkillDamagePolygon polygon_bomb_area{};
     int secondary_shot_clock=-1;
 th19::ChargeAttack charge_attack;
 th19::ChargeArea charge_area;
@@ -756,7 +766,7 @@ void collect_shot_detached_anms(PlayerProjectile& source){
         // Mamizou's detached SHT tail joins the independent ANM queue on
         // its birth tick. Keeping it in the generic next-frame pass delays
         // its first wait-loop draw and changes the following round's seed.
-        if(g_vs_mode&&!source.ability_bank&&((source.side?g_opp_sel:g_char_sel)==9||(source.side?g_opp_sel:g_char_sel)==11))
+        if(g_vs_mode&&!source.ability_bank&&((source.side?g_opp_sel:g_char_sel)==9||(source.side?g_opp_sel:g_char_sel)==11||(source.side?g_opp_sel:g_char_sel)==17))
             effect.vm.independent_tick=true;
         effect.vm.rot_x+=effect.vm.spawn_rot_x;effect.vm.rot_y+=effect.vm.spawn_rot_y;effect.vm.rot_z+=(source.vm.rotation_mode==1?source.angle:effect.vm.spawn_rot_z);
         effect.angle=effect.vm.rot_z;
@@ -769,6 +779,9 @@ struct PlayerOption {
     float x=0,y=0,phase=0;
     bool seiran_wrapped=false;
     int charge_offset_x=0,charge_offset_y=0;
+    u32 hisami_target_id=0;
+    int hisami_target_x=0,hisami_target_y=0;
+    bool hisami_target_initialized=false;
     th19::AnmVm vm;
 };
 std::vector<PlayerOption> g_player_options[2];
@@ -3399,7 +3412,7 @@ void clear_result_playfields(bool timeout){
         // Native result clearing precedes the defeated player's off-field
         // reset. Only the surviving right player has already moved when the
         // left player finishes; keep earlier snapshots for the other cases.
-        if(!timeout&&side==1&&g_battle_winner==1){
+        if(!timeout&&side==1&&g_battle_report_owner==0){
             world.player_x=side?g_p2_x:g_p1_x;
             world.player_y=side?g_p2_y:g_p1_y;
         }
@@ -3452,6 +3465,12 @@ void clear_result_playfields(bool timeout){
 }
 bool begin_battle_report(int winner, bool timeout) {
     if(g_battle_report_frame>=0||g_story_session.phase()!=th19::StoryPhase::Battle)return false;
+    g_battle_report_owner=timeout?0:(winner==0?1:0);
+    // 0x5155b4..0x515638 resolves both exhausted life counters before crediting
+    // a winner. The later defeat callback must not award the other dead seat.
+    // Retail's difficulty-zero branch retains its right-seat result exception.
+    if(g_vs_mode&&!timeout&&g_p1_lives<=0&&g_p2_lives<=0)
+        winner=g_story_difficulty==0?1:-1;
     g_battle_timeout=timeout;g_battle_winner=winner;g_battle_report_frame=0;g_battle_reports[0]={};g_battle_reports[1]={};g_big_sprite=-1;
     g_vs_round_announcements={};
     // A completed round clears the active playfield before the result card is
@@ -3834,7 +3853,7 @@ void load_ecl_engine() {
         }
     }
     for(int side=0;side<2;++side){g_bombs[side]={};g_bomb_area[side]={};g_bomb_back[side]={};g_bomb_visual_tail[side]=0;for(auto&v:g_bomb_extra[side])v={};}
-    g_battle_report_frame=-1;g_stage_deaths[0]=g_stage_deaths[1]=0;for(auto&counts:g_vs_attack_counts)counts[0]=counts[1]=0;
+    g_battle_report_frame=-1;g_battle_report_owner=0;g_stage_deaths[0]=g_stage_deaths[1]=0;for(auto&counts:g_vs_attack_counts)counts[0]=counts[1]=0;
     ++g_ecl_generation;g_attack_warning={};g_attack_warning_vm={};g_retiring_attack_warnings.clear();
     g_global_rank.begin(g_story_difficulty,g_vs_mode,g_story_session.stage_index()+1);
     for(int side=0;side<2;++side){
@@ -3924,6 +3943,17 @@ const std::unordered_map<i32,th19::AnmScriptLoc>* resolve_attack_animation_scrip
     return &asset.scripts;
 }
 void publish_enemy_constructor_bounds(th19::Enemy& enemy,const th19::AnmVm& vm,const std::string& file){
+    // Built-in enemy bindings resolve through g_enemy_scripts, so their
+    // constructor sprite does not populate the attackAssets user-file cache.
+    // 0x50a831 still reads that replacement scale before the field cull.
+    if(file=="enemy.anm"){
+        const auto found=g_enemy_sprites.find(vm.sprite);
+        if(found==g_enemy_sprites.end())return;
+        const auto& sprite=g_enemy[found->second.first].sprites[found->second.second];
+        enemy.body_half_width=std::abs(enemy.sy*vm.sy)*sprite.h*.5f;
+        enemy.body_half_height=std::abs(enemy.sx*vm.sx)*sprite.w*.5f;
+        return;
+    }
     const auto asset=attackAssets.find(file);if(asset==attackAssets.end())return;
     const auto found=asset->second.sprites.find(vm.sprite);
     if(found==asset->second.sprites.end())return;
@@ -4145,7 +4175,7 @@ void draw_ecl_objects(int firstSide=0,int lastSide=2) {
     }
     // Orin's existing EX-body nodes precede her C4 aura callback in the
     // native ANM pass; its two random child parameters follow those tails.
-    const bool orinC4=g_vs_mode&&((side?g_opp_sel:g_char_sel)==7||(side?g_opp_sel:g_char_sel)==10)&&std::any_of(world.enemies.begin(),world.enemies.end(),[](const auto& actor){return actor.active&&actor.animations[2].file==1&&actor.animations[2].script==107;});
+    const bool orinC4=g_vs_mode&&std::any_of(world.enemies.begin(),world.enemies.end(),[](const auto& actor){return actor.active&&actor.animations[2].file==1&&actor.animations[2].script==107;});
     if(orinC4&&!g_paused){
         struct BodyVisit {const th19::Enemy* actor;EnemyAnimation* body;};
         std::vector<BodyVisit> visits;
@@ -4165,6 +4195,14 @@ void draw_ecl_objects(int firstSide=0,int lastSide=2) {
         // Native pure-spirit bodies keep their enemy-manager position among
         // Orin's EX callbacks when their animation is rebound to body106.
         // A replacement ANM registration does not reorder that host callback.
+        // Ordinary body106 callbacks occupy the native newest-first ANM list.
+        // R179/raw9377 publishes clocks8,23,21,30,25,28,29,34 before effect107.
+        // Orin/Yachie retain their separately verified enemy-owned callback order.
+        const int bodyCharacter=side?g_opp_sel:g_char_sel;
+        if(bodyCharacter!=7&&bodyCharacter!=10)
+            std::stable_sort(visits.begin(),visits.end(),[](const auto& a,const auto& b){
+                return a.body->vm.registration>b.body->vm.registration;
+            });
         for(auto& visit:visits){
             auto& body=*visit.body;const auto& definition=visit.actor->animations[0];
             if(body.interrupt_generation!=definition.interrupt_generation){body.vm.interrupt_all(definition.interrupt_label);body.interrupt_generation=definition.interrupt_generation;}
@@ -4257,7 +4295,7 @@ void draw_ecl_objects(int firstSide=0,int lastSide=2) {
             const float width=std::abs(e.sy*anim.vm.sy)*sprite.h*.5f;
             const float height=std::abs(e.sx*anim.vm.sx)*sprite.w*.5f;
             if(cpuOnly){e.cpu_body_half_width=width;e.cpu_body_half_height=height;}
-            else{e.body_half_width=width;e.body_half_height=height;}
+            else{e.body_half_width=width;e.body_half_height=height;e.body_manager_published=true;}
             if(g_vs_mode&&g_vs_match.elapsed+1>=g_capture_cpu_first&&g_vs_match.elapsed+1<=g_capture_cpu_last)
                 std::printf("CPUDBG {\"event\":\"enemy-body-extent\",\"frame\":%d,\"side\":%d,\"enemy\":%u,\"position\":[%.9g,%.9g],\"extent\":[%.9g,%.9g],\"cpuOnly\":%d,\"clock\":[%d,%.9g],\"scale\":[%.9g,%.9g],\"script\":%d}\n",g_vs_match.elapsed,side,e.id,e.x,e.y,width,height,int(cpuOnly),anim.vm.time,anim.vm.clock_fraction,anim.vm.sx,anim.vm.sy,definition.script);
 
@@ -4878,7 +4916,7 @@ void init_player_options(){
         }
     }
 }
-void advance_player_option_positions(int side,bool slow,int chargeBeforeUpdate=-1){
+void advance_player_option_positions(int side,bool slow,int chargeBeforeUpdate=-1,u32 currentChargeClear=0){
     const int ch=side?g_opp_sel:g_char_sel;
         float px=side?g_p2_x:g_p1_x,py=side?g_p2_y:g_p1_y;
         auto&trail=g_player_trail[side];if(trail.empty())trail.assign(33,{px,py});
@@ -4912,18 +4950,21 @@ void advance_player_option_positions(int side,bool slow,int chargeBeforeUpdate=-
         // already registered C1 can still emit from them while movement is frozen.
         // Tsukasa uses this same death reset; focus changes must not move her
         // retained C1 emitters again before respawn recovery.
-        if(g_vs_mode&&(ch==3||ch==5||ch==6||ch==8||ch==9||ch==13)&&damage.state==th19::PlayerDamage::Dead&&damage.frame==3){
+        // Zanmu retains these same death-reset coordinates for her live C1.
+        if(g_vs_mode&&(ch==3||ch==5||ch==6||ch==8||ch==9||ch==13||ch==16||ch==17||ch==18)&&damage.state==th19::PlayerDamage::Dead&&damage.frame==3){
             for(size_t i=0;i<options.size();++i){
-                const auto offset=table.option_position(power,int(i),false);
+                // 5466e8 resets Chiyari using the focus retained by the dead player.
+                const auto offset=table.option_position(power,int(i),ch==16?g_shot_focus[side]:false);
                 options[i].x=px+offset.x;options[i].y=py+offset.y;
+                if(ch==17){options[i].hisami_target_initialized=false;}
                 if(ch==6){options[i].phase=float(i)*3.14159265359f;options[i].seiran_wrapped=false;}
             }
         }
         if(g_vs_mode&&ch==5&&(damage.state==th19::PlayerDamage::Dead||damage.state==th19::PlayerDamage::Respawning))return;
-        if((ch==3||ch==4||ch==6||ch==7||ch==8||ch==9||ch==11||ch==13)&&(damage.state==th19::PlayerDamage::Respawning||
+        if((ch==3||ch==4||ch==6||ch==7||ch==8||ch==9||ch==11||ch==13||ch==16||ch==17||ch==18)&&(damage.state==th19::PlayerDamage::Respawning||
                    damage.state==th19::PlayerDamage::Dead||damage.state==th19::PlayerDamage::Finished))return;
         const bool recovering=damage.state==th19::PlayerDamage::Playing&&damage.frame==0;
-        if(ch==2||ch==4||ch==5||ch==6||ch==7||ch==8||ch==9||ch==10||ch==11||ch==12||ch==13||ch==15){
+        if(ch==2||ch==4||ch==5||ch==6||ch==7||ch==8||ch==9||ch==10||ch==11||ch==12||ch==13||ch==14||ch==15||ch==16||ch==17||ch==18){
             // Yachie also freezes on the first Repelled visit and resumes
             // on the first Playing visit (native before-SHT19788/19829).
             // Tsukasa uses the same native repel option freeze/recovery visit.
@@ -4953,7 +4994,7 @@ void advance_player_option_positions(int side,bool slow,int chargeBeforeUpdate=-
             float tx=px+p.x,ty=py+p.y;
             // 0x54654b's respawn recovery resets the supported option emitters to
             // their target on the first Playing update, before SHT registers.
-            bool snap=ranPowerChanged||(ch==3&&g_attacks[side].ran_options_first_visit)||((ch==0||ch==2||ch==3||ch==4||ch==5||ch==6||ch==7||ch==8||ch==9||ch==10||ch==11||ch==13||ch==15)&&recovering&&damage.respawn_damage_final_tick);
+            bool snap=ranPowerChanged||(ch==3&&g_attacks[side].ran_options_first_visit)||((ch==0||ch==2||ch==3||ch==4||ch==5||ch==6||ch==7||ch==8||ch==9||ch==10||ch==11||ch==13||ch==14||ch==15||ch==16||ch==17||ch==18)&&recovering&&damage.respawn_damage_final_tick);
             // Native option callbacks: Ran locks on focus; Seiran orbits.
             if(ch==3){tx=g_attacks[side].option_lock_x+p.x;ty=g_attacks[side].option_lock_y+p.y;}
             if(ch==6){
@@ -4985,10 +5026,59 @@ void advance_player_option_positions(int side,bool slow,int chargeBeforeUpdate=-
                 tx=(int(px*128)+int(o.charge_offset_x*spread))/128.f;
                 ty=(int(py*128)+int(o.charge_offset_y*spread))/128.f;
             }
+            // Death rebuilds pl17's visual emitter but retains its logical +114
+            // target. On recovery 546d3a first writes the default SHT position;
+            // 54a260 may overwrite it before 546e1a applies the first-visit snap.
+            if(ch==17&&snap){
+                o.hisami_target_initialized=true;
+                o.hisami_target_x=int(tx*128.f);o.hisami_target_y=int(ty*128.f);
+            }
             if(ch==17){
-                const th19::Enemy*target=nullptr;float best=1e20f;
-                for(const auto&e:g_ecl_fields[side].world.enemies)if(e.active&&e.sprite>=0&&!(e.flags&3)&&e.y>=0&&e.y<448){float d=(e.x-o.x)*(e.x-o.x)+(e.y-o.y)*(e.y-o.y);if(d<best){best=d;target=&e;}}
-                if(target){float distance=std::sqrt(best);float step=distance<16?0:(distance<48?-2:(distance<128?2:5));tx=o.x+(target->x-o.x)/std::max(1.f,distance)*step;ty=o.y+(target->y-o.y)/std::max(1.f,distance)*step;}
+                // 54a260 retains +114 until invalid, acquiring only within128.
+                // Its no-target branch reads the fixed SHT +68/+6c entries,
+                // independent of the player's power and focus layout.
+                if(!o.hisami_target_initialized){
+                    o.hisami_target_x=int(tx*128.f);o.hisami_target_y=int(ty*128.f);
+                    o.hisami_target_initialized=true;
+                }
+                tx=o.hisami_target_x/128.f;ty=o.hisami_target_y/128.f;
+                const auto& enemies=g_ecl_fields[side].world.enemies;
+                const th19::Enemy* target=nullptr;
+                const bool retained=o.hisami_target_id!=0;
+                if(retained){
+                    for(const auto& e:enemies)if(e.active&&e.id==o.hisami_target_id){target=&e;break;}
+                    if(!target||(target->flags&0x21)||(target->status_flags&0xc00)){
+                        o.hisami_target_id=0;target=nullptr;
+                    }
+                }else{
+                    float best=128.f*128.f;
+                    for(auto it=enemies.rbegin();it!=enemies.rend();++it){
+                        const auto& e=*it;
+                        if(!e.active||e.id==currentChargeClear||(e.flags&0x21)||(e.status_flags&0xc00))continue;
+                        const float dx=e.x-o.x,dy=e.y-o.y,d=dx*dx+dy*dy;
+                        if(d<best){best=d;target=&e;}
+                    }
+                    if(target)o.hisami_target_id=target->id;
+                }
+                if(target){
+                    const float dx=target->x-o.x,dy=target->y-o.y;
+                    const float distance=float(std::sqrt(double(dx*dx+dy*dy)));
+                    // Under48, 54a791 returns without replacing the prior target.
+                    if(distance>=48.f){
+                        const float step=distance<64.f?-2.f:distance<128.f?2.f:5.f;
+                        // 407490 promotes both float deltas before atan2.
+                        const float angle=float(std::atan2(double(dy),double(dx)));
+                        const float vx=float(std::cos(double(angle))*double(step));
+                        const float vy=float(std::sin(double(angle))*double(step));
+                        o.hisami_target_x=int((o.x+vx)*128.f);
+                        o.hisami_target_y=int((o.y+vy)*128.f);
+                    }
+                }else if(!retained){
+                    const auto home=table.option_positions[0][3+i];
+                    o.hisami_target_x=int((px+home.x)*128.f);
+                    o.hisami_target_y=int((py+home.y)*128.f);
+                }
+                tx=o.hisami_target_x/128.f;ty=o.hisami_target_y/128.f;
             }
             // 0x546d10: fixed-point positions approach the target by 30%.
             int x=int(o.x*128),y=int(o.y*128),dx=(int(tx*128)-x)*30/100,dy=(int(ty*128)-y)*30/100;
@@ -5225,7 +5315,7 @@ void dispatch_automatic_attack(int side,const std::vector<const th19::EclProgram
                 target.opponent_y=side?g_p2_y:g_p1_y;
             }
             // Ran and Aunn initialize automatic EX after the flight callbacks.
-            const bool deferInitial=g_vs_mode&&(character==2||((character==3||character==4||character==5||character==6||character==7||character==8||character==9||character==10||character==11||character==12||character==13||character==15)&&tier==3));
+            const bool deferInitial=g_vs_mode&&(character==2||character==16||((character==3||character==4||character==5||character==6||character==7||character==8||character==9||character==10||character==11||character==12||character==13||character==14||character==15||character==16||character==17||character==18)&&tier==3));
             // Nazrin automatic dispatch shares the retained C2 origin used by
             // manual C3/C4. Its birth displacement is visible to CPU avoidance.
             const auto& origin=g_attacks[side];
@@ -5246,31 +5336,25 @@ void dispatch_automatic_attack(int side,const std::vector<const th19::EclProgram
         }
 }
 void consume_spirit_birth_shots(int side,size_t index);
-void tick_spirit_transits(){
-    for(auto& field:g_ecl_fields)field.world.extra_frame=g_frame;
-    std::vector<const th19::EclProgram*> sources[2];
-    for(int side=0;side<2;++side){
-        auto&field=g_ecl_fields[side];auto& source=sources[side];
-        for(const auto&p:field.programs)source.push_back(p.get());
-        if(!g_vs_mode)field.world.send_native_extra_credit(g_ecl_fields[1-side].world,source,side?g_opp_sel:g_char_sel);
-        if(g_capture_cpu_last>=g_capture_cpu_first){
-            const auto& credit=field.world.combo_attack;
-            std::printf("COMBODBG {\"frame\":%d,\"side\":%d,\"comboAttack\":[%d,%d,%d,%d,%d,%u]}\n",g_vs_match.elapsed+1,side,credit.extraCredit,credit.bossCredit,credit.extraRecovery,credit.extraCooldown,credit.bossCooldown,credit.frame);
-        }
-        if(!g_vs_mode)dispatch_automatic_attack(side,source);
-    }
-
-    if(g_vs_mode&&g_attack_warning.visible()&&g_attack_warning_frame<0){
-        tick_attack_warning_animations(g_frame+1);g_warning_portrait.tick();g_attack_warning_frame=g_frame+1;
-    }
-
-    if(g_vs_mode){
-        // Each sender spends attack credit before advancing its arrival list.
-        // Both managers consume the shared primary RNG, right sender first.
-        for(int side=1;side>=0;--side){
+void initialize_zanmu_credit_flight_animations(){
+        for(int receiver=0;receiver<2;++receiver)
+            for(const auto& flight:g_ecl_fields[receiver].world.extra_flights){
+                if(flight.character!=18||!flight.credit_birth)continue;
+                auto& animation=rb_draw_ecl_objects_extraAnimations[receiver][flight.id];
+                if(animation.script==flight.script)continue;
+                const auto* bank=resolve_attack_animation_scripts(flight.file);
+                if(!bank)continue;
+                const auto script=bank->find(flight.script);
+                if(script==bank->end())continue;
+                animation={};animation.script=flight.script;
+                animation.vm.bind_entry(script->second.stream,script->second.len,bank);
+                animation.vm.tick();++animation.frame;
+            }
+}
+void tick_native_extra_sender(int side,const std::vector<const th19::EclProgram*> (&sources)[2]){
             // Mamizou 420a0f and Enoko 42a53f sample the receiving player
             // after its respawn update, before this sender's flight callback.
-            if((side?g_opp_sel:g_char_sel)==9||(side?g_opp_sel:g_char_sel)==15){
+            if((side?g_opp_sel:g_char_sel)==9||(side?g_opp_sel:g_char_sel)==14||(side?g_opp_sel:g_char_sel)==15){
                 const int receiver=1-side;
                 float destinationY=receiver?g_p2_y:g_p1_y;
                 // 420a0f sees the receiver after its respawn update. This
@@ -5284,13 +5368,15 @@ void tick_spirit_transits(){
                 }
                 g_ecl_fields[receiver].world.player_y=destinationY;
             }
-            if((side?g_opp_sel:g_char_sel)==15){
-                // 42a53f/42a59c read the receiver after this tick's movement.
+            if((side?g_opp_sel:g_char_sel)==14||(side?g_opp_sel:g_char_sel)==15){
+                // 428967/42a53f read the receiver after this tick's movement.
                 const int receiver=1-side;
                 g_ecl_fields[receiver].world.player_x=receiver?g_p2_x:g_p1_x;
                 // The shared sampling above retains the newly advanced respawn Y.
             }
-            g_ecl_fields[side].world.send_native_extra_credit(g_ecl_fields[1-side].world,sources[side],side?g_opp_sel:g_char_sel,g_spirit_clock,battle_result_pending());
+            // Native EX capacity includes the opening weapon-ready interval.
+            g_ecl_fields[side].world.send_native_extra_credit(g_ecl_fields[1-side].world,sources[side],side?g_opp_sel:g_char_sel,g_vs_mode?int(g_vs_match.elapsed):g_spirit_clock,battle_result_pending());
+            if((side?g_opp_sel:g_char_sel)==18)initialize_zanmu_credit_flight_animations();
             // Seiran 0x54ba4d initializes C1 after this controller spends EX
             // credit, before advancing its arrival list (including newborn EX).
             if((side?g_opp_sel:g_char_sel)==6)
@@ -5391,7 +5477,10 @@ void tick_spirit_transits(){
                 const float cx=respawn.respawn_damage_final_tick?respawn.respawn_damage_final_x:(seat?g_p2_x:g_p1_x);
                 const float cy=respawn.respawn_damage_final_tick?400.f:respawn.respawnY();
                 const float dx=enemy.x-cx,dy=enemy.y-cy,radius=120.f+enemy.hitbox_w*.5f;
-                if(dx*dx+dy*dy>radius*radius)return false;
+                const bool overlaps=(enemy.flags&0x1000)
+                    ?th19::nativeEnemyRectangleContact(dx,dy,enemy.contact_angle,enemy.hitbox_w,enemy.hitbox_h,120.f)
+                    :dx*dx+dy*dy<=radius*radius;
+                if(!overlaps)return false;
                 // Constructor contact returns before the registered ECL death
                 // callback is installed; its return does not retire the host.
                 const auto callback=enemy.death_callback;enemy.death_callback.clear();
@@ -5416,13 +5505,46 @@ void tick_spirit_transits(){
             }
             // Automatic Nazrin, Seiran, Orin and Tsukasa EX finish after this sender.
             // Manual charge constructors wait for both arrival lists.
-            if(character!=2&&character!=3&&character!=4)target.initialize_pending_charge_attacks(character==5||character==6||character==7||character==8||character==9||character==10||character==11||character==12||character==13||character==15);
+            // Register Chiyari queued C3 before the same-frame automatic boss.
+            // Manual Zanmu C3 waits for both senders, after all EX arrivals.
+            if(character!=2&&character!=3&&character!=4)target.initialize_pending_charge_attacks(character==5||character==6||character==7||character==8||character==9||character==10||character==11||character==12||character==13||character==14||character==15||character==17||character==18);
+        }
+void tick_zanmu_extra_senders_before_bombs(){
+    for(auto& field:g_ecl_fields)field.world.extra_frame=g_frame;
+    std::vector<const th19::EclProgram*> sources[2];
+    for(int side=0;side<2;++side)for(const auto& program:g_ecl_fields[side].programs)sources[side].push_back(program.get());
+    for(int side=1;side>=0;--side)if((side?g_opp_sel:g_char_sel)==18)tick_native_extra_sender(side,sources);
+}
+void tick_spirit_transits(){
+    for(auto& field:g_ecl_fields)field.world.extra_frame=g_frame;
+    std::vector<const th19::EclProgram*> sources[2];
+    for(int side=0;side<2;++side){
+        auto&field=g_ecl_fields[side];auto& source=sources[side];
+        for(const auto&p:field.programs)source.push_back(p.get());
+        if(!g_vs_mode)field.world.send_native_extra_credit(g_ecl_fields[1-side].world,source,side?g_opp_sel:g_char_sel);
+        if(g_capture_cpu_last>=g_capture_cpu_first){
+            const auto& credit=field.world.combo_attack;
+            std::printf("COMBODBG {\"frame\":%d,\"side\":%d,\"comboAttack\":[%d,%d,%d,%d,%d,%u]}\n",g_vs_match.elapsed+1,side,credit.extraCredit,credit.bossCredit,credit.extraRecovery,credit.extraCooldown,credit.bossCooldown,credit.frame);
+        }
+        if(!g_vs_mode)dispatch_automatic_attack(side,source);
+    }
+
+    if(g_vs_mode&&g_attack_warning.visible()&&g_attack_warning_frame<0){
+        tick_attack_warning_animations(g_frame+1);g_warning_portrait.tick();g_attack_warning_frame=g_frame+1;
+    }
+
+    if(g_vs_mode){
+        // Each sender spends attack credit before advancing its arrival list.
+        // Both managers consume the shared primary RNG, right sender first.
+        for(int side=1;side>=0;--side){
+            if((side?g_opp_sel:g_char_sel)==18)continue;
+            tick_native_extra_sender(side,sources);
         }
         // Both arrival lists finish before Sanae, Ran, Aunn and Seiran charge constructors
         // sample their positions, including a graze on the opposite field.
         for(int side=1;side>=0;--side){
             const int character=side?g_opp_sel:g_char_sel;
-            if(character==2||character==3||character==4||character==5||character==6||character==7||character==8||character==9||character==10||character==11||character==12||character==13||character==15)g_ecl_fields[1-side].world.initialize_pending_charge_attacks();
+            if(character==2||character==3||character==4||character==5||character==6||character==7||character==8||character==9||character==10||character==11||character==12||character==13||character==14||character==15||character==16||character==17||character==18)g_ecl_fields[1-side].world.initialize_pending_charge_attacks();
         }
         for(int side=1;side>=0;--side){
                     for(auto& skill:g_attacks[side].reimu_skills)if(skill.pending_angle){
@@ -5467,13 +5589,14 @@ void tick_spirit_transits(){
         if(g_attack_warning.visible()&&g_attack_warning_frame<0){
             tick_attack_warning_animations(g_frame+1);g_warning_portrait.tick();g_attack_warning_frame=g_frame+1;
         }
+        initialize_zanmu_credit_flight_animations();
         // Tsukasa registers the same 0x51c8c0 circle as death chains, with
         // descriptor 6. Spend player credits before these flight-list callbacks.
         for(int side=1;side>=0;--side)for(const auto& area:g_registered_skill_circles[side]){
             if(!area.tsukasa_reflection)continue;
             auto& world=g_ecl_fields[side].world;
             th19::DeathChain circle{};circle.x=area.x;circle.y=area.y;circle.duration=1;
-            auto rank=g_global_rank;rank.tick(g_vs_mode&&battle_result_pending());
+            auto rank=g_global_rank;rank.tick(g_vs_dialogue_active);
             const int savedRank=world.spirit_rank,savedCap=world.spirit_rank_cap;
             world.spirit_rank=rank.value;world.spirit_rank_cap=rank.cap;
             world.cancel_death_chain_bullets(circle,area.radius,world.battle_frame+2,6);
@@ -5500,7 +5623,7 @@ void tick_spirit_transits(){
             // reads the already advanced battle-manager frame.
             // This early manager observes the attack controller's advanced rank,
             // before the later world pass publishes it to both fields.
-            auto currentRank=g_global_rank;currentRank.tick(g_vs_mode&&battle_result_pending());
+            auto currentRank=g_global_rank;currentRank.tick(g_vs_dialogue_active);
             const int savedRank=world.spirit_rank,savedCap=world.spirit_rank_cap;
             world.spirit_rank=currentRank.value;world.spirit_rank_cap=currentRank.cap;
             world.cancel_death_chain_bullets(chain,radius,world.battle_frame+2);
@@ -5610,9 +5733,19 @@ bool defer_reimu_shot_contact(const PlayerProjectile& shot){
     // Saki init0/update0 ordinary rows use the same native registered area.
     // pl12 ordinary update12 pellets register 32x16 post-movement damage areas.
     if(character==12)return !shot.charged&&!shot.piercing&&shot.init_callback==0&&shot.update==12&&shot.hit_callback==0;
+    // pl14 ordinary main/option rows register damage rectangles queried by
+    // 0x52071a after enemy motion; init20 changes only the spread heading.
+    if(character==14)return shot.update==0&&shot.hit_callback==0&&
+        ((!shot.piercing&&(shot.init_callback==0||shot.init_callback==20))||
+         shot.init_callback==19); // C2 persistent rectangles use the same circle query.
     // pl13 and pl15 init0 pellets publish 16x16 areas for the post-motion query.
     if(character==15)return shot.hit_callback==0&&((!shot.piercing&&shot.init_callback==0&&shot.update==0)||(shot.init_callback==21&&shot.update==13));
     if(character==13)return !shot.piercing&&shot.init_callback==0&&shot.update==0&&shot.hit_callback==0;
+    // 54bc00 init5 and pl17 main rows share the late 52071a area query.
+    if(character==17)return !shot.piercing&&shot.type==0&&shot.update==0&&shot.hit_callback==0&&
+        (shot.init_callback==0||shot.init_callback==5);
+    // pl18 ordinary rows publish 48x16 rectangles for the post-motion damage query.
+    if(character==18)return !shot.piercing&&shot.init_callback==0&&shot.update==0&&shot.hit_callback==0;
     if(character==10||character==11)return !shot.charged&&!shot.piercing&&shot.init_callback==0&&shot.update==0&&shot.hit_callback==0;
     if(character!=0&&character!=3)return false;
     const bool pellet=shot.type==7&&shot.update==0&&shot.hit_callback==0&&shot.option==0&&!shot.charged;
@@ -5632,6 +5765,8 @@ bool defer_sanae_shot_contact(const PlayerProjectile& shot){
     const int character=shot.side?g_opp_sel:g_char_sel;
     // Seiran hit3 is also a damage-manager callback after enemy movement.
     if(character==6)return shot.type==0&&shot.update==3&&shot.hit_callback==3;
+    // Chiyari hit9 (0x54a7b0) registers the same late growing flame circle.
+    if(character==16)return shot.type==0&&((shot.update==14&&shot.hit_callback==9)||(shot.update==3&&shot.hit_callback==3));
     if(character!=2)return false;
     // Ordinary pl02 pellets and init4/update4/hit5 option shots register areas.
     // Contacts visit newest enemies after their displacement and birth guard.
@@ -5643,7 +5778,7 @@ bool defer_sanae_shot_contact(const PlayerProjectile& shot){
 
 // Seiran's registered hit3 callback interrupts ANM5 before its late VM visit.
 bool defer_seiran_shot_animation(const PlayerProjectile& shot){
-    return g_vs_mode&&(shot.side?g_opp_sel:g_char_sel)==6&&defer_sanae_shot_contact(shot);
+    return g_vs_mode&&((shot.side?g_opp_sel:g_char_sel)==6||(shot.side?g_opp_sel:g_char_sel)==16)&&defer_sanae_shot_contact(shot);
 }
 
 void update_sanae_shot_turn(PlayerProjectile& b){
@@ -5804,7 +5939,8 @@ struct DeferredShotContacts {
         // protects the newborn. The following registration guard skips it.
         // 0x509a83 checks cancelable EX against clear areas before ordinary
         // invulnerability flags; 0x509b19 dispatches its death directly.
-        if(enemy.active&&enemy.spawn_hold!=1&&!enemy.extra_birth_motion&&enemy.sprite>=0&&(enemy.flags&0x800)){
+        if(enemy.active&&enemy.spawn_hold!=1&&!enemy.extra_birth_motion&&enemy.sprite>=0&&(enemy.flags&0x800)&&
+           (enemy.extra_clear_after_frame<0||g_ecl_fields[side].world.battle_frame>enemy.extra_clear_after_frame)){
             // The clear dispatch can award constructor deaths before the first
             // manager visit assigns the default death animation.
             const auto clearEnemy=[&](){
@@ -5818,20 +5954,23 @@ struct DeferredShotContacts {
                 const float centerY=respawn.respawn_damage_final_tick?400.f:respawn.respawnY();
                 const float dx=enemy.x-centerX,dy=enemy.y-centerY;
                 const float radius=120.f+enemy.hitbox_w*.5f;
-                if(dx*dx+dy*dy<=radius*radius)return clearEnemy();
+                const bool overlaps=(enemy.flags&0x1000)
+                    ?th19::nativeEnemyRectangleContact(dx,dy,enemy.contact_angle,enemy.hitbox_w,enemy.hitbox_h,120.f)
+                    :dx*dx+dy*dy<=radius*radius;
+                if(overlaps)return clearEnemy();
             }
-            if(g_aunn_bomb_area[side].touches(enemy.x,enemy.y,enemy.hitbox_w*.5f))return clearEnemy();
-            const auto& bomb=g_attacks[side].yachie_bomb_polygon;
-            if(bomb.radius>0&&th19::nativePolygonContact(enemy.x-bomb.x,enemy.y-bomb.y,bomb.radius,bomb.angle,6,enemy.hitbox_w*.5f))return clearEnemy();
+            if(g_aunn_bomb_area[side].touches(enemy.x,enemy.y,enemy.hitbox_w*.5f,(enemy.flags&0x1000)?enemy.hitbox_w:0,enemy.hitbox_h,enemy.contact_angle))return clearEnemy();
+            const auto& bomb=g_attacks[side].polygon_bomb_area;
+            if(bomb.touches(enemy.x,enemy.y,enemy.hitbox_w*.5f,(side?g_opp_sel:g_char_sel)==14?8:6))return clearEnemy();
             for(const auto& area:g_attacks[side].yachie_registered_polygons)
                 if(th19::nativePolygonContact(enemy.x-area.x,enemy.y-area.y,area.radius,area.angle,6,enemy.hitbox_w*.5f))return clearEnemy();
-            if((side?g_opp_sel:g_char_sel)==5||(side?g_opp_sel:g_char_sel)==9||(side?g_opp_sel:g_char_sel)==15){
+            if((side?g_opp_sel:g_char_sel)==5||(side?g_opp_sel:g_char_sel)==9||(side?g_opp_sel:g_char_sel)==15||(side?g_opp_sel:g_char_sel)==16){
                 for(const auto& circle:g_registered_skill_circles[side]){
                     // Mamizou 509268 keeps the arrival protected until its first
                     // integrated visit (7931 birth, 7932 EX clear).
                     if((side?g_opp_sel:g_char_sel)==9&&enemy.age==0)continue;
                     // Purification areas target spirits and cannot clear ordinary EX actors.
-                    if((!circle.pooled_bomb_area&&!(((side?g_opp_sel:g_char_sel)==9||(side?g_opp_sel:g_char_sel)==15)&&circle.transient_bomb_area))||circle.purifying_area||circle.awaiting_arrival_area)continue;
+                    if((!circle.pooled_bomb_area&&!(((side?g_opp_sel:g_char_sel)==9||(side?g_opp_sel:g_char_sel)==15||(side?g_opp_sel:g_char_sel)==16)&&circle.transient_bomb_area))||circle.purifying_area||circle.awaiting_arrival_area)continue;
                     const float radius=circle.radius;
                     const float dx=enemy.x-circle.x,dy=enemy.y-circle.y;
                     const float reach=radius+enemy.hitbox_w*.5f;
@@ -5852,12 +5991,15 @@ struct DeferredShotContacts {
         if(!enemy.active||enemy.spawn_hold==1||enemy.sprite<0||(enemy.flags&0x21)||enemy.hitbox_w<=0)return 0;
         // Constructor contacts precede the first displacement; registered
         // enemies use the ordinary post-motion damage pass.
-        const bool registering=(enemy.spawn_hold==2||enemy.age==1)&&enemy.body_half_width==0&&enemy.body_half_height==0;
+        // Immediate constructor dimensions are valid for the field cull, but
+        // do not retire the first registered contact's pre-motion origin.
+        const bool registering=(enemy.spawn_hold==2||enemy.age==1)&&
+            (!enemy.body_manager_published||(enemy.body_half_width==0&&enemy.body_half_height==0));
         const float targetX=registering?enemy.previous_x:enemy.x;
         const float targetY=registering?enemy.previous_y:enemy.y;
-        int damage=g_aunn_bomb_area[side].touches(targetX,targetY,enemy.hitbox_w*.5f)?10:0;
-        const auto& bomb=g_attacks[side].yachie_bomb_polygon;
-        if(bomb.radius>0&&th19::nativePolygonContact(targetX-bomb.x,targetY-bomb.y,bomb.radius,bomb.angle,6,enemy.hitbox_w*.5f))damage+=bomb.damage;
+        int damage=g_aunn_bomb_area[side].touches(targetX,targetY,enemy.hitbox_w*.5f,(enemy.flags&0x1000)?enemy.hitbox_w:0,enemy.hitbox_h,enemy.contact_angle)?10:0;
+        const auto& bomb=g_attacks[side].polygon_bomb_area;
+        if(bomb.touches(targetX,targetY,enemy.hitbox_w*.5f,(side?g_opp_sel:g_char_sel)==14?8:6))damage+=bomb.damage;
         for(const auto& area:g_attacks[side].yachie_registered_polygons){
             if(th19::nativePolygonContact(targetX-area.x,targetY-area.y,area.radius,area.angle,6,enemy.hitbox_w*.5f)){
                 damage+=area.damage;
@@ -5896,7 +6038,10 @@ struct DeferredShotContacts {
             const float centerX=current.respawn_damage_final_tick?current.respawn_damage_final_x:(side?g_p2_x:g_p1_x);
             const float dx=targetX-centerX,dy=targetY-(current.respawn_damage_final_tick?400.f:current.respawnY());
             const float radius=120.f+enemy.hitbox_w*.5f;
-            if(dx*dx+dy*dy<=radius*radius)damage+=10;
+            const bool overlaps=(enemy.flags&0x1000)
+                ?th19::nativeEnemyRectangleContact(dx,dy,enemy.contact_angle,enemy.hitbox_w,enemy.hitbox_h,120.f)
+                :dx*dx+dy*dy<=radius*radius;
+            if(overlaps)damage+=10;
         }
         if(defer_marisa_bomb_contact(side)){
             // 0x53dc1b registers a one-tick rectangle in the player damage manager.
@@ -5982,10 +6127,12 @@ struct DeferredShotContacts {
         // Seiran's hit3 appends a circle visible to later entries in this same
         // query; reversing the two overlapping shots loses a tail-circle hit.
         const int contactCharacter=side?g_opp_sel:g_char_sel;
-        const bool oldestFirst=g_vs_mode&&(contactCharacter==5||contactCharacter==6);
+        const bool oldestFirst=g_vs_mode&&(contactCharacter==5||contactCharacter==6||contactCharacter==16||contactCharacter==18);
         for(size_t i=0;i<g_player_projectiles.size();++i){
             auto* shot=&g_player_projectiles[oldestFirst?i:g_player_projectiles.size()-1-i];
-            if(shot->side!=side||(!defer_reimu_shot_contact(*shot)&&!defer_sanae_shot_contact(*shot))||shot->ending||shot->damage<=0||(!shot->age&&shot->type!=7&&shot->hit_callback!=1&&!defer_sanae_shot_contact(*shot)&&((shot->side?g_opp_sel:g_char_sel)!=3)&&!((shot->side?g_opp_sel:g_char_sel)==4&&(shot->option>0||shot->charged))&&!(((shot->side?g_opp_sel:g_char_sel)==7||(shot->side?g_opp_sel:g_char_sel)==8||(shot->side?g_opp_sel:g_char_sel)==9||(shot->side?g_opp_sel:g_char_sel)==10||(shot->side?g_opp_sel:g_char_sel)==11||(shot->side?g_opp_sel:g_char_sel)==13||(shot->side?g_opp_sel:g_char_sel)==15)&&shot->init_callback==0)&&!((shot->side?g_opp_sel:g_char_sel)==15&&shot->init_callback==21&&shot->update==13)&&!(shot->init_callback==11&&shot->update==8)&&!(shot->init_callback==17&&shot->update==11)))continue;
+            if(shot->side!=side||(!defer_reimu_shot_contact(*shot)&&!defer_sanae_shot_contact(*shot))||shot->ending||shot->damage<=0||(!shot->age&&shot->type!=7&&shot->hit_callback!=1&&!defer_sanae_shot_contact(*shot)&&((shot->side?g_opp_sel:g_char_sel)!=3)&&!((shot->side?g_opp_sel:g_char_sel)==4&&(shot->option>0||shot->charged))&&!(((shot->side?g_opp_sel:g_char_sel)==7||(shot->side?g_opp_sel:g_char_sel)==8||(shot->side?g_opp_sel:g_char_sel)==9||(shot->side?g_opp_sel:g_char_sel)==10||(shot->side?g_opp_sel:g_char_sel)==11||(shot->side?g_opp_sel:g_char_sel)==13||(shot->side?g_opp_sel:g_char_sel)==15||(shot->side?g_opp_sel:g_char_sel)==18)&&shot->init_callback==0)&&!((shot->side?g_opp_sel:g_char_sel)==15&&shot->init_callback==21&&shot->update==13)&&!(shot->init_callback==11&&shot->update==8)&&!(shot->init_callback==17&&shot->update==11)&&
+                !((shot->side?g_opp_sel:g_char_sel)==17&&(shot->init_callback==0||shot->init_callback==5))&&
+                !((shot->side?g_opp_sel:g_char_sel)==14&&(shot->init_callback==19||(shot->charged&&shot->init_callback==0)))))continue;
             // The EX constructor queries existing areas before this tick registers new C1 shots.
             if(shot->area_after_arrival)continue;
             // Seiran initializes the spread after registering the first area.
@@ -6004,6 +6151,7 @@ struct DeferredShotContacts {
             const int areaCharacter=side?g_opp_sel:g_char_sel;
             const bool initialRegisteredAngle=shot->age==0&&
                 ((shot->init_callback==13&&areaCharacter==5)||
+                 (shot->init_callback==5&&areaCharacter==17)||
                  (shot->init_callback==14&&areaCharacter==6)||orinTail);
             const float areaAngle=initialRegisteredAngle?shot->registered_area_angle:shot->angle;
             const bool hit=(enemy.flags&0x1000)
@@ -6020,15 +6168,17 @@ struct DeferredShotContacts {
                 if((enemy.status_flags&0x700000u)&&(enemy.status_flags&0x80000u))purifyAfterContacts=true;
                 continue;
             }
+            if(hit&&th19::traceOpeningRng&&areaCharacter==14)
+                std::printf("ENEMYDBG {\"event\":\"biten-registered-hit\",\"reg\":%u,\"side\":%d,\"enemy\":%u,\"shot\":[%.9g,%.9g,%d,%d,%d]}\n",shot->vm.registration,side,enemy.id,shot->x,shot->y,shot->age,shot->init_callback,shot->option);
             if(hit&&th19::traceOpeningRng)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"ran-shot-hit-detail\",\"side\":%d,\"id\":%u,\"shot\":[%.9g,%.9g,%d,%d],\"physics\":[%d,%d,%.9g,%.9g,%.9g,%d,%d,%d]}\n",g_vs_match.elapsed,side,enemy.id,shot->x,shot->y,shot->age,shot->option,shot->damage,int(shot->charged),shot->angle,shot->vx,shot->vy,shot->init_callback,shot->update,shot->hit_callback);
             if(hit){
                 damage+=shot->damage;
                 if(!shot->piercing){
-                    if(defer_sanae_shot_contact(*shot)&&(shot->hit_callback==4||shot->hit_callback==3)){
+                    if(defer_sanae_shot_contact(*shot)&&(shot->hit_callback==4||shot->hit_callback==3||shot->hit_callback==9)){
                         // 0x54c2f0 runs during this enemy's area query. The
                         // newly registered circle is visible to older enemies
                         // visited later, without preselecting a nearest host.
-                        const bool flame=shot->hit_callback==3;
+                        const bool flame=shot->hit_callback==3||shot->hit_callback==9;
                         const float speed=flame?.3f:2.f,angle=flame?-1.57079632679f:shot->angle;
                         auto& circle=g_attacks[side].skill_damage_circles.emplace_back(
                             SkillDamageCircle{shot->x,shot->y,24,flame?1.f:shot->hit_growth,flame?16:20,shot->damage,flame?2:4,
@@ -6053,12 +6203,13 @@ struct DeferredShotContacts {
                         // It participates in iterator prefetch even when its own
                         // circle does not overlap the current enemy.
                         followingAreas+=std::count_if(g_registered_skill_circles[side].begin(),g_registered_skill_circles[side].end(),[&](const auto& other){
-                            return other.transient_bomb_area&&!other.awaiting_arrival_area&&other.area_order>shot->vm.registration;
+                            return (other.transient_bomb_area||other.transient_aura_area)&&!other.awaiting_arrival_area&&other.area_order>shot->vm.registration;
                         });
                         const auto& chains=g_ecl_fields[side].world.death_chains;
                         followingAreas+=std::count_if(chains.begin(),chains.end(),[&](const auto& other){
                             return other.age<other.duration&&other.area_order>shot->vm.registration;
                         });
+                        if(th19::traceOpeningRng)std::printf("ENEMYDBG {\"event\":\"flame-prefetch\",\"frame\":%d,\"side\":%d,\"enemy\":%u,\"shot\":%u,\"following\":%d,\"damageBefore\":%d,\"freshDamage\":%d}\n",g_vs_match.elapsed,side,enemy.id,shot->vm.registration,int(followingAreas),damage,circle.damage);
                         if(followingAreas>=2)damage+=circle.damage;
                         circle.radius+=circle.growth;--circle.remaining;
                         shot->speed=speed;play_sfx(65);
@@ -6261,7 +6412,7 @@ void resolve_counter_arrivals(){
     auto rank=g_global_rank;
     // 0x51bd90 reads the VS rank for this tick. The shared clock commits
     // later in frame(), after the flight update.
-    if(g_vs_mode)rank.tick();
+    if(g_vs_mode)rank.tick(g_vs_dialogue_active);
     const auto arriveCounter=[&rank](const ReflectedVisual& v){
         const auto& s=v.state;
         if(g_vs_match.elapsed+1>=g_capture_cpu_first&&g_vs_match.elapsed+1<=g_capture_cpu_last)
@@ -6330,7 +6481,21 @@ void tick_marisa_skills(int side){
     }
     g_attacks[side].marisa_skills.erase(std::remove_if(g_attacks[side].marisa_skills.begin(),g_attacks[side].marisa_skills.end(),[](const auto&s){return s.state.arrived()&&s.vm.alpha==0;}),g_attacks[side].marisa_skills.end());
 }
+bool uses_per_player_shot_callbacks(){
+    return g_vs_mode&&(g_char_sel==7||g_opp_sel==7||g_char_sel==14||g_opp_sel==14||g_char_sel==16||g_opp_sel==16||g_char_sel==17||g_opp_sel==17||g_char_sel==18||g_opp_sel==18);
+}
+
 unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& priorCharge,const std::optional<std::array<float,2>>& leftRespawnClear,unsigned resultEntrySides){
+    std::array<std::optional<float>,2> deferredZanmuQueries{};
+    const auto queryZanmu=[&](int side,float radius){
+        auto& area=g_attacks[side].charge_area;
+        auto& world=g_ecl_fields[side].world;
+        const float clearX=g_vs_mode?0.f:area.x,clearY=g_vs_mode?0.f:area.y;
+        world.cancel_bullets_circle(clearX,clearY,radius*.2f);
+        world.cancel_lasers_circle(clearX,clearY,radius*.2f);
+        area.converted_count+=world.convert_zanmu(area.x,area.y,radius,area.conversion_sequence);
+    };
+
     std::array<std::optional<th19::DamageAreaLease>,2> expiredBombArea{};
     for(int side=0;side<2;++side){
         auto& circles=g_registered_skill_circles[side];
@@ -6339,14 +6504,14 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         circles.clear();
     }
     for(auto& ellipse:g_aunn_bomb_area)ellipse={};
-    for(auto& attack:g_attacks)attack.yachie_bomb_polygon={};
+    for(auto& attack:g_attacks)attack.polygon_bomb_area={};
     for(auto& rectangles:g_registered_skill_rectangles)rectangles.clear();
     // 0x54e742 skips ordinary fire while the charge timer is nonzero,
     // including the release cooldown. The emitter clocks stay at their last tick.
     const auto shotBlocked=[](int side){
-        // Result entry freezes ordinary emitter clocks while accepted charge
+        // Result entry and the final VS MSG freeze ordinary emitter clocks while accepted charge
         // controllers and existing projectiles finish their callbacks.
-        if(g_vs_mode&&g_battle_report_frame>=0)return true;
+        if(g_vs_mode&&(g_battle_report_frame>=0||g_vs_dialogue_active))return true;
         // 0x54e735 freezes the emitter clocks until the player can fire.
         if(!g_player_damage[side].canUseWeapons())return true;
         if(!g_vs_mode)return g_charge[side].held;
@@ -6358,10 +6523,10 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         // Yuuma also keeps the ordinary emitter clocks frozen until the
         // C2 controller retires (0x42583d); native resumes with its saved phase.
         const int areaCharacter=side?g_opp_sel:g_char_sel;
-        const bool yachieAreaBusy=(areaCharacter==10||areaCharacter==12)&&area.frame>=0;
+        const bool yachieAreaBusy=(areaCharacter==10||areaCharacter==12||areaCharacter==18)&&area.frame>=0;
         // 0x54e757 also checks the attack controller's busy flag.
         return yachieAreaBusy || g_charge[side].suppress_ordinary_shot() ||
-            ((attack.delayed_versus_beam(g_vs_mode)||((side?g_opp_sel:g_char_sel)==0&&attack.group==10)||((side?g_opp_sel:g_char_sel)==2||(side?g_opp_sel:g_char_sel)==3||(side?g_opp_sel:g_char_sel)==4||(side?g_opp_sel:g_char_sel)==5||(side?g_opp_sel:g_char_sel)==6||(side?g_opp_sel:g_char_sel)==7||(side?g_opp_sel:g_char_sel)==8||(side?g_opp_sel:g_char_sel)==9||(side?g_opp_sel:g_char_sel)==11||(side?g_opp_sel:g_char_sel)==13||(side?g_opp_sel:g_char_sel)==15))&&attack.frame>=0);
+            ((attack.delayed_versus_beam(g_vs_mode)||((side?g_opp_sel:g_char_sel)==0&&attack.group==10)||((side?g_opp_sel:g_char_sel)==2||(side?g_opp_sel:g_char_sel)==3||(side?g_opp_sel:g_char_sel)==4||(side?g_opp_sel:g_char_sel)==5||(side?g_opp_sel:g_char_sel)==6||(side?g_opp_sel:g_char_sel)==7||(side?g_opp_sel:g_char_sel)==8||(side?g_opp_sel:g_char_sel)==9||(side?g_opp_sel:g_char_sel)==11||(side?g_opp_sel:g_char_sel)==13||(side?g_opp_sel:g_char_sel)==14||(side?g_opp_sel:g_char_sel)==15||(side?g_opp_sel:g_char_sel)==16||(side?g_opp_sel:g_char_sel)==17||(side?g_opp_sel:g_char_sel)==18))&&attack.frame>=0);
     };
     const bool leftBlocked=shotBlocked(0);
     const bool rightBlocked=shotBlocked(1);
@@ -6486,10 +6651,26 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
                 g_reflected_flights.push_back(v);w.retire_bullet(b);
             }
         }else if(g_attacks[side].charge_area.character==18){
+            // The registered C2 controller snapshots the displaced player on
+            // its first visit, after 0x547554 and before spirit conversion.
+            if(g_vs_mode&&g_attacks[side].charge_area.frame==0){
+                auto& attack=g_attacks[side];
+                attack.charge_area_x=attack.charge_area.x=px;
+                attack.charge_area_y=attack.charge_area.y=py;
+            }
             const float r=g_attacks[side].charge_area.radius();g_attacks[side].charge_area_vm.sx=r;g_attacks[side].charge_area_vm.sy=1;
-            w.cancel_bullets_circle(g_attacks[side].charge_area.x,g_attacks[side].charge_area.y,r*.2f);
-            w.cancel_lasers_circle(g_attacks[side].charge_area.x,g_attacks[side].charge_area.y,r*.2f);
-            g_attacks[side].charge_area.converted_count+=w.convert_zanmu(g_attacks[side].charge_area.x,g_attacks[side].charge_area.y,r,g_attacks[side].charge_area.conversion_sequence);
+            // 42edfa/42ee1d and 42ee3f pass Skill+18 (zero local origin),
+            // while spirit purification reads the separate +108 world origin.
+            const float clearX=g_vs_mode?0.f:g_attacks[side].charge_area.x;
+            const float clearY=g_vs_mode?0.f:g_attacks[side].charge_area.y;
+            // Native snapshots the release-frame origin, but the registered
+            // controller first queries at timer 1 (0x42e850 / 0x42ee1d).
+            if(!g_vs_mode||g_attacks[side].charge_area.frame>0){
+                // 0x546734 raises the result in the player callback before
+                // this persistent controller queries the cleared bullet list.
+                if(g_vs_mode&&resultEntrySides)deferredZanmuQueries[side]=r;
+                else queryZanmu(side,r);
+            }
         }else if(g_attacks[side].charge_area.character==5){
             // 0x41b420 sets area flags 0x2c0. 0x520450 accepts only
             // enemy flags 0x700000 AND 0x80000, sets Enemy+0x6250 bit 2;
@@ -6582,15 +6763,20 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         const bool reimuStar=defer_reimu_shot_contact(b)&&b.hit_callback==1;
         const int shotCharacter=b.side?g_opp_sel:g_char_sel;
         const bool ranPellet=shotCharacter==3&&defer_reimu_shot_contact(b);
+        // pl17 uses54e0d4 as well: retire its prior ANM quad before the area query.
+        const bool hisamiViewportShot=shotCharacter==17&&defer_reimu_shot_contact(b);
         const bool nazrinChargePellet=shotCharacter==5&&b.charged&&b.init_callback==13;
         // Tsukasa's init0 main pellets use the same 54e0d4 quad cull.
         // Retail9479 retires both at y=-30.64, before the9480 enemy query.
-        const bool orinViewportShot=(shotCharacter==7||shotCharacter==8||shotCharacter==9||shotCharacter==10||shotCharacter==11||shotCharacter==12||shotCharacter==13||shotCharacter==15)&&(!b.charged||shotCharacter==8||shotCharacter==9||shotCharacter==13)&&b.type!=2&&b.type!=8&&
+        const bool orinViewportShot=(shotCharacter==7||shotCharacter==8||shotCharacter==9||shotCharacter==10||shotCharacter==11||shotCharacter==12||shotCharacter==13||shotCharacter==15||shotCharacter==18)&&(!b.charged||shotCharacter==8||shotCharacter==9||shotCharacter==13||shotCharacter==18)&&b.type!=2&&b.type!=8&&
             ((b.init_callback==16&&b.update==10)||(b.init_callback==0&&(b.update==0||(shotCharacter==12&&b.update==12))&&b.hit_callback==0));
         // pl15 C1 shares 54e0d4: retire the prior sprite quad before its ANM
         // callback, including the off-field trap's later burst registration.
         const bool enokoChargeViewport=shotCharacter==15&&b.charged&&b.init_callback==21&&b.update==13;
-        const bool viewportPellet=enokoChargeViewport||orinViewportShot||nazrinChargePellet||ranPellet||((shotCharacter==4||shotCharacter==5)&&!b.charged&&defer_reimu_shot_contact(b));
+        // pl14 init0/init20 share 54e0d4: the preceding spinning ANM quad
+        // retires a rod before it can curve back into the receiving field.
+        const bool bitenViewportShot=shotCharacter==14&&defer_reimu_shot_contact(b);
+        const bool viewportPellet=hisamiViewportShot||bitenViewportShot||enokoChargeViewport||orinViewportShot||nazrinChargePellet||ranPellet||((shotCharacter==4||shotCharacter==5)&&!b.charged&&defer_reimu_shot_contact(b));
         if(defer_homing_shot(b)&&g_vs_match.elapsed+1>=g_capture_cpu_first&&g_vs_match.elapsed+1<=g_capture_cpu_last)
             std::printf("ENEMYDBG {\"event\":\"homing-motion\",\"frame\":%d,\"side\":%d,\"registration\":%u,\"position\":[%.9g,%.9g],\"velocity\":[%.9g,%.9g],\"age\":%d,\"ending\":%d,\"target\":%u,\"vm\":[%d,%.9g,%.9g,%.9g,%.9g]}\n",g_vs_match.elapsed,b.side,b.vm.registration,b.x,b.y,b.vx,b.vy,b.age,int(b.ending),b.target_id,b.vm.sprite,b.vm.sx,b.vm.sy,b.vm.x+b.vm.child_x,b.vm.y+b.vm.child_y);
         bool outside=!DeferredShotContacts::normalPellet(b)&&!defer_homing_shot(b)&&!reimuStar&&!viewportPellet&&!defer_sanae_shot_contact(b)&&!(b.init_callback==11&&b.update==8)&&b.type!=2&&b.type!=8&&
@@ -6603,19 +6789,25 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         // Seiran ordinary birth updates increment age too. The viewport
         // callback still observes the counter before that increment, including
         // a newborn impact outside the field that retains its final ANM tick.
+        // Chiyari init22 already advances the normal shot on its birth visit.
+        // Native 54e0d9 sees age14 at8501 (quad maxX331.837524), then age15
+        // at8502 after the quad returns inside332 (maxX332.106659).
         const bool advancedSpecialBirth=(shotCharacter==6&&b.update==3)||
+            (shotCharacter==16&&b.init_callback==22&&b.update==14)||
             (shotCharacter==12&&!b.charged&&b.init_callback==0&&b.update==12);
         // Orin's wandering options already advanced their birth counter;
         // her ordinary main shot kept age zero despite its birth grid pass. Its post-update counter
         // therefore already matches the native pre-update viewport age.
         const bool orinAdvancedBirth=orinViewportShot&&b.init_callback==16&&b.update==10;
-        const int boundsAge=b.age-((enokoChargeViewport||orinAdvancedBirth||nazrinChargePellet||(ranPellet&&b.charged)||((shotCharacter==8||shotCharacter==9||shotCharacter==13)&&b.charged&&b.init_callback==0&&b.update==0)||advancedSpecialBirth||(defer_sanae_shot_contact(b)&&b.charged&&b.update==4))?1:0);
+        // pl17 C1 also retains age zero on its birth visit. Read the native
+        // pre-increment age for both ordinary and charged viewport checks.
+        const int boundsAge=b.age-((hisamiViewportShot||bitenViewportShot||enokoChargeViewport||orinAdvancedBirth||nazrinChargePellet||(ranPellet&&b.charged)||((shotCharacter==8||shotCharacter==9||shotCharacter==13||shotCharacter==18)&&b.charged&&b.init_callback==0&&b.update==0)||advancedSpecialBirth||(defer_sanae_shot_contact(b)&&b.charged&&b.update==4))?1:0);
         if((DeferredShotContacts::normalPellet(b)||defer_homing_shot(b)||reimuStar||viewportPellet||defer_sanae_shot_contact(b)||(b.init_callback==11&&b.update==8)||b.update==9)&&(!b.ending||viewportPellet||shotCharacter==6)&&boundsAge>=15){
             const auto& sprites=b.effect_bank?g_focus_sprites:b.ability_bank?g_ability_sprites:(b.side?g_opp_sprites:g_player_sprites);
             const auto& entries=b.effect_bank?g_focus_entries:b.ability_bank?g_ability_entries:(b.side?g_opp:g_player);
             // 0x54e0d4 reads the quad before this tick's ANM interpolation.
             // Sanae ticks its VM inline below the shot update; retain that quad.
-            const auto boundsVisual=(defer_sanae_shot_contact(b)||orinViewportShot||enokoChargeViewport)?b.prior_bounds_visual:shot_bounds_visual(b.vm);
+            const auto boundsVisual=(hisamiViewportShot||bitenViewportShot||defer_sanae_shot_contact(b)||orinViewportShot||enokoChargeViewport)?b.prior_bounds_visual:shot_bounds_visual(b.vm);
             const auto sprite=sprites.find(boundsVisual.sprite);
             if(sprite!=sprites.end()){
                 // 0x54e0d4 checks the preceding ANM position before 0x54e27b
@@ -6634,7 +6826,7 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
                 // 0x54e0d4 checks the previously published homing quad,
                 // before this tick's steering changes its heading.
                 if(defer_homing_shot(b)||defer_sanae_shot_contact(b)||orinViewportShot)rotation=b.prior_bounds_angle;
-                if(enokoChargeViewport){
+                if(hisamiViewportShot||enokoChargeViewport||bitenViewportShot){
                     // Preserve ANM's orientation mode on the retained motion angle.
                     // C1's quad is transverse to flight (native 1935/1936 vertices).
                     if(vm.rotation_mode==1||vm.rotation_mode==2)rotation=b.prior_bounds_angle;
@@ -6646,13 +6838,14 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
                 if(b.init_callback==11&&b.update==8&&b.age>150&&b.y<20&&g_vs_match.elapsed+1>=g_capture_cpu_first&&g_vs_match.elapsed+1<=g_capture_cpu_last)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"talisman-bounds\",\"position\":[%.9g,%.9g],\"age\":%d,\"rotation\":%.9g,\"size\":[%.9g,%.9g],\"local\":[%.9g,%.9g],\"sprite\":%d}\n",g_vs_match.elapsed,b.x,b.y,b.age,rotation,width,height,vm.x+vm.child_x,vm.y+vm.child_y,vm.sprite);
                 if(th19::traceOpeningRng&&defer_sanae_shot_contact(b)&&(b.update==4||(shotCharacter==6&&b.init_callback==14))&&b.x>140&&b.age<20)
                     std::printf("ENEMYDBG {\"event\":\"sanae-shot-bounds\",\"registration\":%u,\"age\":%d,\"boundsAge\":%d,\"position\":[%.9g,%.9g],\"prior\":[%.9g,%.9g,%.9g],\"size\":[%.9g,%.9g],\"local\":[%.9g,%.9g],\"offset\":[%.9g,%.9g],\"scale\":[%.9g,%.9g],\"anchor\":[%d,%d],\"vmTime\":%d}\n",b.vm.registration,b.age,boundsAge,b.x,b.y,b.prior_bounds_x,b.prior_bounds_y,rotation,width,height,vm.x+vm.child_x,vm.y+vm.child_y,sp.offset_x*sp.scale_x*vm.sx,sp.offset_y*sp.scale_y*vm.sy,vm.sx,vm.sy,vm.anchor_x,vm.anchor_y,b.vm.time);
+                float traceMinX=1e30f,traceMaxX=-1e30f,traceMinY=1e30f,traceMaxY=-1e30f;
                 outside=true;
                 for(float x:{left,left+width})for(float y:{top,top+height}){
                     const float localX=x+sp.offset_x*sp.scale_x*vm.sx;
                     const float localY=y+sp.offset_y*sp.scale_y*vm.sy;
                     // Grid-rounded shot motion cannot be reversed by subtracting velocity.
                     // The viewport test reads the quad published before this movement.
-                    const bool usePriorOrigin=enokoChargeViewport||orinViewportShot||defer_homing_shot(b)||defer_sanae_shot_contact(b)||(shotCharacter==5&&viewportPellet);
+                    const bool usePriorOrigin=hisamiViewportShot||bitenViewportShot||enokoChargeViewport||orinViewportShot||defer_homing_shot(b)||defer_sanae_shot_contact(b)||(shotCharacter==5&&viewportPellet);
                     const float originX=usePriorOrigin?b.prior_bounds_x:b.x-b.vx;
                     const float originY=usePriorOrigin?b.prior_bounds_y:b.y-b.vy;
                     const float px=originX+vm.x+vm.child_x+localX*c-localY*s;
@@ -6664,14 +6857,18 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
                         // before the rotated corner offsets are added.
                         const float screenX=shotCharacter==5?((480.f+originX)+vm.x+vm.child_x)+localX*c-localY*s:480.f+px;
                         const float screenY=shotCharacter==5?((136.f+originY)+vm.y+vm.child_y)+localX*s+localY*c:136.f+py;
+                        traceMinX=std::min(traceMinX,screenX);traceMaxX=std::max(traceMaxX,screenX);
+                        traceMinY=std::min(traceMinY,screenY);traceMaxY=std::max(traceMaxY,screenY);
                         if(screenX>332.f&&screenX<628.f&&screenY>136.f&&screenY<584.f)outside=false;
                     }else if(px>-148&&px<148&&py>0&&py<448)outside=false;
                 }
+                if(th19::traceOpeningRng&&shotCharacter==14&&b.side==0&&((b.init_callback==20&&b.option==2&&b.x>130)||(b.charged&&b.init_callback==0&&b.x<-130)))
+                    std::printf("ENEMYDBG {\"event\":\"biten-option-viewport\",\"reg\":%u,\"age\":%d,\"boundsAge\":%d,\"position\":[%.9g,%.9g],\"prior\":[%.9g,%.9g],\"quadBounds\":[%.9g,%.9g,%.9g,%.9g],\"angle\":%.9g,\"visual\":[%d,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g],\"outside\":%d}\n",b.vm.registration,b.age,boundsAge,b.x,b.y,b.prior_bounds_x,b.prior_bounds_y,traceMinX,traceMaxX,traceMinY,traceMaxY,rotation,vm.sprite,width,height,vm.x,vm.y,vm.child_x,vm.child_y,int(outside));
             }
         }
         return outside;
     };
-    const bool orinShotCallbacks=g_vs_mode&&(g_char_sel==7||g_opp_sel==7);
+    const bool perPlayerShotCallbacks=uses_per_player_shot_callbacks();
     const auto updateExistingShots=[&](int callbackSide=-1){
         for(size_t visit=0;visit<existingShotCount;++visit){
             const size_t shotIndex=callbackSide<0?visit:existingShotCount-1-visit;
@@ -6760,6 +6957,9 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
                     ((side?g_opp_sel:g_char_sel)==5&&b.init_callback==13)||
                     ((side?g_opp_sel:g_char_sel)==6&&b.update==3)||
                     ((side?g_opp_sel:g_char_sel)==12&&b.update==12)||
+                    ((side?g_opp_sel:g_char_sel)==14&&b.update==0)||
+                    ((side?g_opp_sel:g_char_sel)==17&&b.update==0&&(b.init_callback==0||b.init_callback==5))||
+                    ((side?g_opp_sel:g_char_sel)==18&&b.init_callback==0&&b.update==0)||
                     ((side?g_opp_sel:g_char_sel)==15&&b.init_callback==21&&b.update==13))){
                     b.vx=float(std::cos(double(b.angle))*double(b.speed));
                     b.vy=float(std::sin(double(b.angle))*double(b.speed));
@@ -6785,6 +6985,8 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
                         ? th19::nativeEnemyRectangleContact(e.x-b.x,e.y-b.y,b.angle,b.hit_width,b.hit_height,e.hitbox_w*.5f)
                         : th19::sweptShotHit(x0,y0,x1,y1,b.angle,b.hit_width,b.update==11?28.f:b.hit_height,e.x,e.y,e.hitbox_w,e.hitbox_h);
                     if(hit){
+                        if(th19::traceOpeningRng&&(side?g_opp_sel:g_char_sel)==14)
+                            std::printf("ENEMYDBG {\"event\":\"biten-generic-shot-hit\",\"frame\":%d,\"side\":%d,\"enemy\":%u,\"shot\":[%.9g,%.9g,%d,%d,%d,%d,%d,%u],\"shape\":[%.9g,%.9g,%.9g],\"prior\":[%.9g,%.9g],\"target\":[%.9g,%.9g,%.9g,%.9g]}\n",g_vs_match.elapsed+1,side,e.id,b.x,b.y,b.age,b.init_callback,b.update,b.damage,int(b.piercing),b.vm.registration,b.angle,b.hit_width,b.hit_height,old_x,old_y,e.x,e.y,e.hitbox_w,e.hitbox_h);
                         if(th19::traceOpeningRng&&(side?g_opp_sel:g_char_sel)==7&&b.update==11)
                             std::printf("ENEMYDBG {\"event\":\"orin-tail-hit\",\"frame\":%d,\"side\":%d,\"id\":%u,\"age\":%d,\"position\":[%.9g,%.9g],\"prior\":[%.9g,%.9g],\"length\":%.9g,\"enemy\":[%.9g,%.9g]}\n",g_vs_match.elapsed+1,side,e.id,b.age,b.x,b.y,old_x,old_y,b.length,e.x,e.y);
                         if(beam){b.target_id=e.id;if(th19::laserDamageTick(b.hit_callback,b.age,b.init_callback))world.damage_enemy(e,b.damage);}
@@ -6851,6 +7053,8 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
             if(th19::traceOpeningRng&&ranPellet&&(outside||(b.vm.deleted&&b.vm.children.empty())))
                 std::printf("ENEMYDBG {\"event\":\"ran-pellet-retire\",\"side\":%d,\"registration\":%u,\"age\":%d,\"ending\":%d,\"outside\":%d,\"deleted\":%d,\"position\":[%.9g,%.9g],\"children\":%zu}\n",b.side,b.vm.registration,b.age,int(b.ending),int(outside),int(b.vm.deleted),b.x,b.y,b.vm.children.size());
             const bool retired=b.consumed||(b.vm.deleted&&b.vm.children.empty())||outside||tooOld;
+            if(th19::traceOpeningRng&&shotCharacter==14&&b.side==0&&b.charged&&b.init_callback==0)
+                std::printf("ENEMYDBG {\"event\":\"biten-c1-state\",\"reg\":%u,\"age\":%d,\"position\":[%.9g,%.9g],\"angle\":%.9g,\"shape\":[%.9g,%.9g],\"ending\":%d,\"outside\":%d,\"consumed\":%d,\"deleted\":%d,\"retired\":%d}\n",b.vm.registration,b.age,b.x,b.y,b.angle,b.hit_width,b.hit_height,int(b.ending),int(outside),int(b.consumed),int(b.vm.deleted),int(retired));
             if(th19::traceOpeningRng&&retired&&shotCharacter==7)
                 std::printf("ENEMYDBG {\"event\":\"orin-shot-retire\",\"frame\":%d,\"side\":%d,\"registration\":%u,\"age\":%d,\"ending\":%d,\"outside\":%d,\"consumed\":%d,\"position\":[%.9g,%.9g],\"prior\":[%.9g,%.9g,%.9g]}\n",g_vs_match.elapsed+1,b.side,b.vm.registration,b.age,int(b.ending),int(outside),int(b.consumed),b.x,b.y,b.prior_bounds_x,b.prior_bounds_y,b.prior_bounds_angle);
             if(th19::traceOpeningRng&&retired&&shotCharacter==6)
@@ -6908,12 +7112,13 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         else if(d.option==5){x=g_attacks[side].skill_origin_x;y=g_attacks[side].skill_origin_y;} // player +0xc18/+0xc1c
         else if(d.option==6){x=y=0;} // 0x54e960: constant vector 0x5a03c4
         // The active C1 samples the rising player after the respawn tick.
-        // Nazrin init13 and Tsukasa init0 both emit from that updated origin;
+        // Nazrin init13, Hisami init0/5 and Tsukasa/Suika/Zanmu init0 use that origin;
         // option emitters retain their death positions until recovery.
         const int respawnShotCharacter=side?g_opp_sel:g_char_sel;
         if(g_vs_mode&&charged&&d.option==0&&
            ((respawnShotCharacter==5&&d.init==13)||
-            ((respawnShotCharacter==8||respawnShotCharacter==13)&&d.init==0&&d.update==0))){
+            (respawnShotCharacter==17&&d.update==0&&(d.init==0||d.init==5))||
+            ((respawnShotCharacter==8||respawnShotCharacter==13||respawnShotCharacter==18)&&d.init==0&&d.update==0))){
             auto damage=g_player_damage[side];
             if(damage.state==th19::PlayerDamage::Respawning){
                 damage.frame=std::min(damage.frame+1,60);
@@ -6928,7 +7133,26 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         // Its newborn manager visit then supplies the first curved displacement.
         if(g_vs_mode&&(side?g_opp_sel:g_char_sel)==7&&(d.init==16||d.init==17)){b.x-=b.vx;b.y-=b.vy;}
         b.registered_area_angle=d.angle;b.registered_area_x=b.x;b.registered_area_y=b.y;
-        if(d.init==5||(d.init==13&&(side?g_opp_sel:g_char_sel)!=5)){float best=1e20f,angle=d.angle;for(const auto&e:g_ecl_fields[side].world.enemies)if(e.active&&e.sprite>=0&&!(e.flags&3)){float distance=(e.x-b.x)*(e.x-b.x)+(e.y-b.y)*(e.y-b.y);if(distance<best){best=distance;angle=std::atan2(e.y-b.y,e.x-b.x);}}b.angle=angle;b.vx=std::cos(angle)*d.speed;b.vy=std::sin(angle)*d.speed;}
+        const bool nativeHisamiSht=g_vs_mode&&(side?g_opp_sel:g_char_sel)==17&&d.type==0&&d.update==0&&(d.init==0||d.init==5);
+        if(nativeHisamiSht){
+            // 54ece5 backsteps the row velocity before init5 chooses a target.
+            b.x=(d.x-float(std::cos(double(d.angle))*double(d.speed)))+x;
+            b.y=(d.y-float(std::sin(double(d.angle))*double(d.speed)))+y;
+        }
+        if(nativeHisamiSht&&d.init==5){
+            // 54bc00 ->508530 uses128 and the native newest-first eligibility.
+            float best=128.f*128.f,angle=-1.57079632679f;
+            const auto& enemies=g_ecl_fields[side].world.enemies;
+            for(auto it=enemies.rbegin();it!=enemies.rend();++it){
+                const auto& e=*it;if(!e.active||(e.flags&0x21)||(e.status_flags&0xc00))continue;
+                // Native SHT targeting precedes the automatic boss child's registration.
+                // The early allocated boss must not enter this shot-manager query yet.
+                if(e.age==0&&(e.status_flags&0x80u))continue;
+                const float dx=e.x-b.x,dy=e.y-b.y,distance=dx*dx+dy*dy;
+                if(distance<best){best=distance;angle=float(std::atan2(double(dy),double(dx)));}
+            }
+            b.angle=angle;b.vx=float(std::cos(double(angle))*double(d.speed));b.vy=float(std::sin(double(angle))*double(d.speed));
+        }else if(d.init==5||(d.init==13&&(side?g_opp_sel:g_char_sel)!=5)){float best=1e20f,angle=d.angle;for(const auto&e:g_ecl_fields[side].world.enemies)if(e.active&&e.sprite>=0&&!(e.flags&3)){float distance=(e.x-b.x)*(e.x-b.x)+(e.y-b.y)*(e.y-b.y);if(distance<best){best=distance;angle=std::atan2(e.y-b.y,e.x-b.x);}}b.angle=angle;b.vx=std::cos(angle)*d.speed;b.vy=std::sin(angle)*d.speed;}
         b.side=side;b.ability_bank=card!=nullptr;b.card_id=card?card->card_id:0;b.init_callback=d.init;
         if(!bind_player_animation(b.vm,d.script,card?g_ability_entries:(side?g_opp:g_player),card?g_ability_scripts:(side?g_opp_scripts:g_player_scripts),g_vs_mode&&!card&&(side?g_opp_sel:g_char_sel)==7&&d.script==5,g_vs_mode&&!card&&(side?g_opp_sel:g_char_sel)==7&&d.script==5&&d.init==0))continue;
         if(d.init==9){b.y=480;b.x+=(th19::AnmVm::rand_unit()*2-1)*32;} //54b7a0
@@ -6939,7 +7163,8 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
             }else b.x+=(th19::AnmVm::rand_unit()*2-1)*32;
             b.vm.sx=b.vm.sy=2;
         } // 0x54b9a0: Seiran C2 uses the shared primary stream.
-        b.angle=std::atan2(b.vy,b.vx);if(d.speed==0)b.angle=d.angle;
+        b.vm.child_manager_birth_tick=nativeHisamiSht;
+        if(!nativeHisamiSht)b.angle=std::atan2(b.vy,b.vx);if(d.speed==0)b.angle=d.angle;
         // A generic SHT constructor keeps its stored heading. Reconstructing
         // +pi from rounded sin/cos changes exact-edge rectangle contacts.
         if(g_vs_mode&&d.init==0)b.angle=d.angle;
@@ -6975,6 +7200,22 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
                 // 0x54ba40: primary signed-pi draw, then multiply .2 and subtract pi/2.
                 if(charged)b.pending_charge_spread=true;
                 else b.angle=th19::AnmVm::rand_signed_unit(3.14159265359f,true)*.2f-3.14159265359f/2.f;
+            }else if(g_vs_mode&&(side?g_opp_sel:g_char_sel)==14&&d.init==20){
+                // 0x54acb0 reads primary 0x5c6620, divides by the signed
+                // single-precision range, then adds (pi/18)*draw to +0x70.
+                constexpr float pi=3.14159265359f;
+                b.angle=d.angle+th19::AnmVm::rand_signed_unit(1.f,true)*(pi/18.f);
+                while(b.angle>pi)b.angle-=2.f*pi;
+                while(b.angle < -pi)b.angle+=2.f*pi;
+            }else if(g_vs_mode&&d.init==22){
+                // 0x54aa00 draws signed pi from primary 0x5c6620.
+                // Keep the native float divisor before its quarter-angle spread.
+                constexpr float pi=3.1415927410125732421875f;
+                const float draw=float(th19::AnmVm::rand_integer(true));
+                const float divisor=float(0xffff00u)/(pi*2.f)-pi;
+                b.angle=(draw/divisor-pi)*.25f-pi/2.f;
+                while(b.angle>pi)b.angle-=2.f*pi;
+                while(b.angle < -pi)b.angle+=2.f*pi;
             }else if(g_vs_mode&&d.init==16){
                 // 0x54b270 uses the signed divisor, then (pi/18)*draw-pi/2.
                 constexpr float pi=3.14159265359f;
@@ -7008,7 +7249,7 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         // -120 degrees and speed 3, rounding cosine first changes VX by one
         // float ULP; repeated centi-grid movement then shifts C2 hit circles.
         if(g_vs_mode&&((character==2&&b.hit_callback==4)||(character==4&&charged&&b.type==8)||
-                       (character==15&&d.init==21&&d.update==13))){
+                       (character==15&&d.init==21&&d.update==13)||(character==18&&d.init==0&&d.update==0))){
             b.vx=float(std::cos(double(b.angle))*double(b.speed));
             b.vy=float(std::sin(double(b.angle))*double(b.speed));
         }
@@ -7023,7 +7264,7 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         // Keep each float operation: cancellation can change a centi-grid cell.
         if(g_vs_mode&&((character==0&&(DeferredShotContacts::normalPellet(b)||
             (defer_reimu_shot_contact(b)&&b.hit_callback==1)))||
-            ((character==3||(character==5&&d.init==0)||((character==7||character==8||character==9||character==10||character==11||character==13||character==15)&&d.init==0&&d.update==0)||(character==4&&(b.option>0||DeferredShotContacts::normalPellet(b))))&&!charged&&defer_reimu_shot_contact(b)))){
+            ((character==3||(character==5&&d.init==0)||((character==7||character==8||character==9||character==10||character==11||character==13||character==15||character==18)&&d.init==0&&d.update==0)||(character==4&&(b.option>0||DeferredShotContacts::normalPellet(b))))&&!charged&&defer_reimu_shot_contact(b)))){
             b.x=(d.x-b.vx)+x;
             b.y=(d.y-b.vy)+y;
             move_player_shot(b);
@@ -7060,6 +7301,46 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
             // Charge shots register after the manager visit and keep the unrounded origin.
             if(!b.charged)move_player_shot(b);
         }
+        if(g_vs_mode&&character==14&&d.update==0&&(d.init==0||d.init==20)){
+            // 0x54ece5 backsteps the original SHT velocity before init20.
+            // Ordinary rows then visit the manager on their birth tick;
+            // charge rows register afterwards and retain that backstep.
+            const float rowVx=float(std::cos(double(d.angle))*double(d.speed));
+            const float rowVy=float(std::sin(double(d.angle))*double(d.speed));
+            b.x=(d.x-rowVx)+x;b.y=(d.y-rowVy)+y;
+            if(!charged){
+                // The native birth visit also applies the SHT turn and
+                // acceleration before publishing its first position.
+                b.angle=std::remainder(b.angle+b.table_turn,6.28318530718f);
+                b.speed+=b.table_acceleration;
+            }
+            b.vx=float(std::cos(double(b.angle))*double(b.speed));
+            b.vy=float(std::sin(double(b.angle))*double(b.speed));
+            if(!charged){
+                move_player_shot(b);++b.age;
+                // Native ordinary newborns enter the shot manager this tick;
+                // their ANM also receives that first manager visit. Its quad
+                // becomes the next viewport query's retained visual.
+                b.vm.tick();
+            }
+        }
+        // Native C1 publishes its initial ANM quad two visits ahead of the
+        // first movement. Retain that phase for the later viewport query;
+        // these visits do not advance the projectile's movement or age.
+        if(g_vs_mode&&character==14&&charged&&d.init==0&&d.update==0){
+            b.vm.tick();b.vm.tick();
+        }
+        if(nativeHisamiSht){
+            // Ordinary SHT receives the birth manager visit; charge callbacks
+            // register afterwards and retain their unrounded row backstep.
+            if(!charged){
+                b.angle=std::remainder(b.angle+b.table_turn,6.28318530718f);
+                b.speed+=b.table_acceleration;
+            }
+            b.vx=float(std::cos(double(b.angle))*double(b.speed));
+            b.vy=float(std::sin(double(b.angle))*double(b.speed));
+            if(!charged){move_player_shot(b);++b.age;b.vm.tick();}
+        }
         // Normal Sanae options enter the manager during their birth tick.
         // Turning is tested at the pre-displacement origin, including its Y backstep.
         if(g_vs_mode&&character==2&&!charged&&d.init==4&&d.update==4){
@@ -7071,7 +7352,7 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         // Seiran's ordinary 0x54c7a0 runs on the shot-manager birth visit.
         // C1 emits after that manager and first moves on its next visit.
         // Skipping that visit delays every hit3 explosion by one simulation tick.
-        if(g_vs_mode&&!charged&&((character==6&&d.update==3)||(character==12&&d.init==0&&d.update==12))){
+        if(g_vs_mode&&!charged&&((character==6&&d.update==3)||(character==12&&d.init==0&&d.update==12)||(character==16&&d.init==22&&d.update==14))){
             b.x-=b.vx;b.y-=b.vy;
             th19::advanceSpecialShot(b.update,b.angle,b.speed);
             b.angle=std::remainder(b.angle+b.table_turn,6.28318530718f);
@@ -7083,7 +7364,7 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         }
         // Tsukasa and Mamizou group10 register after the shot-manager visit. Native areas
         // retain 0x54ece5's velocity backstep until the next shot update.
-        if(g_vs_mode&&(character==8||character==9)&&charged&&d.init==0&&d.update==0){
+        if(g_vs_mode&&(character==8||character==9||character==18)&&charged&&d.init==0&&d.update==0){
             b.x=(d.x-b.vx)+x;b.y=(d.y-b.vy)+y;
         }
         // 0x54ece5 registers a C1 talisman without its birth displacement.
@@ -7101,7 +7382,7 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         if(d.init==2||d.init==12||d.init==18)play_sfx(20);
         if(charged)++g_attacks[side].charge_attack.emitted;
         collect_shot_detached_anms(b);
-        if((character==2||character==3||character==5||character==6||character==7||character==8||character==9||character==15)&&th19::traceOpeningRng)
+        if((character==2||character==3||character==5||character==6||character==7||character==8||character==9||character==14||character==15||character==16||character==17)&&th19::traceOpeningRng)
             std::printf("ENEMYDBG {\"event\":\"sanae-shot-birth\",\"frame\":%d,\"side\":%d,\"registration\":%u,\"position\":[%.9g,%.9g],\"angle\":%.9g,\"speed\":%.9g,\"age\":%d,\"option\":%d,\"type\":%d,\"init\":%d,\"update\":%d,\"hit\":%d,\"damage\":%d}\n",g_vs_match.elapsed+1,side,b.vm.registration,b.x,b.y,b.angle,b.speed,b.age,b.option,b.type,b.init_callback,b.update,b.hit_callback,b.damage);
         if(character==0&&g_vs_match.elapsed+1>=g_capture_cpu_first&&g_vs_match.elapsed+1<=g_capture_cpu_last)
             std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"reimu-shot-birth\",\"side\":%d,\"group\":%d,\"clock\":%d,\"shot\":[%.9g,%.9g,%d,%d,%d,%d,%d],\"velocity\":[%.9g,%.9g]}\n",g_vs_match.elapsed,side,group,clock,b.x,b.y,b.type,b.option,b.hit_callback,b.damage,b.age,b.vx,b.vy);
@@ -7144,16 +7425,17 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         const bool delayedRan=g_vs_mode&&character==3&&attack.group==10;
         if(delayedRan&&attack.frame>=1&&attack.frame<th19::ChargeAttack::fire_frames[3]+1)
             emit(side,10+(state.ran_skill.active()?1:0),attack.frame-1,0,true);
-        const bool delayedPellets=g_vs_mode&&(character==4||character==5||character==6||character==7||character==8||character==9||character==13||character==15)&&attack.group==10;
+        const bool delayedPellets=g_vs_mode&&(character==4||character==5||character==6||character==7||character==8||character==9||character==13||character==15||character==16||character==18)&&attack.group==10;
         if(delayedPellets&&attack.frame>=1&&attack.frame<=th19::ChargeAttack::fire_frames[character])
             emit(side,10,attack.frame-1,0,true);
-        // 424200/424284: Saki's controller starts its SHT visit on the
+        // 424200/424284 and Biten 428aea/428b6f start SHT on the
         // update after registration; both emitter clocks use its old age.
-        const bool delayedSaki=g_vs_mode&&character==11;
-        const int sakiFireFrames=attack.group==11?th19::ChargeAttack::skill_fire_frames(11):th19::ChargeAttack::fire_frames[11];
-        if(delayedSaki&&attack.frame>=1&&attack.frame<=sakiFireFrames)
+        // 42cd5b/42cd5c and42cde1/42cde2 pass the same old timer to both SHT clocks.
+        const bool delayedClockedPellets=g_vs_mode&&(character==11||character==14||character==17);
+        const int clockedFireFrames=attack.group==11?th19::ChargeAttack::skill_fire_frames(character):th19::ChargeAttack::fire_frames[character];
+        if(delayedClockedPellets&&attack.frame>=1&&attack.frame<=clockedFireFrames)
             emit(side,attack.group,attack.frame-1,attack.frame-1,true);
-        if(attack.firing()&&!delayedBeam&&!delayedTalisman&&!delayedSanae&&!delayedSkill&&!delayedRan&&!delayedPellets&&!delayedSaki)
+        if(attack.firing()&&!delayedBeam&&!delayedTalisman&&!delayedSanae&&!delayedSkill&&!delayedRan&&!delayedPellets&&!delayedClockedPellets)
             emit(side,attack.group+(side==0&&character==3&&state.ran_skill.active()?1:0),attack.frame,attack.secondary_clock(),true);
         if(character==1&&(delayedBeam?attack.release_tier:g_charge[side].last_release)==2&&
            (delayedBeam?attack.frame==1:attack.frame==0&&(side==1||attack.firing())))
@@ -7205,10 +7487,10 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
     emitNormal(1,opponentPower+(g_shot_focus[1]?5:0),rightFiring,rightBlocked,g_opp_shoot_frame);
     if(g_vs_mode){
         for(int seat=0;seat<2;++seat){
-            const int side=orinShotCallbacks?1-seat:seat;
+            const int side=perPlayerShotCallbacks?1-seat:seat;
             // Native 0x546734 enters result clearing in this seat's callback,
             // before 0x546cd6 spends the credits awarded by that clear.
-            if(orinShotCallbacks&&(resultEntrySides&(1u<<side))&&g_battle_report_frame<0){
+            if(perPlayerShotCallbacks&&(resultEntrySides&(1u<<side))&&g_battle_report_frame<0){
                 g_player_damage[side].frame=31;
                 (side?g_p2_x:g_p1_x)=0;(side?g_p2_y:g_p1_y)=999;
                 resolve_story_battle(side==1);
@@ -7217,11 +7499,13 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
             if(g_bombs[side].occupied()||g_bomb_visual_tail[side]==10)prepare_charge_gauge_particles(side);
             for(const auto phase:{NormalShotPhase::OptionBeams,NormalShotPhase::Remaining})
                 for(const auto& request:normalRequests)
-                    if(request.side==side)
+                    // A result raised by the earlier right-seat callback blocks
+                    // the later seat normal emitter before its SHT constructor.
+                    if(request.side==side&&g_battle_report_frame<0)
                         emit(request.side,request.group,request.clock,request.secondary,false,request.card,phase);
             // Native player managers visit right, then left: constructor RNG,
             // existing SHT callbacks, then this manager's newborn callbacks.
-            if(orinShotCallbacks){
+            if(perPlayerShotCallbacks){
                 // Native 0x54b0c0 visits newly linked shots before older shots.
                 updateNewWanderingShots(newbornBegin,side);
                 updateExistingShots(side);
@@ -7235,16 +7519,20 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
             // pending early-circle cancellation roots join the animation list.
             // Their constructors already ran at contact; only list order changes.
             for(auto& cancel:g_ecl_fields[side].world.bullet_cancels)
-                if(cancel.animation.stream)cancel.animation.registration=th19::AnmVm::next_registration++;
+                if(cancel.animation.stream&&!cancel.preserve_registration)cancel.animation.registration=th19::AnmVm::next_registration++;
             // The new Bomb gauge follows the early-circle roots in this player callback.
             if(g_bomb_gauge_registration_pending[side]){
                 g_gauge_particles[side].registration=th19::AnmVm::next_registration++;
                 g_bomb_gauge_registration_pending[side]=false;
             }
         }
+        // Preserve the C2 origin and timer, but visit after a pending
+        // player's result clear; already canceled slots must not be cleared twice.
+        for(int side=0;side<2;++side)
+            if(deferredZanmuQueries[side])queryZanmu(side,*deferredZanmuQueries[side]);
         // The right player constructs its ordinary shot VMs before the left respawn clears bullets.
         if(leftRespawnClear)g_ecl_fields[0].world.cancel_bullets_circle((*leftRespawnClear)[0],(*leftRespawnClear)[1],640.f,99999,true,true);
-        if(!orinShotCallbacks)updateExistingShots();
+        if(!perPlayerShotCallbacks)updateExistingShots();
         // C2's descriptor returns after shot retirement on the manager
         // visit following its final visual update.
         for(int side=0;side<2;++side){
@@ -7277,6 +7565,15 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
     emitCharge(1,g_opp_sel);
     if(g_vs_mode)prepare_charge_gauge_particles(1);
     if(g_vs_mode){
+        for(const auto registration:g_biten_pending_warning_constructors){
+            if(g_attack_warning_vm.registration==registration){
+                g_attack_warning_vm.tick();g_warning_portrait.tick();
+            }else for(auto& warning:g_retiring_attack_warnings)
+                if(warning.vm.registration==registration){warning.vm.tick();break;}
+        }
+        g_biten_pending_warning_constructors.clear();
+        // Keep native sender dispatch, arrival and pending charge order intact.
+        tick_zanmu_extra_senders_before_bombs();
         // Gauge marker VMs precede BombInf's circle callbacks in the native list.
         for(int side=0;side<2;++side)tick_charge_gauge_markers(side);
         // VS player callbacks visit the right seat before the left seat.
@@ -7293,9 +7590,9 @@ unsigned tick_player_shots(bool firing,bool focused,const std::array<int,2>& pri
         }
     }
     for(auto&a:g_attacks)a.charge_attack.tick(g_vs_mode);
-    if(g_vs_mode&&!orinShotCallbacks)updateNewWanderingShots(firstNewShot);
+    if(g_vs_mode&&!perPlayerShotCallbacks)updateNewWanderingShots(firstNewShot);
     unsigned deferredShotSides=0;
-    for(int side=0;side<2;++side)if(g_attacks[side].nazrin_purification_radius>0||g_aunn_bomb_area[side].radius>0||!g_registered_skill_circles[side].empty()||!g_registered_skill_rectangles[side].empty()||!g_attacks[side].yachie_registered_polygons.empty()||g_attacks[side].yachie_pending_clear_radius>0||g_attacks[side].yachie_bomb_polygon.radius>0)deferredShotSides|=1u<<side;
+    for(int side=0;side<2;++side)if(g_attacks[side].nazrin_purification_radius>0||g_aunn_bomb_area[side].radius>0||!g_registered_skill_circles[side].empty()||!g_registered_skill_rectangles[side].empty()||!g_attacks[side].yachie_registered_polygons.empty()||g_attacks[side].yachie_pending_clear_radius>0||g_attacks[side].polygon_bomb_area.radius>0)deferredShotSides|=1u<<side;
     if(g_vs_mode)for(int side=0;side<2;++side)
         // The late player visit advances respawn before area contacts. Include
         // its first active tick even though this mask is prepared beforehand.
@@ -7356,7 +7653,10 @@ void tick_cpu_opponent(int side=1){
  // Player movement and weapon gates consume it according to player state.
  std::vector<th19::CpuAvoidance::Hazard> hazards;
  std::vector<th19::CpuObstacle::Object> obstacles;
- auto add=[&](th19::CpuAvoidance::Hazard h,float angle,float speed,bool line=false){hazards.push_back(h);obstacles.push_back({h,angle,speed,line});};
+ auto add=[&](th19::CpuAvoidance::Hazard h,float angle,float speed,bool line=false,bool preserveRadius=false){
+  if(g_vs_mode)h.radius=control.observeObstacleRadius(obstacles.size(),h.radius,preserveRadius);
+  hazards.push_back(h);obstacles.push_back({h,angle,speed,line});
+ };
  // 0x4f9b1c collects surviving bullet slots newest first, including cancel animations.
  for(auto it=w.bullets.rbegin();it!=w.bullets.rend();++it){
   const auto& b=*it;
@@ -7375,13 +7675,13 @@ void tick_cpu_opponent(int side=1){
  const auto addLaser=[&](const th19::InfiniteLaser& l){
   // A registered straight segment has no CPU geometry until its first tick.
   // Post-CPU newborns can first tick here next frame, at age one.
-  if(g_vs_mode&&l.straight&&l.age==0)return;
+  if(g_vs_mode&&(l.straight||(l.curved&&l.curve_cached_geometry))&&l.age==0)return;
   // 0x5279d0 supplies cached curve rectangles to the CPU before the
   // contact callback rebuilds them at the current path clock.
   if(l.active&&l.curved){
    float distance=0;
    auto nodes=l.curve.nodes;
-   if(!l.curve.dynamic)l.curve.sample_nodes(l.curve.time+1,nodes);
+   if(!l.curve.dynamic)l.curve.sample_nodes(l.curve.time+int(!l.curve_cached_geometry),nodes);
    // Static curves finish their manager bounds gate before CPU collection.
    // Their path update runs later here, so exclude the pending retired path.
    if(g_vs_mode&&!l.curve.dynamic&&l.curve.time+1>30){
@@ -7393,8 +7693,8 @@ void tick_cpu_opponent(int side=1){
    for(size_t i=0;i+1<nodes.size();++i){
     const auto& node=nodes[i];distance+=node.speed;
     if(distance<16.f)continue;
-    const float cx=node.x+std::cos(node.angle)*node.speed*.5f+std::cos(l.angle)*node.speed*.5f;
-    const float cy=node.y+std::sin(node.angle)*node.speed*.5f+std::sin(l.angle)*node.speed*.5f;
+    const float cx=node.x+float(std::cos(double(node.angle))*double(node.speed*.5f))+float(std::cos(double(l.angle))*double(node.speed*.5f));
+    const float cy=node.y+float(std::sin(double(node.angle))*double(node.speed*.5f))+float(std::sin(double(l.angle))*double(node.speed*.5f));
     const float width=l.width*.5f*(l.source.type==2?.55f:1.1f);
     add({cx,cy,node.speed*1.1f,width,node.angle,0,false},node.angle,node.speed,true);
    }
@@ -7441,7 +7741,7 @@ void tick_cpu_opponent(int side=1){
       g_vs_mode?(cachedMotion?e.combined_dy:e.y-e.previous_y):e.vy,
       e.contact_w,e.contact_h,e.contact_angle});
   add({contact[0],contact[1],contact[4]*1.5f,contact[5]*1.5f,contact[6],contact[4]*.5f,!rect},
-      std::atan2(contact[3],contact[2]),std::hypot(contact[2],contact[3]));
+      std::atan2(contact[3],contact[2]),std::hypot(contact[2],contact[3]),false,g_vs_mode&&rect);
  }
  if(!g_vs_mode)for(const auto& l:w.lasers)addLaser(l);
  const auto&m=g_charge[side];auto positions=th19::CpuAvoidance::positions(px,py,m.movement_units(false,false),m.movement_units(false,true),
@@ -7543,7 +7843,8 @@ bool held=g_charge[side].held;int level=g_charge[side].level();g_charge[side].ch
 const auto& releasedArea=g_attacks[side].charge_area;
 // Yachie 42258e/4226aa and Yuuma 42583d publish idle on the final visit.
 // Native C2 expires at1008 and admits the new charge on that same frame.
-const bool areaFinalVisit=g_vs_mode&&(releasedArea.character==10||releasedArea.character==12)&&releasedArea.frame>=releasedArea.duration();
+// Zanmu 42ee44 also retires on timer90 before charge input can arm.
+const bool areaFinalVisit=g_vs_mode&&(releasedArea.character==10||releasedArea.character==12||releasedArea.character==18)&&releasedArea.frame>=releasedArea.duration();
 const bool areaBlocksCharge=releasedArea.frame>=0&&!areaFinalVisit&&!(g_vs_mode&&(releasedArea.character==5||releasedArea.character==7||releasedArea.character==8));
 const int previousCooldown=g_charge[side].cooldown;
 g_charge[side].tick(down,g_attacks[side].charge_attack.busy_for_charge(g_vs_mode)||areaBlocksCharge,g_vs_mode);
@@ -7665,7 +7966,10 @@ if(g_charge[side].cooldown<previousCooldown)g_charge[side].cooldown_advanced_fra
                             // 0x4e81c3 -> 0x50d934 constructs the announcement
                             // before BombInf registers its gauge particles.
                             if(g_vs_mode&&g_vs_entry==2&&(g_bombs[side].frame==0||g_bombs[1-side].occupied())){
-                                g_attack_warning_vm.tick();g_warning_portrait.tick();
+                                // Existing Biten C1 callbacks precede this new announcement.
+                                // Reserve its first visit, then construct before BombInf below.
+                                if(ch==14)g_biten_pending_warning_constructors.push_back(g_attack_warning_vm.registration);
+                                else {g_attack_warning_vm.tick();g_warning_portrait.tick();}
                                 g_attack_warning_frame=g_frame+1;
                             }else g_attack_warning_frame=-1;
                             play_sfx(77);
@@ -7722,7 +8026,7 @@ bool start_player_bomb(int side){
     int area=th19::PlayerBomb::areas[ch],back=th19::PlayerBomb::backs[ch];
     if(!scripts.count(area)||!scripts.count(back))return false;
     auto&stock=side?g_p2_bombs:g_p1_bombs;
-    if(!b.start(ch,g_charge[side].energy,stock,side?g_p2_x:g_p1_x,side?g_p2_y:g_p1_y,(ch==7||ch==11||ch==15)?damage.movement_x:(side?g_opp_direction:g_p1_dir)))return false;
+    if(!b.start(ch,g_charge[side].energy,stock,side?g_p2_x:g_p1_x,side?g_p2_y:g_p1_y,(ch==7||ch==11||ch==14||ch==15||ch==17||ch==18)?damage.movement_x:(side?g_opp_direction:g_p1_dir)))return false;
     if(deathbomb){b.rescued_start_motion=damage.movement_x;damage.rescue();g_deathbomb_shot_focus[side]=true;}
     // CPU bomb activation also forces the held charge to release.
     // Construct its aura after that dispatch and before the SHT callbacks.
@@ -7758,14 +8062,14 @@ void tick_player_bombs(int firstSide,int lastSide){
             std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"bomb-state\",\"side\":%d,\"time\":%d,\"duration\":%d,\"energy\":%d,\"target\":%.9g}\n",g_vs_match.elapsed,side,b.frame,b.duration,b.initial_energy,b.target_radius);
         // 0x53d9bf increments Marisa's timer before the duration gate at 0x53da08.
         // The terminal tick interrupts the ANM without registering a clearing area.
-        const bool endingBeforeContact=((b.character>=0&&b.character<=13)||b.character==15)&&b.frame+1==b.duration;
+        const bool endingBeforeContact=(b.character>=0&&b.character<=18)&&b.frame+1==b.duration;
         const bool resultEntry=g_vs_mode&&(battle_result_pending()||
             (g_player_damage[0].state==th19::PlayerDamage::Dead&&g_player_damage[0].frame>=30&&g_p1_lives<=0)||
             (g_player_damage[1].state==th19::PlayerDamage::Dead&&g_player_damage[1].frame>=30&&g_p2_lives<=0));
         // BombSuika 0x425cd3 refreshes protection before advancing its
         // clock and testing duration, including the ten-tick exit tail.
         // Enoko likewise retains the refresh throughout the ten-tick exit.
-        if((b.character==13||b.character==15)&&b.occupied()&&!resultEntry)
+        if((b.character==13||b.character==14||b.character==15||b.character==16||b.character==17||b.character==18)&&b.occupied()&&!resultEntry)
             g_barrier[side].invulnerable=std::max(g_barrier[side].invulnerable,40);
         if(b.active()&&!endingBeforeContact&&!resultEntry){
             if(b.character==5){
@@ -7792,11 +8096,14 @@ void tick_player_bombs(int firstSide,int lastSide){
                 w.cancel_bullets_polygon(b.x,b.y,b.radius,b.angle,sides);
                 auto inside=[&](float px,float py){return th19::nativePolygonContactAt(px,py,b.x,b.y,b.radius,b.angle,sides);};
                 w.cancel_lasers_region(inside);
-                if(g_vs_mode&&b.character==10)g_attacks[side].yachie_bomb_polygon={b.x,b.y,b.radius,b.angle,20};
+                // 427684 registers Biten's eight-sided damage area in the
+                // player manager; enemies query it after their movement with
+                // their hit radius, before Boss damage-phase transitions.
+                if(g_vs_mode)g_attacks[side].polygon_bomb_area={b.x,b.y,b.radius,b.angle,b.character==10?20:10};
                 else for(auto&e:w.enemies)if(inside(e.x,e.y))w.damage_enemy(e,b.character==10?20:10);
             }else if(b.character==4||b.character==11||b.character==18){
-                auto contact=[&](float px,float py,float r){return b.character==18?th19::nativeStarContact(px-b.x,py-b.y,b.radius,b.width,b.angle,r):th19::nativeEllipseContact(px-b.x,py-b.y,b.radius,b.width,b.angle,r);};
-                w.cancel_bullets_shape(contact,g_vs_mode&&(b.character==4||b.character==11));
+                auto contact=[&](float px,float py,float r){return b.character==18?th19::nativeStarContactAt(px,py,b.x,b.y,b.radius,b.width,b.angle,r):th19::nativeEllipseContact(px-b.x,py-b.y,b.radius,b.width,b.angle,r);};
+                w.cancel_bullets_shape(contact,g_vs_mode&&(b.character==4||b.character==11||b.character==18),b.character==18);
                 auto inside=[&](float px,float py){return contact(px,py,0);};
                 if(g_vs_mode&&b.character==11){
                     // 530180 -> 52c2c0 tests each 16-unit segment with 4d3c50,
@@ -7812,7 +8119,7 @@ void tick_player_bombs(int firstSide,int lastSide){
                         return ellipse.overlaps_aunn_rectangle(px,py,a,dx,dy);
                     });
                 }else w.cancel_lasers_region(inside);
-                if(g_vs_mode&&(b.character==4||b.character==11))g_aunn_bomb_area[side]={b.x,b.y,b.radius,b.width,b.angle};
+                if(g_vs_mode&&(b.character==4||b.character==11||b.character==18))g_aunn_bomb_area[side]={b.x,b.y,b.radius,b.width,b.angle,b.character==18};
                 else for(auto&e:w.enemies)if(contact(e.x,e.y,0))w.damage_enemy(e,10);
             }else if(b.character==1||b.character==3||b.character==7||b.character==8){
                 auto rectangle=[&](float x,float y,float width,float height,float angle=0.f){
@@ -7848,12 +8155,14 @@ void tick_player_bombs(int firstSide,int lastSide){
                     const auto&p=b.centers[b.character==13&&i>0?1:i];
                     if(g_vs_mode&&b.character==2)w.prepare_sanae_extra_arrivals(p.x,p.y,b.radius,battle_result_pending());
                     w.cancel_bullets_circle(p.x,p.y,b.radius);w.cancel_lasers_circle(p.x,p.y,b.radius);
-                    if(g_vs_mode&&(b.character==0||b.character==2||b.character==5||b.character==6||b.character==9||b.character==12||b.character==13||b.character==15)){
+                    if(g_vs_mode&&(b.character==0||b.character==2||b.character==5||b.character==6||b.character==9||b.character==12||b.character==13||b.character==15||b.character==16||b.character==17)){
                         // 4183e9 registers Sanae's one-tick area before enemy contacts.
                         // Mamizou 0x4211da registers 20 damage; 0x4211fc also marks EX clearing.
                         // Enoko's three 10-damage circles likewise carry native flags0x13,
                         // including EX clearing before ordinary invulnerability checks.
-                        g_registered_skill_circles[side].push_back({p.x,p.y,b.radius,0,1,b.character==9?20:10});
+                        // Chiyari BombInf 42b09f registers 14 damage before EX clearing,
+                        // unlike Aura/flame circles, which cannot clear flag0x800 EX.
+                        g_registered_skill_circles[side].push_back({p.x,p.y,b.radius,0,1,b.character==9?20:b.character==16?14:10});
                         g_registered_skill_circles[side].back().transient_bomb_area=true;
                         if(b.character==5){
                             auto& circle=g_registered_skill_circles[side].back();
@@ -7876,7 +8185,7 @@ void tick_player_bombs(int firstSide,int lastSide){
             // 0x41c265 exits before the 0x41c4f8 damage-area registration.
             const bool movingEnding=endingBeforeContact&&(b.character==7||b.character==8||b.character==9||b.character==10);
             if(movingEnding)b.advance(0,0);
-            if(((b.character==0||b.character==1||b.character==2||b.character==4||b.character==5||b.character==6||b.character==11||b.character==12||b.character==15)?b.frame+1:b.frame)==b.duration){area.interrupt_all(1);back.interrupt_all(1);for(int i=1;i<b.count;++i)g_bomb_extra[side][i-1].interrupt_all(1);play_sfx(44);}
+            if(((b.character==0||b.character==1||b.character==2||b.character==4||b.character==5||b.character==6||b.character==11||b.character==12||b.character==14||b.character==15||b.character==16||b.character==17||b.character==18)?b.frame+1:b.frame)==b.duration){area.interrupt_all(1);back.interrupt_all(1);for(int i=1;i<b.count;++i)g_bomb_extra[side][i-1].interrupt_all(1);play_sfx(44);}
             if(endingBeforeContact){
                 // The bomb exit starts a shared-RNG screen shake on the next world tick.
                 g_screen_shake.start({15,6,6});
@@ -7975,14 +8284,14 @@ void draw_player_shots(){
 }
 
 // Native item script table 0x59afc0 resolves to bullet.anm 115..128.
-struct Visual {th19::AnmVm vm;float x=0,y=0;int side=0,script=-1,update_side=-1;u32 frame=0;bool effect=false;u32 order=0;};
+struct Visual {th19::AnmVm vm;float x=0,y=0;int side=0,script=-1,update_side=-1;u32 frame=0;bool effect=false;u32 order=0;bool preserve_registration=false;};
 struct ChainVisual {th19::AnmVm vm;float x=0,y=0;int side=0,age=0,duration=0;u32 frame=0;};
 std::vector<ChainVisual> rb_draw_combat_items_chainVisuals;
 std::unordered_map<u32,Visual> rb_draw_combat_items_items[2];std::vector<Visual> rb_draw_combat_items_deaths,rb_draw_combat_items_cancels;
 u32 rb_draw_combat_items_generation=0;
 u32 deferred_cancel_animation_boundary(int side,u32 before){
     for(const auto& visual:rb_draw_combat_items_cancels)
-        if(visual.side==side&&visual.frame!=0&&visual.frame!=g_frame)
+        if(visual.side==side&&(visual.frame!=0||visual.preserve_registration)&&visual.frame!=g_frame)
             before=std::min(before,visual.vm.registration);
     return before;
 }
@@ -8006,7 +8315,7 @@ void collect_death_visuals(int firstSide,int lastSide,bool opposite_only=false){
             // Result clearing runs outside the per-field update. Both fields'
             // death roots register in the defeated player's active ANM manager.
             // Ordinary enemy deaths retain their own field's manager.
-            visual.update_side=effect.opponent_animation_queue?(g_battle_timeout?0:1-g_battle_winner):side;
+            visual.update_side=effect.opponent_animation_queue?g_battle_report_owner:side;
             auto& bank=visual.effect?g_focus_scripts:g_bullet_scripts;
             const auto script=bank.find(effect.script);
             if((effect.file==0||effect.file==1)&&script!=bank.end()){
@@ -8037,7 +8346,7 @@ void tick_independent_visuals_before(int side,u32 registration,bool initialize_l
     for(auto event=world.bullet_cancels.begin();event!=world.bullet_cancels.end();){
         if(!event->animation.stream&&(!initialize_lasers||event->script<212)){++event;continue;}
         Visual visual;
-        visual.x=event->x;visual.y=event->y;visual.side=side;visual.order=event->order;
+        visual.x=event->x;visual.y=event->y;visual.side=side;visual.order=event->order;visual.preserve_registration=event->preserve_registration;
         if(event->animation.stream)visual.vm=std::move(event->animation);
         else{
             const auto script=g_bullet_scripts.find(event->script);
@@ -8159,7 +8468,7 @@ void draw_combat_items(int firstSide=0,int lastSide=2){
             v.vm.bind_entry(it->second.stream,it->second.len,&ghostScripts);v.vm.tick();
             auto&i=v.vm.ip_scale;i.active=true;i.dur=c.duration;i.mode=5;i.v0=i.v1=1;i.t0=i.t1=c.target;
             rb_draw_combat_items_chainVisuals.push_back(std::move(v));}w.death_chain_visuals.clear();
-        for(auto&e:w.bullet_cancels){Visual v;v.x=e.x;v.y=e.y;v.side=side;v.order=e.order;
+        for(auto&e:w.bullet_cancels){Visual v;v.x=e.x;v.y=e.y;v.side=side;v.order=e.order;v.preserve_registration=e.preserve_registration;
             if(e.animation.stream){
                 v.vm=std::move(e.animation);
             }else{
@@ -8388,13 +8697,18 @@ void tick_player_damage(unsigned skipSides=0,unsigned advancedRepelSides=0){
             // 0x549830 leaves registered VS shots alive. Their own update
             // callbacks end ordinary beams; charged fixed beams keep dealing damage.
             if(!g_vs_mode)g_player_projectiles.erase(std::remove_if(g_player_projectiles.begin(),g_player_projectiles.end(),[side](const auto&b){return b.side==side;}),g_player_projectiles.end());
-            // Registered Sanae/Seiran attacks and Ran, Aunn, Nazrin and Mamizou C1 finish firing after death.
+            // Registered Sanae/Seiran attacks and these C1 controllers finish firing after death.
+            // pl17 C1 also keeps registering its scheduled pellets (native 549830).
+            // Zanmu 0x549830 retains the C1 emitter: its registered shots and
+            // detached pl18 tails continue until the controller expires.
             const int character=side?g_opp_sel:g_char_sel;
-            const bool retainCharge=g_vs_mode&&(character==2||character==6||character==8||character==13||((character==3||character==4||character==5||character==9)&&g_attacks[side].charge_attack.group==10));
+            const bool retainCharge=g_vs_mode&&(character==2||character==6||character==8||character==13||
+                ((character==14||character==17)&&(g_attacks[side].charge_attack.group==10||g_attacks[side].charge_attack.group==11))||
+                ((character==3||character==4||character==5||character==9||character==16||character==17||character==18)&&g_attacks[side].charge_attack.group==10));
             if(!retainCharge)g_attacks[side].charge_attack={};
             // Retail Tsukasa, Yachie and Yuuma keep registered areas alive after death.
             // Their own lifetimes still govern reflection and polygon clears.
-            if(!(g_vs_mode&&(character==8||character==10||character==12)))g_attacks[side].charge_area={};
+            if(!(g_vs_mode&&(character==8||character==10||character==12||character==18)))g_attacks[side].charge_area={};
         }
         if(event==th19::PlayerDamage::Respawn){
             d.respawn_origin_x=px;d.respawn_origin_y=py;
@@ -8457,7 +8771,7 @@ void contact_player(int side,float px,float py,float sx,float sy,bool currentFra
     // A registered EX can contact the player before its first displacement.
     // AuraInf retires the charge emitter on that constructor visit, before
     // the ANM manager can construct another six aura14 particles.
-    if(g_vs_mode&&((side?g_opp_sel:g_char_sel)==7||(side?g_opp_sel:g_char_sel)==10)&&
+    if(g_vs_mode&&((side?g_opp_sel:g_char_sel)==7||(side?g_opp_sel:g_char_sel)==10||(side?g_opp_sel:g_char_sel)==18)&&
        (g_player_damage[side].state==th19::PlayerDamage::Repelled||
         g_player_damage[side].state==th19::PlayerDamage::Pending)){
         const auto& enemies=g_ecl_fields[side].world.enemies;
@@ -8468,8 +8782,10 @@ void contact_player(int side,float px,float py,float sx,float sy,bool currentFra
                 (enemy.status_flags&0x700000u)==0x500000u;
             // The ordinary registration visit increments age before contact;
             // Orin's synchronous flight callback contacts before that increment.
+            const bool synchronousZanmu=(side?g_opp_sel:g_char_sel)==18&&
+                enemy.extra_clear_after_frame==g_ecl_fields[side].world.battle_frame+1;
             const bool constructorContact=(enemy.extra_birth_motion&&enemy.age==0)||
-                (synchronousYachie&&enemy.age==1);
+                (synchronousYachie&&enemy.age==1)||(synchronousZanmu&&enemy.age==0);
             return enemy.active&&(constructorContact||enemy.extra_birth_displacement_deferred)&&
                 std::abs(enemy.previous_x-sx)<.001f&&std::abs(enemy.previous_y-sy)<.001f;
         });
@@ -8492,7 +8808,7 @@ void contact_player(int side,float px,float py,float sx,float sy,bool currentFra
             g_charge[side].charge=0;
             g_charge[side].last_release=0;
             if(g_player_damage[side].state==th19::PlayerDamage::Pending||
-               (side?g_opp_sel:g_char_sel)==10){
+               (side?g_opp_sel:g_char_sel)==10||(side?g_opp_sel:g_char_sel)==18){
                 // Yachie's shield contact also retires the logical region before
                 // the guarded At callback; registered particles remain independent.
                 // Native contact return 1 stops the Aura before subsequent
@@ -8562,13 +8878,13 @@ void check_vs_curve_contacts(int side){
     const float radius=th19::ownsCard(player_cards(side),2)?1.5f:3.f;
     auto& world=g_ecl_fields[side].world;
     for(auto it=world.lasers.rbegin();it!=world.lasers.rend();++it){
-        auto& laser=*it;if(!laser.curved||!laser.active||laser.age<2)continue;
+        auto& laser=*it;if(!laser.curved||!laser.active||laser.age<(laser.curve_cached_geometry?1:2))continue;
         auto nodes=laser.contact_curve_nodes(world.battle_frame);
         float distance=0;
         for(size_t i=0;i+1<nodes.size();++i){
             const auto& node=nodes[i];distance+=node.speed;if(distance<16.f)continue;
-            const float cx=node.x+std::cos(node.angle)*node.speed*.5f+std::cos(laser.angle)*node.speed*.5f;
-            const float cy=node.y+std::sin(node.angle)*node.speed*.5f+std::sin(laser.angle)*node.speed*.5f;
+            const float cx=node.x+float(std::cos(double(node.angle))*double(node.speed*.5f))+float(std::cos(double(laser.angle))*double(node.speed*.5f));
+            const float cy=node.y+float(std::sin(double(node.angle))*double(node.speed*.5f))+float(std::sin(double(laser.angle))*double(node.speed*.5f));
             const float width=laser.width*.5f*(laser.source.type==2?.55f:1.1f);
             if(!th19::nativeEnemyRectangleContact(px-cx,py-cy,node.angle,node.speed*1.1f,width,radius))continue;
             if(th19::traceOpeningRng){
@@ -8699,7 +9015,7 @@ void draw_game() {
             draw_ecl_objects(side,side+1);
             u32 firstCancel=~u32(0);
             for(const auto& visual:rb_draw_combat_items_cancels)
-                if(visual.side==side&&visual.frame!=0)firstCancel=std::min(firstCancel,visual.vm.registration);
+                if(visual.side==side&&(visual.frame!=0||visual.preserve_registration))firstCancel=std::min(firstCancel,visual.vm.registration);
             for(auto& pair:rb_draw_ecl_objects_animations[side])
                 for(auto& child:pair.second.vm.children)
                     if(child.independent_tick&&child.independent_frame!=g_frame)
@@ -9016,8 +9332,10 @@ void frame(bool worldAdvanced,unsigned deferredShotSides,bool attackFrozen,unsig
     if(playing&&g_ecl_ready)++g_played_frames;
     // The VS rank controller advances under the round banner.
     if(g_ecl_ready&&(playing||(g_vs_mode&&g_screen==SCR_GAME&&g_vs_match.elapsed>0))){
-        // 0x51b042 keeps the clock running but freezes rank while result +310 is set.
-        g_global_rank.tick(g_vs_mode&&battle_result_pending());
+        // 0x51b042 checks director+0x310, which stays zero in VS round reports.
+        // Ordinary reports keep progressing; final VS MSG owns director+0x310
+        // and pauses rank growth while the controller clock keeps advancing.
+        g_global_rank.tick(g_vs_dialogue_active);
     }
     // The native VS stage's ECL advances under the round banner, from tick 2.
     if(g_ecl_ready&&g_screen==SCR_GAME&&(g_vs_mode?g_vs_match.elapsed>1:playing)){
@@ -9653,11 +9971,14 @@ void game_tick() {
                         for(auto& laser:world.lasers)
                             if(laser.contact_fragment)laser.motion_frame=world.battle_frame+1;
                     }
-                    world.advance_vs_projectiles();
+                    // Each native field's projectile manager precedes its own CPU.
+                    // In CPUvCPU the left field follows the right CPU's RNG draw.
+                    if(!cpuLeft||side!=0)world.advance_vs_projectiles();
                 }
                 // First post-birth circles see advanced projectile positions,
                 // then stage strips advance before the guarded enemy callbacks.
-                for(int side=0;side<2;++side)g_ecl_fields[side].world.advance_discharge_scripts();
+                for(int side=0;side<2;++side)
+                    if(!cpuLeft||side!=0)g_ecl_fields[side].world.advance_discharge_scripts();
                 tick_world();
                 // Bullets retain the preceding registered Aura for their
                 // movement pass. The next enemy/CPU query sees the contact stop.
@@ -9684,6 +10005,12 @@ void game_tick() {
                 // Retail updates the right CPU first. Each may draw a
                 // charge preference from the shared RNG before moving.
                 tick_cpu_opponent(1);
+                if(worldAdvanced){
+                    g_ecl_fields[0].world.advance_vs_projectiles();
+                    // Left-field circles follow its deferred projectile manager,
+                    // just as right-field circles follow theirs above.
+                    g_ecl_fields[0].world.advance_discharge_scripts();
+                }
                 // Left-field arrivals can take RNG after the right CPU.
                 if(worldAdvanced)advanceGuarded(0);
                 tick_cpu_opponent(0);
@@ -9798,7 +10125,7 @@ void game_tick() {
                 // therefore use this tick's displaced origin, not the preceding one.
                 if(g_vs_mode)for(int side=0;side<2;++side){
                     const int character=side?g_opp_sel:g_char_sel;
-                    if((character!=2&&character!=3&&character!=4&&character!=5&&character!=6&&character!=7&&character!=8&&character!=9&&character!=12&&character!=13&&character!=15)||g_player_damage[side].state!=th19::PlayerDamage::Repelled)continue;
+                    if((character!=2&&character!=3&&character!=4&&character!=5&&character!=6&&character!=7&&character!=8&&character!=9&&character!=12&&character!=13&&character!=14&&character!=15&&character!=16&&character!=17&&character!=18)||g_player_damage[side].state!=th19::PlayerDamage::Repelled)continue;
                     auto& px=side?g_p2_x:g_p1_x;auto& py=side?g_p2_y:g_p1_y;
                     g_player_damage[side].moveRepelled(px,py);
                     // VS 42fce0 uses fixed field bounds, independently of the sprite.
@@ -9808,14 +10135,14 @@ void game_tick() {
                 // 0x547554 -> 0x547673 -> 0x546ccb: move the player, then
                 // follow with options, then emit shots from the moved origins.
                 if(g_vs_mode){
-                    if(g_char_sel==0||((g_char_sel==2||g_char_sel==3||g_char_sel==4||g_char_sel==5||g_char_sel==6||g_char_sel==7||g_char_sel==8||g_char_sel==9||g_char_sel==10||g_char_sel==11||g_char_sel==12||g_char_sel==13||g_char_sel==15)&&g_player_damage[0].controllable())){
+                    if(g_char_sel==0||((g_char_sel==2||g_char_sel==3||g_char_sel==4||g_char_sel==5||g_char_sel==6||g_char_sel==7||g_char_sel==8||g_char_sel==9||g_char_sel==10||g_char_sel==11||g_char_sel==12||g_char_sel==13||g_char_sel==14||g_char_sel==15||g_char_sel==16||g_char_sel==17||g_char_sel==18)&&g_player_damage[0].controllable())){
                         g_player_damage[0].record_normal_motion((moveRight-moveLeft)*spd*128.f);
                         g_p1_x=std::clamp(g_p1_x+(moveRight-moveLeft)*spd,-140.f,140.f);
                         g_p1_y+=(moveDown-moveUp)*spd;
                         if(g_player_damage[0].state!=th19::PlayerDamage::Respawning&&g_player_damage[0].state!=th19::PlayerDamage::Dead&&g_player_damage[0].state!=th19::PlayerDamage::Finished)g_p1_y=std::clamp(g_p1_y,32.f,432.f);
                         advancedMovementSides|=1;
                     }
-                    if((g_opp_sel==0||g_opp_sel==2||g_opp_sel==3||g_opp_sel==4||g_opp_sel==5||g_opp_sel==6||g_opp_sel==7||g_opp_sel==8||g_opp_sel==9||g_opp_sel==10||g_opp_sel==11||g_opp_sel==12||g_opp_sel==13||g_opp_sel==15)&&g_player_damage[1].controllable()){
+                    if((g_opp_sel==0||g_opp_sel==2||g_opp_sel==3||g_opp_sel==4||g_opp_sel==5||g_opp_sel==6||g_opp_sel==7||g_opp_sel==8||g_opp_sel==9||g_opp_sel==10||g_opp_sel==11||g_opp_sel==12||g_opp_sel==13||g_opp_sel==14||g_opp_sel==15||g_opp_sel==16||g_opp_sel==17||g_opp_sel==18)&&g_player_damage[1].controllable()){
                         const int dx=((g_opponent_controls&128)!=0)-((g_opponent_controls&64)!=0);
                         const int dy=((g_opponent_controls&32)!=0)-((g_opponent_controls&16)!=0);
                         const float speed=g_charge[1].movement_units(dx&&dy,(g_opponent_controls&8)!=0)/128.f;
@@ -9831,9 +10158,9 @@ void game_tick() {
                 // the regular animation phase and advance positions once.
                 if(g_vs_mode)for(int side=0;side<2;++side){
                     const int optionCharacter=side?g_opp_sel:g_char_sel;
-                    if(optionCharacter!=0&&optionCharacter!=2&&optionCharacter!=3&&optionCharacter!=4&&optionCharacter!=5&&optionCharacter!=6&&optionCharacter!=7&&optionCharacter!=8&&optionCharacter!=9&&optionCharacter!=10&&optionCharacter!=11&&optionCharacter!=12&&optionCharacter!=13&&optionCharacter!=15)continue;
+                    if(optionCharacter!=0&&optionCharacter!=2&&optionCharacter!=3&&optionCharacter!=4&&optionCharacter!=5&&optionCharacter!=6&&optionCharacter!=7&&optionCharacter!=8&&optionCharacter!=9&&optionCharacter!=10&&optionCharacter!=11&&optionCharacter!=12&&optionCharacter!=13&&optionCharacter!=14&&optionCharacter!=15&&optionCharacter!=16&&optionCharacter!=17&&optionCharacter!=18)continue;
                     if(g_attacks[side].ran_options_registered){g_attacks[side].ran_options_registered=false;advancedOptionSides|=1u<<side;continue;}
-                    advance_player_option_positions(side,side?(g_opponent_controls&8)!=0:(cpuLeft?(g_cpu_left_bits&8)!=0:slow),priorShotCharge[side]);
+                    advance_player_option_positions(side,side?(g_opponent_controls&8)!=0:(cpuLeft?(g_cpu_left_bits&8)!=0:slow),priorShotCharge[side],chargeClears[side].value_or(0));
                     advancedOptionSides|=1u<<side;
                 }
                 // 0x549830 constructs DeathInf before the ordinary SHT visit.
@@ -9853,6 +10180,9 @@ void game_tick() {
                     g_p2_x=0;g_p2_y=999;
                     resolve_story_battle(true);
                 }
+                // Zanmu arrivals run inside the SHT pass, before BombInf. Keep
+                // their newly reset hit-grace timer at zero until the next tick.
+                const std::array<th19::PlayerDamage,2> damageBeforeShotArrivals={g_player_damage[0],g_player_damage[1]};
                 deferredShotSides=tick_player_shots(cpuLeft?(g_cpu_left_bits&1)!=0:z,slow,priorShotCharge,leftRespawnClear,resultEntrySides);
                 // 0x546cd6 -> 0x5450e0: each VS seat launches counters
                 // and then pure spirits before the next seat updates its meter.
@@ -9877,7 +10207,7 @@ void game_tick() {
                             if(attack.frame==0)attack.tick(g_vs_mode);
                         }
                     }
-                    const bool orinCallbacks=g_char_sel==7||g_opp_sel==7;
+                    const bool orinCallbacks=uses_per_player_shot_callbacks();
                     if(!orinCallbacks){world.tick_spirit_meter();world.tick_combo_timer();}
                     // 0x549903 publishes a player's death rank before the shared
                     // flight callbacks initialize incoming ECL (-9888).
@@ -9891,7 +10221,9 @@ void game_tick() {
                     }
 
                 }
-                const std::array<th19::PlayerDamage,2> priorDamage={g_player_damage[0],g_player_damage[1]};
+                const std::array<th19::PlayerDamage,2> priorDamage={
+                    g_char_sel==18?damageBeforeShotArrivals[0]:g_player_damage[0],
+                    g_opp_sel==18?damageBeforeShotArrivals[1]:g_player_damage[1]};
                 tick_spirit_transits();
                 // A synchronous EX arrival follows the native player update.
                 // Its new damage timer and knockback start on the next tick.
@@ -9998,11 +10330,18 @@ void game_tick() {
                 r.tick(character,auraActive,px,py,
                     th19::ownsCard(player_cards(side),10)?125.f:100.f,
                     character==15?g_player_damage[side].movement_x/128.f:auraHorizontalMotion);
-                if((r.character==7||r.character==8||r.character==10||r.character==15)&&g_vs_match.elapsed>=g_capture_cpu_first&&g_vs_match.elapsed<=g_capture_cpu_last)
+                if((r.character==7||r.character==8||r.character==10||r.character==15||r.character==16||r.character==18)&&g_vs_match.elapsed>=g_capture_cpu_first&&g_vs_match.elapsed<=g_capture_cpu_last)
                     std::printf("ENEMYDBG {\"event\":\"orin-region\",\"frame\":%d,\"side\":%d,\"position\":[%.9g,%.9g],\"radius\":%.9g,\"speed\":%.9g,\"angle\":%.9g,\"age\":%d}\n",g_vs_match.elapsed+1,side,r.x,r.y,r.radius,r.speed,r.angle,r.age);
                 // Chiyari's held-X aura creates an independent one-frame damage
                 // circle (0x42b305..0x42b318), consumed by the shared area path.
-                if(r.damage_pulse())g_attacks[side].skill_damage_circles.push_back({r.x,r.y,r.radius,0,1,4});
+                if(r.damage_pulse()){
+                    SkillDamageCircle pulse{r.x,r.y,r.radius,0,1,4};
+                    pulse.transient_aura_area=true;
+                    // 42b318 registers the one-frame Aura area before the field
+                    // manager queries current post-motion enemy positions.
+                    g_registered_skill_circles[side].push_back(pulse);
+                    deferredShotSides|=1u<<side;
+                }
                 if(r.character==5){const auto target=w.nazrin_seek_target(r.x,r.y,px,py);r.seek(target.x,target.y);if(g_vs_match.elapsed>=g_capture_cpu_first&&g_vs_match.elapsed<=g_capture_cpu_last)std::printf("ENEMYDBG {\"event\":\"nazrin-region\",\"side\":%d,\"center\":[%.9g,%.9g],\"target\":[%.9g,%.9g],\"radius\":%.9g,\"age\":%d}\n",side,r.x,r.y,target.x,target.y,r.radius,r.age);}
                 if(r.character==13)for(int i=1;i<3;++i){const auto&o=g_player_options[side];r.centers[i]=i<=int(o.size())?th19::ChargeRegion::Point{o[i-1].x,o[i-1].y}:th19::ChargeRegion::Point{px,py};}
             }
@@ -10212,7 +10551,7 @@ __attribute__((export_name("th19_network_begin"))) u32 th19_network_begin(u32 se
     g_confirm_delay=g_cancel_delay=g_game_load_frames=0;g_notice_id=-1;
     // A replay/rematch owns a fresh result state, independent of the match
     // previously played in this Runtime. The winner participates in its hash.
-    g_battle_winner=0;g_battle_timeout=false;g_battle_report_frame=-1;
+    g_battle_winner=0;g_battle_report_owner=0;g_battle_timeout=false;g_battle_report_frame=-1;
     g_charsel_cancel_frame=g_difficulty_confirm_frame=g_menu_cancel_frame=-1;
     g_vs_entry_transition=g_final_exit=-1;
     g_vs_entry=0;g_char_sel=left;g_opp_sel=right;g_story_difficulty=difficulty;
@@ -10274,13 +10613,13 @@ __attribute__((export_name("th19_network_hash"))) u32 th19_network_hash(){
     integer(g_vs_match.wins[0]);integer(g_vs_match.wins[1]);integer(g_vs_match.remaining);integer(g_vs_match.elapsed);
     integer(g_spirit_capacity.clock);integer(g_spirit_capacity.limit);integer(g_spirit_capacity_draw_frame);
     integer(g_global_rank.value);integer(g_global_rank.cap);integer(g_global_rank.interval);integer(g_global_rank.clock);
-    integer(g_paused);integer(g_battle_report_frame);integer(g_battle_winner);
+    integer(g_paused);integer(g_battle_report_frame);integer(g_battle_winner);integer(g_battle_report_owner);
     integer(g_vs_round_loading);integer(g_game_load_frames);
     number(g_p1_x);number(g_p1_y);number(g_p2_x);number(g_p2_y);
     integer(g_p1_lives);integer(g_p2_lives);integer(g_p1_bombs);integer(g_p2_bombs);
     for(int side=0;side<2;++side){
         integer(g_gauge_contact_frame[side]);integer(g_gauge_repel_frame[side]);
-        const auto& polygonBomb=g_attacks[side].yachie_bomb_polygon;
+        const auto& polygonBomb=g_attacks[side].polygon_bomb_area;
         number(polygonBomb.x);number(polygonBomb.y);number(polygonBomb.radius);number(polygonBomb.angle);integer(polygonBomb.damage);
         integer(g_charge[side].charge);integer(g_charge[side].energy);integer(g_charge[side].input_primed);
         number(g_player_damage[side].respawn_origin_x);number(g_player_damage[side].respawn_origin_y);
@@ -10307,6 +10646,7 @@ __attribute__((export_name("th19_network_hash"))) u32 th19_network_hash(){
             integer(e.spawn_hold|(u32(e.arrival_motion)<<8)|(u32(e.arrival_slow_motion)<<16)|(u32(e.arrival_aura_registered)<<24));
             integer(u32(e.attack_entry));
             integer(e.extra_birth_displacement_deferred);
+            integer(e.contact_clock);
             number(e.absolute_x());number(e.absolute_y());
         }
         for(const auto&l:w.lasers){number(l.x);number(l.y);number(l.angle);number(l.length);number(l.width);

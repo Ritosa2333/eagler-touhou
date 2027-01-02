@@ -1,0 +1,15 @@
+{
+  "seed": 2107148675,
+  "acceptedAsGameplay": true,
+  "reviewStage": "independent-micro-accepted",
+  "sourceAndHarnessFrozen": true,
+  "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+  "proofs": [
+    "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-bullet-coverage-2107148675.json",
+    "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-micro-components-2107148675.json"
+  ],
+  "reviewerSha256": "a988415ad1d5d39157b17267614ed127edf21b9d218711cfe1ca3f1a17fe9fb1",
+  "strictRawRecordsPreserved": true,
+  "scope": "Full declared36000 gameplay and observation coverage;0.021 unchanged; user-authorized isolated self-recovering one-frame census only when outside hit/graze and all gameplay/RNG/boundary checks exact. No game state/RNG/wave/trace modification.",
+  "reviewedAt": "2026-12-31T19:44:33.418103+00:00"
+}

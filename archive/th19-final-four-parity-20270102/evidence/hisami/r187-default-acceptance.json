@@ -1,0 +1,8 @@
+{
+  "accepted": true,
+  "scope": "R187 isolated candidate default36000 independent acceptance; fresh5 still required",
+  "wasmSha256": "2e3b746d211d027a4e1aaceb41196013e4a312815bafce682d75571ba8c14f1e",
+  "proof": "workspace\\hisami-r187-seed3058262-default36000-20270101\\independent-gameplay-review-v12-3058262.json",
+  "report": "workspace\\hisami-r187-seed3058262-default36000-20270101\\captures\\th19-web-YjKA7R\\report.json",
+  "updatedAt": "2027-01-01T23:52:45.230980+00:00"
+}

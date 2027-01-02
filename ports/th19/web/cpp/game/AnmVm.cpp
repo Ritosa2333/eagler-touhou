@@ -207,9 +207,20 @@ void AnmVm::tick(const AnmVm* parent,bool advance_children,float clock_step,bool
     if(!deleted){
     if(!clock_after_execution&&!execute_before_clock)advance_clock();
     advance_interp();                       // interp advances even while halted
-    rot_x += angle_vel_x;                    // opcode 415 angle velocity (per frame)
-    rot_y += angle_vel_y;
-    rot_z += angle_vel_z;
+    // Native 0x4bd4b0 / 0x404320: normalize nonzero angular velocity
+    // integration with repeated float operations. Stationary authored angles
+    // are left untouched, including values outside [-pi, pi].
+    const auto advance_angle=[](float& angle,float velocity){
+        if(velocity==0.f)return;
+        constexpr float pi=3.1415927410125732421875f;
+        constexpr float two_pi=pi*2.f;
+        angle+=velocity;
+        for(int n=0;angle>pi&&n<34;++n)angle-=two_pi;
+        for(int n=0;angle<-pi&&n<34;++n)angle+=two_pi;
+    };
+    advance_angle(rot_x,angle_vel_x);
+    advance_angle(rot_y,angle_vel_y);
+    advance_angle(rot_z,angle_vel_z);
     u_offset=std::fmod(u_offset+u_speed,1.f);v_offset=std::fmod(v_offset+v_speed,1.f);
     if(!halted){
         for(;;){
@@ -540,7 +551,7 @@ void AnmVm::run_instruction(u16 op,u32 instr_start,i16 instruction_time){
                     AnmVm child;
                     child.global_scripts=global_scripts;
                     child.bind(it->second.stream, it->second.len);
-                    child.clock_after_execution=clock_after_execution;
+                    child.clock_after_execution=child_manager_birth_tick||clock_after_execution;
                     if(constructor_initializing_){child.time=-1;child.constructor_initializing_=true;}
                     // 0x4cb960 initializes the child synchronously before
                     // the parent reads its next random delay.

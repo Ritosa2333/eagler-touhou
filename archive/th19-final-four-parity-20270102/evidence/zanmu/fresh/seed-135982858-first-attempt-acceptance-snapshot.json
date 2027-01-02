@@ -1,0 +1,84 @@
+{
+  "seed": 135982858,
+  "secondary": 1752858579,
+  "firstAttemptGameplayPass": true,
+  "nativeAttempt": 1,
+  "frames": 36000,
+  "rawBulletDifferenceFrames": 0,
+  "overToleranceFrames": 0,
+  "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+  "sourceAndHarnessFrozen": true,
+  "independentReview": "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-gameplay-review-v11-135982858.json",
+  "coreChecks": {
+    "fullCoverage": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionEveryFrameExact": true,
+    "roundEveryFrameExact": true,
+    "roundAndPriorBothRngExact": true,
+    "finalBothRngExact": true,
+    "naturalRoundCoverage": true,
+    "noAbilityCardsThroughout": true,
+    "noOverrideOrFailure": true,
+    "sameFrozenWasm": true
+  },
+  "secondaryTransientWindows": [
+    [
+      8714,
+      8776
+    ],
+    [
+      8778,
+      8836
+    ],
+    [
+      22304,
+      22308
+    ],
+    [
+      26454,
+      26459
+    ],
+    [
+      26461,
+      26461
+    ],
+    [
+      27430,
+      27430
+    ],
+    [
+      28320,
+      28320
+    ],
+    [
+      28323,
+      28340
+    ],
+    [
+      28342,
+      28353
+    ],
+    [
+      28357,
+      28358
+    ]
+  ],
+  "directReportChecks": {
+    "allFrames0Through36000": true,
+    "noRoundWaveSeedInjection": true,
+    "noRuntimeFailure": true,
+    "character18vs18": true,
+    "continuous": true,
+    "noCardsEveryFrame": true,
+    "primaryEveryFrame": true,
+    "cpuEveryObservedFrame": true,
+    "positionEveryObservedFrame": true,
+    "roundClockEveryFrame": true,
+    "finalBothRng": true
+  },
+  "batchPassedAtSnapshot": 5,
+  "batchTotal": 5,
+  "batchComplete": true,
+  "checkedAt": "2027-01-01T04:23:47.100447+08:00"
+}

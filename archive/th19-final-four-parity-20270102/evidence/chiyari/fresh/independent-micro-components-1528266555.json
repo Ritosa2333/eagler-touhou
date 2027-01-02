@@ -1,0 +1,112 @@
+{
+  "seed": 1528266555,
+  "wasmSha256": "31621c9227b848dc860f8c4799e25acfe005c5f38a843866e388659891062aab",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35997,
+    "strictDifferentFrames": 10350,
+    "overToleranceFrames": 7,
+    "firstOverTolerance": {
+      "frame": 5342,
+      "side": 0,
+      "native": [
+        27,
+        0,
+        177.58628845214844,
+        -12.921961784362793
+      ],
+      "web": [
+        27,
+        0,
+        177.5863037109375,
+        -34.714622497558594
+      ],
+      "delta": 21.7926607131958
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 168.0995101928711,
+    "overToleranceFrameNumbers": [
+      5342,
+      5974,
+      14994,
+      15615,
+      21905,
+      31603,
+      35903
+    ]
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      8875,
+      8877
+    ],
+    [
+      8879,
+      8880
+    ],
+    [
+      16956,
+      16961
+    ]
+  ],
+  "bulletWindows": [
+    [
+      5342,
+      5342
+    ],
+    [
+      5974,
+      5974
+    ],
+    [
+      14994,
+      14994
+    ],
+    [
+      15615,
+      15615
+    ],
+    [
+      21905,
+      21905
+    ],
+    [
+      31603,
+      31603
+    ],
+    [
+      35903,
+      35903
+    ]
+  ],
+  "roundBoundaries": [
+    9189,
+    17270,
+    29422
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "workspace\\chiyari-r42-b05-fresh-five-20261229\\captures\\th19-web-tP2eIB\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-30T12:55:17.926782+00:00"
+}

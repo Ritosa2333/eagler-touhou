@@ -1,0 +1,79 @@
+{
+  "seed": 1302781611,
+  "wasmSha256": "31621c9227b848dc860f8c4799e25acfe005c5f38a843866e388659891062aab",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35997,
+    "strictDifferentFrames": 10398,
+    "overToleranceFrames": 2,
+    "firstOverTolerance": {
+      "frame": 4938,
+      "side": 0,
+      "native": [
+        25,
+        0,
+        87.30155944824219,
+        29.761075973510742
+      ],
+      "web": [
+        25,
+        0,
+        87.30165100097656,
+        -8.20486068725586
+      ],
+      "delta": 37.9659366607666
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 355.3360366821289,
+    "overToleranceFrameNumbers": [
+      4938,
+      7011
+    ]
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      11933,
+      11937
+    ]
+  ],
+  "bulletWindows": [
+    [
+      4938,
+      4938
+    ],
+    [
+      7011,
+      7011
+    ]
+  ],
+  "roundBoundaries": [
+    12247,
+    21130,
+    34221
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "workspace\\chiyari-r42-b05-fresh-five-20261229\\captures\\th19-web-ICYeHj\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-30T12:59:28.233388+00:00"
+}

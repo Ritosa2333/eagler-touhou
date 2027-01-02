@@ -1,0 +1,481 @@
+{
+  "checkedAt": "2027-01-01T04:23:47.249558+08:00",
+  "sameFrozenSourceAndHarnessFiles": 150,
+  "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+  "passed": 5,
+  "total": 5,
+  "batchComplete": true,
+  "firstAttemptOnly": true,
+  "results": [
+    {
+      "seed": 2107148675,
+      "secondary": 89704729,
+      "firstAttemptGameplayPass": true,
+      "nativeAttempt": 1,
+      "frames": 36000,
+      "rawBulletDifferenceFrames": 0,
+      "overToleranceFrames": 0,
+      "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+      "sourceAndHarnessFrozen": true,
+      "independentReview": "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-gameplay-review-v11-2107148675.json",
+      "coreChecks": {
+        "fullCoverage": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryFrameExact": true,
+        "positionEveryFrameExact": true,
+        "roundEveryFrameExact": true,
+        "roundAndPriorBothRngExact": true,
+        "finalBothRngExact": true,
+        "naturalRoundCoverage": true,
+        "noAbilityCardsThroughout": true,
+        "noOverrideOrFailure": true,
+        "sameFrozenWasm": true
+      },
+      "secondaryTransientWindows": [
+        [
+          13275,
+          13281
+        ],
+        [
+          23997,
+          24003
+        ],
+        [
+          28097,
+          28097
+        ],
+        [
+          28100,
+          28106
+        ],
+        [
+          28108,
+          28117
+        ],
+        [
+          28119,
+          28119
+        ],
+        [
+          28581,
+          28583
+        ],
+        [
+          28585,
+          28585
+        ],
+        [
+          28589,
+          28591
+        ],
+        [
+          28593,
+          28616
+        ],
+        [
+          35155,
+          35156
+        ],
+        [
+          35160,
+          35161
+        ],
+        [
+          35163,
+          35174
+        ],
+        [
+          35176,
+          35199
+        ],
+        [
+          35201,
+          35202
+        ],
+        [
+          35536,
+          35536
+        ],
+        [
+          35539,
+          35541
+        ],
+        [
+          35543,
+          35545
+        ]
+      ],
+      "directReportChecks": {
+        "allFrames0Through36000": true,
+        "noRoundWaveSeedInjection": true,
+        "noRuntimeFailure": true,
+        "character18vs18": true,
+        "continuous": true,
+        "noCardsEveryFrame": true,
+        "primaryEveryFrame": true,
+        "cpuEveryObservedFrame": true,
+        "positionEveryObservedFrame": true,
+        "roundClockEveryFrame": true,
+        "finalBothRng": true
+      },
+      "batchPassedAtSnapshot": 5,
+      "batchTotal": 5,
+      "batchComplete": true,
+      "checkedAt": "2027-01-01T04:23:40.200447+08:00"
+    },
+    {
+      "seed": 1043739643,
+      "secondary": 1474192345,
+      "firstAttemptGameplayPass": true,
+      "nativeAttempt": 1,
+      "frames": 36000,
+      "rawBulletDifferenceFrames": 0,
+      "overToleranceFrames": 0,
+      "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+      "sourceAndHarnessFrozen": true,
+      "independentReview": "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-gameplay-review-v11-1043739643.json",
+      "coreChecks": {
+        "fullCoverage": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryFrameExact": true,
+        "positionEveryFrameExact": true,
+        "roundEveryFrameExact": true,
+        "roundAndPriorBothRngExact": true,
+        "finalBothRngExact": true,
+        "naturalRoundCoverage": true,
+        "noAbilityCardsThroughout": true,
+        "noOverrideOrFailure": true,
+        "sameFrozenWasm": true
+      },
+      "secondaryTransientWindows": [
+        [
+          12092,
+          12093
+        ],
+        [
+          12095,
+          12097
+        ],
+        [
+          12099,
+          12102
+        ],
+        [
+          23856,
+          23856
+        ],
+        [
+          23858,
+          23863
+        ],
+        [
+          23866,
+          23936
+        ],
+        [
+          23940,
+          23942
+        ],
+        [
+          23944,
+          23948
+        ],
+        [
+          26860,
+          26866
+        ],
+        [
+          31413,
+          31413
+        ],
+        [
+          31961,
+          31978
+        ]
+      ],
+      "directReportChecks": {
+        "allFrames0Through36000": true,
+        "noRoundWaveSeedInjection": true,
+        "noRuntimeFailure": true,
+        "character18vs18": true,
+        "continuous": true,
+        "noCardsEveryFrame": true,
+        "primaryEveryFrame": true,
+        "cpuEveryObservedFrame": true,
+        "positionEveryObservedFrame": true,
+        "roundClockEveryFrame": true,
+        "finalBothRng": true
+      },
+      "batchPassedAtSnapshot": 5,
+      "batchTotal": 5,
+      "batchComplete": true,
+      "checkedAt": "2027-01-01T04:23:42.318210+08:00"
+    },
+    {
+      "seed": 1117073513,
+      "secondary": 1098550774,
+      "firstAttemptGameplayPass": true,
+      "nativeAttempt": 1,
+      "frames": 36000,
+      "rawBulletDifferenceFrames": 0,
+      "overToleranceFrames": 0,
+      "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+      "sourceAndHarnessFrozen": true,
+      "independentReview": "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-gameplay-review-v11-1117073513.json",
+      "coreChecks": {
+        "fullCoverage": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryFrameExact": true,
+        "positionEveryFrameExact": true,
+        "roundEveryFrameExact": true,
+        "roundAndPriorBothRngExact": true,
+        "finalBothRngExact": true,
+        "naturalRoundCoverage": true,
+        "noAbilityCardsThroughout": true,
+        "noOverrideOrFailure": true,
+        "sameFrozenWasm": true
+      },
+      "secondaryTransientWindows": [
+        [
+          7716,
+          7716
+        ],
+        [
+          35054,
+          35060
+        ]
+      ],
+      "directReportChecks": {
+        "allFrames0Through36000": true,
+        "noRoundWaveSeedInjection": true,
+        "noRuntimeFailure": true,
+        "character18vs18": true,
+        "continuous": true,
+        "noCardsEveryFrame": true,
+        "primaryEveryFrame": true,
+        "cpuEveryObservedFrame": true,
+        "positionEveryObservedFrame": true,
+        "roundClockEveryFrame": true,
+        "finalBothRng": true
+      },
+      "batchPassedAtSnapshot": 5,
+      "batchTotal": 5,
+      "batchComplete": true,
+      "checkedAt": "2027-01-01T04:23:43.961422+08:00"
+    },
+    {
+      "seed": 897662488,
+      "secondary": 903508251,
+      "firstAttemptGameplayPass": true,
+      "nativeAttempt": 1,
+      "frames": 36000,
+      "rawBulletDifferenceFrames": 0,
+      "overToleranceFrames": 0,
+      "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+      "sourceAndHarnessFrozen": true,
+      "independentReview": "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-gameplay-review-v11-897662488.json",
+      "coreChecks": {
+        "fullCoverage": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryFrameExact": true,
+        "positionEveryFrameExact": true,
+        "roundEveryFrameExact": true,
+        "roundAndPriorBothRngExact": true,
+        "finalBothRngExact": true,
+        "naturalRoundCoverage": true,
+        "noAbilityCardsThroughout": true,
+        "noOverrideOrFailure": true,
+        "sameFrozenWasm": true
+      },
+      "secondaryTransientWindows": [
+        [
+          10192,
+          10217
+        ],
+        [
+          10219,
+          10220
+        ],
+        [
+          12443,
+          12443
+        ],
+        [
+          12445,
+          12446
+        ],
+        [
+          12448,
+          12452
+        ],
+        [
+          12454,
+          12455
+        ],
+        [
+          12457,
+          12457
+        ],
+        [
+          13700,
+          13705
+        ],
+        [
+          20900,
+          20900
+        ],
+        [
+          20909,
+          20910
+        ],
+        [
+          21584,
+          21588
+        ],
+        [
+          22631,
+          22635
+        ],
+        [
+          22750,
+          22752
+        ],
+        [
+          22754,
+          22756
+        ],
+        [
+          33094,
+          33098
+        ],
+        [
+          35416,
+          35422
+        ]
+      ],
+      "directReportChecks": {
+        "allFrames0Through36000": true,
+        "noRoundWaveSeedInjection": true,
+        "noRuntimeFailure": true,
+        "character18vs18": true,
+        "continuous": true,
+        "noCardsEveryFrame": true,
+        "primaryEveryFrame": true,
+        "cpuEveryObservedFrame": true,
+        "positionEveryObservedFrame": true,
+        "roundClockEveryFrame": true,
+        "finalBothRng": true
+      },
+      "batchPassedAtSnapshot": 5,
+      "batchTotal": 5,
+      "batchComplete": true,
+      "checkedAt": "2027-01-01T04:23:46.187028+08:00"
+    },
+    {
+      "seed": 135982858,
+      "secondary": 1752858579,
+      "firstAttemptGameplayPass": true,
+      "nativeAttempt": 1,
+      "frames": 36000,
+      "rawBulletDifferenceFrames": 0,
+      "overToleranceFrames": 0,
+      "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+      "sourceAndHarnessFrozen": true,
+      "independentReview": "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-gameplay-review-v11-135982858.json",
+      "coreChecks": {
+        "fullCoverage": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryFrameExact": true,
+        "positionEveryFrameExact": true,
+        "roundEveryFrameExact": true,
+        "roundAndPriorBothRngExact": true,
+        "finalBothRngExact": true,
+        "naturalRoundCoverage": true,
+        "noAbilityCardsThroughout": true,
+        "noOverrideOrFailure": true,
+        "sameFrozenWasm": true
+      },
+      "secondaryTransientWindows": [
+        [
+          8714,
+          8776
+        ],
+        [
+          8778,
+          8836
+        ],
+        [
+          22304,
+          22308
+        ],
+        [
+          26454,
+          26459
+        ],
+        [
+          26461,
+          26461
+        ],
+        [
+          27430,
+          27430
+        ],
+        [
+          28320,
+          28320
+        ],
+        [
+          28323,
+          28340
+        ],
+        [
+          28342,
+          28353
+        ],
+        [
+          28357,
+          28358
+        ]
+      ],
+      "directReportChecks": {
+        "allFrames0Through36000": true,
+        "noRoundWaveSeedInjection": true,
+        "noRuntimeFailure": true,
+        "character18vs18": true,
+        "continuous": true,
+        "noCardsEveryFrame": true,
+        "primaryEveryFrame": true,
+        "cpuEveryObservedFrame": true,
+        "positionEveryObservedFrame": true,
+        "roundClockEveryFrame": true,
+        "finalBothRng": true
+      },
+      "batchPassedAtSnapshot": 5,
+      "batchTotal": 5,
+      "batchComplete": true,
+      "checkedAt": "2027-01-01T04:23:47.100447+08:00"
+    }
+  ],
+  "siteValidation": {
+    "strictPassed": 0,
+    "total": 1,
+    "completed": 0,
+    "passed": 0,
+    "rows": [
+      {
+        "seed": 3058262,
+        "status": "原版采集中",
+        "frames": 8665
+      }
+    ]
+  },
+  "publishedImage": {
+    "url": "/images/zanmu-r90-b03-fresh-five-20261229-seed-135982858/frame-34792.png",
+    "status": 200,
+    "title": "日白残无 种子135982858 累计34792帧 左网页右原版；差异计数见图和本组报告",
+    "pngHeaderVerified": true
+  },
+  "siteActiveBatch": "hisami-r1-default-20261229",
+  "actualDefaultGate": "workspace\\zanmu-r90-recaptured-web36000-20261229\\final-gate.json",
+  "note": "Supplemental read-only verification. No product, frozen plan, comparator, RNG, input, wave or state modifications."
+}

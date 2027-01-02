@@ -61,6 +61,7 @@ struct ApplicationCheckpoint {
  decltype(g_screen_shake) saved_g_screen_shake;
  decltype(g_battle_report_frame) saved_g_battle_report_frame;
  decltype(g_battle_winner) saved_g_battle_winner;
+ decltype(g_battle_report_owner) saved_g_battle_report_owner;
  decltype(g_stage_deaths) saved_g_stage_deaths;
  decltype(g_vs_attack_counts) saved_g_vs_attack_counts;
  decltype(g_battle_reports) saved_g_battle_reports;
@@ -259,6 +260,7 @@ struct ApplicationCheckpoint {
   rb_assign(saved_g_screen_shake,g_screen_shake);
   rb_assign(saved_g_battle_report_frame,g_battle_report_frame);
   rb_assign(saved_g_battle_winner,g_battle_winner);
+  rb_assign(saved_g_battle_report_owner,g_battle_report_owner);
   rb_assign(saved_g_stage_deaths,g_stage_deaths);
   rb_assign(saved_g_vs_attack_counts,g_vs_attack_counts);
   rb_assign(saved_g_battle_reports,g_battle_reports);
@@ -457,6 +459,7 @@ struct ApplicationCheckpoint {
   rb_assign(g_screen_shake,saved_g_screen_shake);
   rb_assign(g_battle_report_frame,saved_g_battle_report_frame);
   rb_assign(g_battle_winner,saved_g_battle_winner);
+  rb_assign(g_battle_report_owner,saved_g_battle_report_owner);
   rb_assign(g_stage_deaths,saved_g_stage_deaths);
   rb_assign(g_vs_attack_counts,saved_g_vs_attack_counts);
   rb_assign(g_battle_reports,saved_g_battle_reports);

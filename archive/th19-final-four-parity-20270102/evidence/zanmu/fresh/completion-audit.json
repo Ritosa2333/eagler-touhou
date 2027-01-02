@@ -1,0 +1,32 @@
+{
+  "character": 18,
+  "accepted": true,
+  "firstAttempt": true,
+  "freshPassed": 5,
+  "freshTotal": 5,
+  "framesPerSeed": 36000,
+  "allFiveNativeAttemptOne": true,
+  "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+  "sameFrozenSourceAndHarnessFiles": 150,
+  "allFiveRawBulletCoordinateDifferencesZero": true,
+  "allFiveSubstantiveDifferencesZero": true,
+  "secondarySelfRecoveringWindowsIndependentlyReviewed": true,
+  "prerequisitesPassed": 14,
+  "prerequisitesTotal": 14,
+  "prerequisitesKeptSeparateFromFresh": true,
+  "originalR86B02FirstRunPreservedAs3of5": true,
+  "handoff": {
+    "stage": "hisami-default36000-running",
+    "pid": 10992,
+    "createdAt": "2027-01-01T04:22:38.174545+08:00",
+    "command": [
+      "C:\\Users\\Administrator\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+      "workspace\\hisami-tools-20261229\\run-hisami-workflow-v1.py",
+      "r1",
+      "default"
+    ]
+  },
+  "independentAudit": "workspace\\zanmu-tools-20261229\\r90-b03-live-acceptance-audit.json",
+  "noNewCommitOrPush": true,
+  "verifiedAt": "2027-01-01T04:24:59.928282+08:00"
+}

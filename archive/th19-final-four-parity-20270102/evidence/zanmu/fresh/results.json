@@ -1,0 +1,299 @@
+{
+  "wasmSha256": "7efa0c02cc200bebf60e7bfc384fd1d59995839115180cb9a3baa4bdea723c6b",
+  "passed": 5,
+  "total": 5,
+  "freshFiveFirstAttempt": true,
+  "results": [
+    {
+      "seed": 2107148675,
+      "secondary": 89704729,
+      "phase": "PASS",
+      "webPass": true,
+      "nativeAttempt": 1,
+      "nativeCapture": "workspace\\zanmu-r90-b03-fresh-five-20261229\\native-2107148675\\present-2nna196l",
+      "nativeCoverageValidated": true,
+      "webCapture": "workspace\\zanmu-r90-b03-fresh-five-20261229\\captures\\th19-web-QRTmHE",
+      "coreChecks": {
+        "fullCoverage": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryFrameExact": true,
+        "positionEveryFrameExact": true,
+        "roundEveryFrameExact": true,
+        "roundAndPriorBothRngExact": true,
+        "finalBothRngExact": true,
+        "naturalRoundCoverage": true,
+        "noAbilityCardsThroughout": true,
+        "noOverrideOrFailure": true,
+        "sameFrozenWasm": true
+      },
+      "validation": {
+        "capturedThrough": 36000,
+        "coverageOk": true,
+        "bulletCoverageAccepted": true,
+        "browserErrors": [],
+        "primaryRngDifference": null,
+        "substantivePrimaryRngDifference": null,
+        "secondaryRngDifference": {
+          "frame": 13275,
+          "web": 974144803,
+          "original": 493971591
+        },
+        "cpuDifference": null,
+        "playerDifference": null,
+        "roundClockDifference": null,
+        "bulletAudit": {
+          "framesCompared": 35998,
+          "strictDifferentFrames": 0,
+          "overToleranceFrames": 0,
+          "firstOverTolerance": null,
+          "tolerance": 0.021,
+          "maxCoordinateDelta": 0.0,
+          "overToleranceFrameNumbers": []
+        },
+        "substantiveBulletDifferenceFrames": [],
+        "persistentSecondaryDifference": {
+          "frame": 13275,
+          "web": 974144803,
+          "original": 493971591
+        },
+        "report": "workspace\\zanmu-r90-b03-fresh-five-20261229\\captures\\th19-web-QRTmHE\\report.json",
+        "regressionOnly": false,
+        "firstAttemptGameplayPass": true
+      },
+      "independentGameplayReview": "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-gameplay-review-v11-2107148675.json"
+    },
+    {
+      "seed": 1043739643,
+      "secondary": 1474192345,
+      "phase": "PASS",
+      "webPass": true,
+      "nativeAttempt": 1,
+      "nativeCapture": "workspace\\zanmu-r90-b03-fresh-five-20261229\\native-1043739643\\present-otnc6txt",
+      "nativeCoverageValidated": true,
+      "webCapture": "workspace\\zanmu-r90-b03-fresh-five-20261229\\captures\\th19-web-Vizrsc",
+      "coreChecks": {
+        "fullCoverage": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryFrameExact": true,
+        "positionEveryFrameExact": true,
+        "roundEveryFrameExact": true,
+        "roundAndPriorBothRngExact": true,
+        "finalBothRngExact": true,
+        "naturalRoundCoverage": true,
+        "noAbilityCardsThroughout": true,
+        "noOverrideOrFailure": true,
+        "sameFrozenWasm": true
+      },
+      "validation": {
+        "capturedThrough": 36000,
+        "coverageOk": true,
+        "bulletCoverageAccepted": true,
+        "browserErrors": [],
+        "primaryRngDifference": null,
+        "substantivePrimaryRngDifference": null,
+        "secondaryRngDifference": {
+          "frame": 12092,
+          "web": 1701659008,
+          "original": 37890367
+        },
+        "cpuDifference": null,
+        "playerDifference": null,
+        "roundClockDifference": null,
+        "bulletAudit": {
+          "framesCompared": 35998,
+          "strictDifferentFrames": 0,
+          "overToleranceFrames": 0,
+          "firstOverTolerance": null,
+          "tolerance": 0.021,
+          "maxCoordinateDelta": 0.0,
+          "overToleranceFrameNumbers": []
+        },
+        "substantiveBulletDifferenceFrames": [],
+        "persistentSecondaryDifference": {
+          "frame": 12092,
+          "web": 1701659008,
+          "original": 37890367
+        },
+        "report": "workspace\\zanmu-r90-b03-fresh-five-20261229\\captures\\th19-web-Vizrsc\\report.json",
+        "regressionOnly": false,
+        "firstAttemptGameplayPass": true
+      },
+      "independentGameplayReview": "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-gameplay-review-v11-1043739643.json"
+    },
+    {
+      "seed": 1117073513,
+      "secondary": 1098550774,
+      "phase": "PASS",
+      "webPass": true,
+      "nativeAttempt": 1,
+      "nativeCapture": "workspace\\zanmu-r90-b03-fresh-five-20261229\\native-1117073513\\present-qjnu2l51",
+      "nativeCoverageValidated": true,
+      "webCapture": "workspace\\zanmu-r90-b03-fresh-five-20261229\\captures\\th19-web-b6IV8S",
+      "coreChecks": {
+        "fullCoverage": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryFrameExact": true,
+        "positionEveryFrameExact": true,
+        "roundEveryFrameExact": true,
+        "roundAndPriorBothRngExact": true,
+        "finalBothRngExact": true,
+        "naturalRoundCoverage": true,
+        "noAbilityCardsThroughout": true,
+        "noOverrideOrFailure": true,
+        "sameFrozenWasm": true
+      },
+      "validation": {
+        "capturedThrough": 36000,
+        "coverageOk": true,
+        "bulletCoverageAccepted": true,
+        "browserErrors": [],
+        "primaryRngDifference": null,
+        "substantivePrimaryRngDifference": null,
+        "secondaryRngDifference": {
+          "frame": 7716,
+          "web": 172558660,
+          "original": 1677680609
+        },
+        "cpuDifference": null,
+        "playerDifference": null,
+        "roundClockDifference": null,
+        "bulletAudit": {
+          "framesCompared": 35998,
+          "strictDifferentFrames": 0,
+          "overToleranceFrames": 0,
+          "firstOverTolerance": null,
+          "tolerance": 0.021,
+          "maxCoordinateDelta": 0.0,
+          "overToleranceFrameNumbers": []
+        },
+        "substantiveBulletDifferenceFrames": [],
+        "persistentSecondaryDifference": {
+          "frame": 7716,
+          "web": 172558660,
+          "original": 1677680609
+        },
+        "report": "workspace\\zanmu-r90-b03-fresh-five-20261229\\captures\\th19-web-b6IV8S\\report.json",
+        "regressionOnly": false,
+        "firstAttemptGameplayPass": true
+      },
+      "independentGameplayReview": "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-gameplay-review-v11-1117073513.json"
+    },
+    {
+      "seed": 897662488,
+      "secondary": 903508251,
+      "phase": "PASS",
+      "webPass": true,
+      "nativeAttempt": 1,
+      "nativeCapture": "workspace\\zanmu-r90-b03-fresh-five-20261229\\native-897662488\\present-v9gv7mc9",
+      "nativeCoverageValidated": true,
+      "webCapture": "workspace\\zanmu-r90-b03-fresh-five-20261229\\captures\\th19-web-SSNn81",
+      "coreChecks": {
+        "fullCoverage": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryFrameExact": true,
+        "positionEveryFrameExact": true,
+        "roundEveryFrameExact": true,
+        "roundAndPriorBothRngExact": true,
+        "finalBothRngExact": true,
+        "naturalRoundCoverage": true,
+        "noAbilityCardsThroughout": true,
+        "noOverrideOrFailure": true,
+        "sameFrozenWasm": true
+      },
+      "validation": {
+        "capturedThrough": 36000,
+        "coverageOk": true,
+        "bulletCoverageAccepted": true,
+        "browserErrors": [],
+        "primaryRngDifference": null,
+        "substantivePrimaryRngDifference": null,
+        "secondaryRngDifference": {
+          "frame": 10192,
+          "web": 1556366781,
+          "original": 1574540061
+        },
+        "cpuDifference": null,
+        "playerDifference": null,
+        "roundClockDifference": null,
+        "bulletAudit": {
+          "framesCompared": 35998,
+          "strictDifferentFrames": 0,
+          "overToleranceFrames": 0,
+          "firstOverTolerance": null,
+          "tolerance": 0.021,
+          "maxCoordinateDelta": 0.0,
+          "overToleranceFrameNumbers": []
+        },
+        "substantiveBulletDifferenceFrames": [],
+        "persistentSecondaryDifference": {
+          "frame": 10192,
+          "web": 1556366781,
+          "original": 1574540061
+        },
+        "report": "workspace\\zanmu-r90-b03-fresh-five-20261229\\captures\\th19-web-SSNn81\\report.json",
+        "regressionOnly": false,
+        "firstAttemptGameplayPass": true
+      },
+      "independentGameplayReview": "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-gameplay-review-v11-897662488.json"
+    },
+    {
+      "seed": 135982858,
+      "secondary": 1752858579,
+      "phase": "PASS",
+      "webPass": true,
+      "nativeAttempt": 1,
+      "nativeCapture": "workspace\\zanmu-r90-b03-fresh-five-20261229\\native-135982858\\present-58g7yaun",
+      "nativeCoverageValidated": true,
+      "webCapture": "workspace\\zanmu-r90-b03-fresh-five-20261229\\captures\\th19-web-3qKFN4",
+      "coreChecks": {
+        "fullCoverage": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryFrameExact": true,
+        "positionEveryFrameExact": true,
+        "roundEveryFrameExact": true,
+        "roundAndPriorBothRngExact": true,
+        "finalBothRngExact": true,
+        "naturalRoundCoverage": true,
+        "noAbilityCardsThroughout": true,
+        "noOverrideOrFailure": true,
+        "sameFrozenWasm": true
+      },
+      "validation": {
+        "capturedThrough": 36000,
+        "coverageOk": true,
+        "bulletCoverageAccepted": true,
+        "browserErrors": [],
+        "primaryRngDifference": null,
+        "substantivePrimaryRngDifference": null,
+        "secondaryRngDifference": {
+          "frame": 8714,
+          "web": 1983913797,
+          "original": 1603327102
+        },
+        "cpuDifference": null,
+        "playerDifference": null,
+        "roundClockDifference": null,
+        "bulletAudit": {
+          "framesCompared": 35998,
+          "strictDifferentFrames": 0,
+          "overToleranceFrames": 0,
+          "firstOverTolerance": null,
+          "tolerance": 0.021,
+          "maxCoordinateDelta": 0.0,
+          "overToleranceFrameNumbers": []
+        },
+        "substantiveBulletDifferenceFrames": [],
+        "persistentSecondaryDifference": {
+          "frame": 8714,
+          "web": 1983913797,
+          "original": 1603327102
+        },
+        "report": "workspace\\zanmu-r90-b03-fresh-five-20261229\\captures\\th19-web-3qKFN4\\report.json",
+        "regressionOnly": false,
+        "firstAttemptGameplayPass": true
+      },
+      "independentGameplayReview": "workspace\\zanmu-r90-b03-fresh-five-20261229\\independent-gameplay-review-v11-135982858.json"
+    }
+  ],
+  "finishedAt": "2026-12-31T20:22:36.625478+00:00"
+}

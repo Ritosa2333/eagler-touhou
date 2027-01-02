@@ -1,0 +1,31 @@
+{
+  "seed": 1083436747,
+  "secondary": 231852653,
+  "nativeCapture": "workspace\\chiyari-r42-b05-fresh-five-20261229\\native-1083436747\\present-_csp8x36",
+  "nativeCoveragePassed": true,
+  "coverageThrough": 36000,
+  "uniqueFrameStates": 36001,
+  "originalRounds": [
+    1,
+    2,
+    3
+  ],
+  "missingFrames": [],
+  "frameGaps": [],
+  "nativeTraceSha256": "14186c43a15140b582a1d023a2822925c0fe3d4a46b463b4687bdea7cbde18de",
+  "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "cpuSelection": {
+    "mode": 2,
+    "matchup": 2,
+    "difficulty": 3,
+    "characters": [
+      16,
+      16
+    ],
+    "cards": [
+      0,
+      0
+    ]
+  },
+  "webGameplayPass": false
+}

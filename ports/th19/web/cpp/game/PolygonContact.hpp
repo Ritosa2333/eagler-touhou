@@ -44,16 +44,56 @@ inline bool nativePolygonContactAt(float px,float py,float cx,float cy,
 inline bool nativePolygonContact(float dx,float dy,float radius,float angle,int sides,float hitRadius=0){
  return nativePolygonContactAt(dx,dy,0.f,0.f,radius,angle,sides,hitRadius);
 }
-// 4d1cc0 / 4d2070: radial contact point and alternating star vertices.
+// 4d1cc0 / 4d2070: radial circle contact, alternating vertices,
+// and rejection on the first edge intersecting the contact-to-center ray.
+inline bool nativeStarContactAt(float px,float py,float cx,float cy,float outer,float inner,float angle,float hitRadius=0){
+ float dx=cx-px,dy=cy-py;
+ const float squared=dx*dx+dy*dy;
+ if(hitRadius*hitRadius>=squared)return true;
+ const float distance=std::sqrt(squared);
+ if(distance>=.01f){dx/=distance;dy/=distance;}
+ px+=dx*hitRadius;py+=dy*hitRadius;
+ constexpr float pi=3.1415927410125732f,tau=2.f*pi;
+ const float step=tau/5.f/2.f;
+ for(int i=0;i<10;++i){
+  const float r0=i%2?inner:outer,r1=i%2?outer:inner;
+  const float ax=float(std::cos(double(angle)))*r0+cx;
+  const float ay=float(std::sin(double(angle)))*r0+cy;
+  angle+=step;
+  while(angle>pi)angle-=tau;
+  while(angle < -pi)angle+=tau;
+  const float bx=float(std::cos(double(angle)))*r1+cx;
+  const float by=float(std::sin(double(angle)))*r1+cy;
+  if(nativePolygonEdgeCrosses(ax,ay,bx,by,px,py,cx,cy))return false;
+ }
+ return true;
+}
 inline bool nativeStarContact(float dx,float dy,float outer,float inner,float angle,float hitRadius=0){
- float d=std::hypot(dx,dy);if(d<=hitRadius)return true;dx*=1-hitRadius/d;dy*=1-hitRadius/d;
- // 4d2070 rejects on the first edge-side failure, even for a concave star.
- for(int i=0;i<10;++i){int j=(i+1)%10;
-  float ai=angle+i*.628318530718f,aj=angle+j*.628318530718f;
-  float ri=i%2?inner:outer,rj=j%2?inner:outer;
-  float ix=std::cos(ai)*ri,iy=std::sin(ai)*ri,jx=std::cos(aj)*rj,jy=std::sin(aj)*rj;
-  if((jx-ix)*(dy-iy)-(jy-iy)*(dx-ix)<0)return false;
- }return true;
+ return nativeStarContactAt(dx,dy,0.f,0.f,outer,inner,angle,hitRadius);
+}
+// 4d18b0: rectangle containment and segment/star boundary contact.
+inline bool nativeStarRectangleContactAt(float rx,float ry,float rotation,float width,float height,
+                                        float cx,float cy,float outer,float inner,float angle){
+ const float hw=width/2.f,hh=height/2.f;
+ if(hw>std::abs(cx-rx)&&hh>std::abs(cy-ry))return true;
+ if(nativeStarContactAt(rx,ry,cx,cy,outer,inner,angle))return true;
+ float vx[4]={-hw,-hw,hw,hw},vy[4]={-hh,hh,hh,-hh};
+ const float c=float(std::cos(double(rotation))),sn=float(std::sin(double(rotation)));
+ for(int i=0;i<4;++i){const float x=vx[i],y=vy[i];vx[i]=x*c-y*sn+rx;vy[i]=x*sn+y*c+ry;}
+ constexpr float pi=3.1415927410125732f,tau=2.f*pi;
+ const float step=tau/5.f/2.f;
+ for(int edge=0;edge<4;++edge){
+  float phase=angle;
+  for(int i=0;i<10;++i){
+   const float r0=i%2?inner:outer,r1=i%2?outer:inner;
+   const float ax=float(std::cos(double(phase)))*r0+cx,ay=float(std::sin(double(phase)))*r0+cy;
+   phase+=step;while(phase>pi)phase-=tau;while(phase < -pi)phase+=tau;
+   const float bx=float(std::cos(double(phase)))*r1+cx,by=float(std::sin(double(phase)))*r1+cy;
+   const int next=(edge+1)%4;
+   if(nativePolygonEdgeCrosses(ax,ay,bx,by,vx[edge],vy[edge],vx[next],vy[next]))return true;
+  }
+ }
+ return false;
 }
 // 4d4020: eroded-ellipse early acceptance, then native discrete contact samples.
 inline bool nativeEllipseContact(float dx,float dy,float major,float minor,float angle,float hitRadius=0){

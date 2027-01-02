@@ -1,0 +1,49 @@
+{
+  "accepted": true,
+  "character": 14,
+  "regressionOnly": true,
+  "freshFiveFirstAttempt": false,
+  "sourceAndHarnessFrozen": true,
+  "framesEach": 36000,
+  "wasmSha256": "31621c9227b848dc860f8c4799e25acfe005c5f38a843866e388659891062aab",
+  "originalFreshBatch": "biten-r48-b03-fresh-five-20261229",
+  "batch": "workspace\\biten-r42-shared-ecl81-b03-regression-20261229",
+  "results": [
+    {
+      "seed": 1410784956,
+      "passed": true,
+      "frames": 36000,
+      "review": "workspace\\biten-r42-shared-ecl81-b03-regression-20261229\\independent-gameplay-review-v11-1410784956.json",
+      "falseCoreChecks": []
+    },
+    {
+      "seed": 1086672498,
+      "passed": true,
+      "frames": 36000,
+      "review": "workspace\\biten-r42-shared-ecl81-b03-regression-20261229\\independent-gameplay-review-v11-1086672498.json",
+      "falseCoreChecks": []
+    },
+    {
+      "seed": 748996913,
+      "passed": true,
+      "frames": 36000,
+      "review": "workspace\\biten-r42-shared-ecl81-b03-regression-20261229\\independent-gameplay-review-v11-748996913.json",
+      "falseCoreChecks": []
+    },
+    {
+      "seed": 596579965,
+      "passed": true,
+      "frames": 36000,
+      "review": "workspace\\biten-r42-shared-ecl81-b03-regression-20261229\\independent-gameplay-review-v11-596579965.json",
+      "falseCoreChecks": []
+    },
+    {
+      "seed": 669965562,
+      "passed": true,
+      "frames": 36000,
+      "review": "workspace\\biten-r42-shared-ecl81-b03-regression-20261229\\independent-gameplay-review-v11-669965562.json",
+      "falseCoreChecks": []
+    }
+  ],
+  "verifiedAt": "2026-12-30T12:51:40.732815+00:00"
+}

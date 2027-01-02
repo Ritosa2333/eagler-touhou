@@ -46,8 +46,14 @@ struct InfiniteLaser {
     // Preserve their pre-cut sample independently of the shortened draw path.
     std::vector<CurvePoint> curve_cut_contact_cache;
     int curve_cut_contact_frame=-1;
+    // Only a cut inside 527bb0 keeps rectangles for a retired short run.
+    int curve_in_contact_cut_frame=-1;
+    bool curve_short_run_retired=false;
+    // Retail pl17 curve rectangles use this visit's published path nodes.
+    bool curve_cached_geometry=false;bool curve_pending_cut_cache=false;
     std::vector<CurvePoint> contact_curve_nodes(int frame)const{
         if(curve_cut_contact_frame==frame)return curve_cut_contact_cache;
+        if(curve_cached_geometry)return curve.nodes;
         auto result=curve.nodes;
         if(!curve.dynamic)curve.sample_nodes(curve.time,result);
         return result;
@@ -154,7 +160,7 @@ struct InfiniteLaser {
                 for(const auto& c:source.changes){if(!c.flags)break;if(c.flags==0x80)cancel_lock=c.integers[0];}
                 curve_changes_initialized=true;
             }
-            active=curve.tick(width,player_x,player_y);if(curve.dynamic&&!curve.nodes.empty())angle=curve.nodes.front().angle;return;}
+            active=curve.tick(width,player_x,player_y,curve_cached_geometry,curve_pending_cut_cache);curve_pending_cut_cache=false;if(curve.dynamic&&!curve.nodes.empty())angle=curve.nodes.front().angle;return;}
         if(straight){ // 0x52e0c0: grow to target, then move; optional reach cap.
             if(!straight_birth_speed)straight_birth_speed=source.speed;
             change_sounds+=straight_changes.tick(source.changes,source.speed,angle,straight_bounds_grace,cancel_lock,[&]{
@@ -238,6 +244,8 @@ struct Enemy {
     float sx=1,sy=1;
     float bound_x=0,bound_y=0,bound_w=0,bound_h=0;
     float body_half_width=0,body_half_height=0;
+    // Constructor bounds do not finish the native first-body registration visit.
+    bool body_manager_published=false;
     float cpu_body_half_width=-1,cpu_body_half_height=-1;
     int native_update_callback=0;
     // Set by the retail 0x509030 aura-disable dispatch.  This is kept
@@ -318,11 +326,13 @@ struct Enemy {
     bool arrival_slow_motion=false,arrival_aura_registered=false;
     u8 spawn_hold=0;
     bool extra_birth_motion=false;
+    i32 extra_clear_after_frame=-1; // Native EX birth-clear publication guard.
     bool extra_birth_strengthening_visited=false;
     bool extra_credit_birth=false; // Automatic EX keeps the prior area publication during registration.
     bool extra_birth_displacement_deferred=false;
     bool hold_after_birth_update=false;
     bool extra_birth_graze_visited=false;
+    i32 contact_clock=-1; // ExAttack2 EnemyInf+0x2d0, independent of integrated motion age.
     enum class AttackEntry : u8 { None, StepScript, RetireController };
     AttackEntry attack_entry=AttackEntry::None;
     i32 sprite=-1,kind=0;        // sprite = main sprite (slot 0); kind from ins_1027
@@ -391,7 +401,7 @@ struct ChainBulletTransit {
     float targetX=0,targetY=0,startTangentX=0,endTangentX=0;
     int duration=0;
 };
-struct BulletCancel {float x=0,y=0;int script=-1;AnmVm animation;u32 order=0;};
+struct BulletCancel {float x=0,y=0;int script=-1;AnmVm animation;u32 order=0;bool preserve_registration=false;};
 struct EnemyDeath {
     float x=0,y=0,angle=0;int script=37,sound=3,file=1;
     bool initialize_animation=false;
@@ -527,7 +537,7 @@ public:
     void cancel_enoko_trap(float x,float y,float angle);
     void cancel_all_bullets();
     void cancel_all_lasers();
-    int cancel_bullets_shape(const std::function<bool(float,float,float)>& contact,bool inlineAnimation=false);
+    int cancel_bullets_shape(const std::function<bool(float,float,float)>& contact,bool inlineAnimation=false,bool fullContactRadius=false);
     int cancel_bullets_polygon(float x,float y,float radius,float angle,int sides,u32 before_id=0);
     int cancel_bullets_rect(float x,float y,float width,float height,float angle=0);
     int cancel_lasers_rect(float x,float y,float width,float height,float angle,u32 laser_id=0);

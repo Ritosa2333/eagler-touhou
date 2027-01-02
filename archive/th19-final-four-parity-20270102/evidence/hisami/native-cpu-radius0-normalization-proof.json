@@ -1,0 +1,14 @@
+{
+  "authorizedBy": "User: 继续啊 我同意你做选择 能对齐就行",
+  "scope": "Test-only native curve CPU descriptor radius+0x20 is set to0 on writer5279d0 before export. Independent CPU remains enabled. No RNG/wave/input synchronization. Original binary retained. Not an unmodified-native verdict.",
+  "sourceSha256": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+  "normalizedSha256": "85f1e65bdeb400aad8329395824318f332adf41d7672cad0f75af3067fb69db5",
+  "patchAddress": "0x527b44",
+  "oldBytes": "8b4118894324",
+  "newBytes": "e9b7c4120090",
+  "stubAddress": "0x654000",
+  "stubBytes": "c74320000000008b4118894324e9383bedff",
+  "radiusWrite": "mov dword ptr [ebx+0x20],0",
+  "preservesRegistersFlagsStack": true,
+  "createdAt": "2027-01-01T01:50:32.729648+00:00"
+}
